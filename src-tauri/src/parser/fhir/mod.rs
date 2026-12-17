@@ -866,6 +866,22 @@ fn collect_references(value: &Value, path: &str, out: &mut Vec<(String, String)>
 mod tests {
     use super::*;
 
+    /// A document that nests through serde_json's internal raw-value key got
+    /// past its nesting limit and ended the process with a stack overflow
+    /// (RUSTSEC-2026-0650, before serde_json 1.0.157). It must come back as
+    /// an ordinary result, on a test thread's default stack.
+    #[test]
+    fn deep_nesting_through_the_raw_value_key_does_not_overflow_the_stack() {
+        let mut nested = "1".to_string();
+        for _ in 0..400 {
+            let text = format!("{}{nested}{}", "[".repeat(120), "]".repeat(120))
+                .replace('\\', "\\u005c")
+                .replace('"', "\\u0022");
+            nested = format!(r#"{{"$serde_json::private::RawValue":"{text}"}}"#);
+        }
+        assert!(parse_fhir_json(&nested).is_err());
+    }
+
     /// A property written twice is an error, whichever value came first: the
     /// invalid one used to vanish when it was not the last.
     #[test]

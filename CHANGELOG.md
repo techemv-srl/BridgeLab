@@ -4,6 +4,28 @@ All notable user-facing changes to BridgeLab. Dates are UTC.
 
 ## [Unreleased]
 
+### Security
+- `serde_json` 1.0.157 (RUSTSEC-2026-0650, -0649, -0659). A FHIR JSON
+  file built to nest deeply through serde_json's internal raw-value key
+  could get past the nesting limit and end the app or the CLI with a stack
+  overflow when it was opened or validated. The other two advisories
+  concern code BridgeLab does not use (`RawValue` read back from a map,
+  maps with `bool` keys).
+- `url` 2.5.9 (RUSTSEC-2026-0592, GHSA-hrj5-67jp-wqp9): `Url::origin()`
+  no longer recurses on nested `blob:` URLs. BridgeLab calls it only in
+  the navigation check of a development build.
+- `cookie` 0.18.3 (GHSA-8wcq-xq25-7fhm). Tauri pulls it in without its
+  private-cookie feature, so the affected code was not compiled.
+- Development and test tooling only: `ws` 8.23 through
+  `selenium-webdriver` 4.55 for the end-to-end tests (GHSA-37g9-w4hg-h9qr),
+  and `css-what` 8.1 through `node-html-parser` 9.0.22 for the script that
+  builds the Word manual (GHSA-4x64-245j-54h4).
+- Not changed: `curve25519-dalek` 4.1.3 (RUSTSEC-2026-0620), used through
+  `ed25519-dalek` for licence signatures. The fault is in its AVX-512
+  backend, which version 4.1.3 builds only with a nightly compiler;
+  BridgeLab is built with stable Rust. The fixed release is 5.1, a new
+  major version that `ed25519-dalek` does not use yet.
+
 ## [2.1.0] — 2026-11-20
 
 What is new, and what changes if you build BridgeLab yourself, is
