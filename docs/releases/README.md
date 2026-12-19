@@ -4,6 +4,11 @@ The text of each BridgeLab release as it was published on GitHub, and
 for 2.0 on a longer page of what is new. The [CHANGELOG](../../CHANGELOG.md)
 has every change in detail.
 
+The GitHub release pages and tags of versions before 2.0.0 were removed
+in December 2026; their text is kept here. The one link in them to a
+page that no longer exists, the v0.6.0 notes, now points to the
+CHANGELOG. Versions 0.x are described only in the CHANGELOG.
+
 | Version | Published | Notes |
 |---|---|---|
 | 2.2.0 | 2026-12-19 | [what's new](2.2.0.md) · [release text](2.2.0-release-body.md) |
