@@ -160,6 +160,11 @@ thing does not hide the rest. Prefer asserting on what a user can see, and
 keep the failure message carrying the observed value — a check that only says
 "failed" costs more time than it saves.
 
+Pass a value a script needs as an argument of `js()` or `waitFor()`, where
+the script reads it as `arguments[0]`, `arguments[1]`, …, rather than
+splicing it into the script's text with `JSON.stringify`: the script stays a
+constant, and code scanning does not take it for code built from data.
+
 Two traps this suite already accounts for, both of which cost an afternoon:
 
 - **Focus decides where a paste goes.** `AppShell` hands the event to Monaco

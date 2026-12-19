@@ -463,14 +463,14 @@ export async function appSuite() {
 			};
 			/** A menu item clicked with the mouse: the menu keeps the editor's focus. */
 			const menu = (trigger, label) => async () => {
-				const findItem = `return [...document.querySelectorAll('.menu-dropdown .menu-item')].find((i) => (i.querySelector('span')?.textContent ?? i.textContent).trim().startsWith(${JSON.stringify(label)})) ?? null`;
+				const findItem = `const [label] = arguments; return [...document.querySelectorAll('.menu-dropdown .menu-item')].find((i) => (i.querySelector('span')?.textContent ?? i.textContent).trim().startsWith(label)) ?? null`;
 				let item = null;
 				// A click on the trigger of a menu still open closes it: once more then.
 				for (let attempt = 0; attempt < 2 && !item; attempt++) {
-					const t = await js(d, `return [...document.querySelectorAll('.menu-trigger')].find((x) => x.textContent.trim() === ${JSON.stringify(trigger)}) ?? null`);
+					const t = await js(d, `const [trigger] = arguments; return [...document.querySelectorAll('.menu-trigger')].find((x) => x.textContent.trim() === trigger) ?? null`, trigger);
 					if (!t) throw new Error(`no ${trigger} menu`);
 					await d.actions().move({ origin: t }).click().perform();
-					item = await waitFor(d, findItem, 2000, `${trigger} → ${label}`).catch(() => null);
+					item = await waitFor(d, findItem, 2000, `${trigger} → ${label}`, label).catch(() => null);
 				}
 				if (!item) throw new Error(`no ${trigger} → ${label}`);
 				await d.actions().move({ origin: item }).click().perform();
@@ -614,7 +614,7 @@ export async function appSuite() {
 			const pick = async (label) => {
 				await js(d, `[...document.querySelectorAll('.menu-trigger')].find((x) => /view/i.test(x.textContent))?.click()`);
 				await sleep(350);
-				await js(d, `[...document.querySelectorAll('.menu-item')].find((x) => x.textContent.trim() === ${JSON.stringify(label)})?.click()`);
+				await js(d, `const [label] = arguments; [...document.querySelectorAll('.menu-item')].find((x) => x.textContent.trim() === label)?.click()`, label);
 				await sleep(300);
 				return state();
 			};
@@ -637,31 +637,32 @@ export async function appSuite() {
 				await js(d, `[...document.querySelectorAll('.settings-nav .nav-item')].find((b) => /shortcut/i.test(b.textContent))?.click()`);
 				await waitFor(d, `return document.querySelectorAll('.shortcut-row').length > 10 ? true : null`, 5000, 'Settings → Keyboard Shortcuts');
 				await sleep(500); // the editor loads the saved bindings when it opens
-				const row = (label) => `[...document.querySelectorAll('.shortcut-row')].find((r) => r.querySelector('.shortcut-label')?.textContent.trim() === ${JSON.stringify(label)})`;
-				const keysOf = (label) => js(d, `return ${row(label)}?.querySelector('.binding, .capture-keys')?.textContent.trim() ?? null`);
+				/** The row of the shortcut named by the script's first argument. */
+				const row = `[...document.querySelectorAll('.shortcut-row')].find((r) => r.querySelector('.shortcut-label')?.textContent.trim() === arguments[0])`;
+				const keysOf = (label) => js(d, `return ${row}?.querySelector('.binding, .capture-keys')?.textContent.trim() ?? null`, label);
 				const before = { open: await keysOf('Open File'), validate: await keysOf('Validate') };
 				if (before.open !== 'Ctrl+O' || before.validate !== 'F6') throw new Error(`not the defaults: ${JSON.stringify(before)}`);
 				// Give Ctrl+O to Validate, with Reassign.
-				await js(d, `${row('Validate')}.querySelector('.binding').click()`);
+				await js(d, `${row}.querySelector('.binding').click()`, 'Validate');
 				await js(d, `(document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'o', ctrlKey: true, bubbles: true, cancelable: true }))`);
-				await waitFor(d, `return ${row('Validate')}?.querySelector('.conflict')?.textContent.includes('Open File') ? true : null`, 5000, 'conflict warning');
-				await js(d, `${row('Validate')}.querySelector('.capture-area .btn-primary').click()`);
+				await waitFor(d, `return ${row}?.querySelector('.conflict')?.textContent.includes('Open File') ? true : null`, 5000, 'conflict warning', 'Validate');
+				await js(d, `${row}.querySelector('.capture-area .btn-primary').click()`, 'Validate');
 				await sleep(300);
 				const moved = { open: await keysOf('Open File'), validate: await keysOf('Validate') };
 				if (moved.validate !== 'Ctrl+O' || moved.open !== '(none)') throw new Error(`after Reassign: ${JSON.stringify(moved)}`);
 				// The reset next to Open File asks first: its key is Validate's now.
-				await js(d, `${row('Open File')}.querySelector('.reset-btn').click()`);
-				const warning = await waitFor(d, `return ${row('Open File')}?.querySelector('.capture-area .conflict')?.textContent.trim() ?? null`, 5000, 'reset asks');
+				await js(d, `${row}.querySelector('.reset-btn').click()`, 'Open File');
+				const warning = await waitFor(d, `return ${row}?.querySelector('.capture-area .conflict')?.textContent.trim() ?? null`, 5000, 'reset asks', 'Open File');
 				if (!warning.includes('Validate')) throw new Error(`warning: ${warning}`);
 				if (await keysOf('Validate') !== 'Ctrl+O') throw new Error('the reset changed Validate before it was confirmed');
-				await js(d, `${row('Open File')}.querySelector('.capture-area .btn-primary').click()`);
+				await js(d, `${row}.querySelector('.capture-area .btn-primary').click()`, 'Open File');
 				await sleep(300);
 				const back = { open: await keysOf('Open File'), validate: await keysOf('Validate') };
 				if (back.open !== 'Ctrl+O' || back.validate !== '(none)') throw new Error(`after reset: ${JSON.stringify(back)}`);
 				const stored = JSON.parse(await js(d, `return window.__TAURI_INTERNALS__.invoke('get_preference', { key: 'shortcuts_json' })`));
 				if (stored['file.open'] !== 'Ctrl+O' || stored['tools.validate'] !== '') throw new Error(`stored: ${JSON.stringify(stored)}`);
 				// Validate's F6 is free: its reset applies at once. Defaults again.
-				await js(d, `${row('Validate')}.querySelector('.reset-btn').click()`);
+				await js(d, `${row}.querySelector('.reset-btn').click()`, 'Validate');
 				await sleep(300);
 				const restored = await keysOf('Validate');
 				if (restored !== 'F6') throw new Error(`Validate reset to ${restored}`);
@@ -1038,7 +1039,8 @@ export async function appSuite() {
 			// and the grid came to the front on the segment it showed before.
 			const toggleGrid = `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'G', ctrlKey: true, shiftKey: true, bubbles: true }))`;
 			const toggleInterpretation = `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'E', ctrlKey: true, shiftKey: true, bubbles: true }))`;
-			const segmentRow = (code) => `[...document.querySelectorAll('.tree-node.segment:not(.placeholder)')].find((r) => r.querySelector('.label')?.textContent.trim().startsWith(${JSON.stringify(code)}))`;
+			/** The tree row of segment `code`: embed after `const [code] = arguments;`. */
+			const segmentRow = `[...document.querySelectorAll('.tree-node.segment:not(.placeholder)')].find((r) => r.querySelector('.label')?.textContent.trim().startsWith(code))`;
 			const gridState = `return {
 				seg: document.querySelector('#grid-seg')?.value ?? null,
 				head: document.querySelector('.grid-head [role="columnheader"]:not(.idx) .col-pos')?.textContent.trim() ?? null,
@@ -1047,18 +1049,18 @@ export async function appSuite() {
 			}`;
 			const gridOn = async (code, rows) => {
 				try {
-					return await waitFor(d, `const s = (() => { ${gridState} })();
-						return s.head === ${JSON.stringify(`${code}-1`)} && s.rows === ${rows} && /segment grid/i.test(s.front ?? '') ? s : null;`, 10000, `the grid on ${code}`);
+					return await waitFor(d, `const [head, rows] = arguments; const s = (() => { ${gridState} })();
+						return s.head === head && s.rows === rows && /segment grid/i.test(s.front ?? '') ? s : null;`, 10000, `the grid on ${code}`, `${code}-1`, rows);
 				} catch (e) {
 					throw new Error(`${e.message}: ${JSON.stringify(await js(d, gridState))}`);
 				}
 			};
 			const showAllInTable = async (code) => {
-				await waitFor(d, `return ${segmentRow(code)} ? true : null`, 10000, `the ${code} row in the tree`);
-				await js(d, `${segmentRow(code)}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 50 }))`);
+				await waitFor(d, `const [code] = arguments; return ${segmentRow} ? true : null`, 10000, `the ${code} row in the tree`, code);
+				await js(d, `const [code] = arguments; ${segmentRow}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 50 }))`, code);
 				await sleep(300);
 				const label = `Show all ${code} in a table`;
-				const hit = await js(d, `const b = [...document.querySelectorAll('.context-menu-item')].find((x) => x.textContent.includes(${JSON.stringify(label)})); if (!b) return false; b.click(); return true;`);
+				const hit = await js(d, `const [label] = arguments; const b = [...document.querySelectorAll('.context-menu-item')].find((x) => x.textContent.includes(label)); if (!b) return false; b.click(); return true;`, label);
 				if (!hit) throw new Error(`no "${label}" in the context menu`);
 			};
 			const interpretationInFront = async () => {
@@ -1066,7 +1068,7 @@ export async function appSuite() {
 				await waitFor(d, `return /interpretation/i.test(document.querySelector('.panel-tab.active')?.textContent ?? '') || null`, 5000, 'the interpretation panel in front');
 			};
 			await paste(d, ['MSH|^~\\&|A|B|C|D|20240101||ADT^A01|GRIDREQA|P|2.5', 'EVN|A01|20240101', 'PID|1||123^^^H^MR||Doe^John', 'PV1|1|I|W^1^A'].join('\r'));
-			await waitFor(d, `return ${segmentRow('PV1')} ? true : null`, 15000, 'the ADT parsed');
+			await waitFor(d, `const [code] = arguments; return ${segmentRow} ? true : null`, 15000, 'the ADT parsed', 'PV1');
 			const adtTab = await js(d, `return [...document.querySelectorAll('.tab')].findIndex((t) => t.classList.contains('active'))`);
 			try {
 				await js(d, toggleGrid);
@@ -1349,7 +1351,7 @@ export async function appSuite() {
 		});
 
 		await r.check('a click on a header sorts, again reverses, # goes back to the order of the file', async () => {
-			const order = (want) => waitFor(d, `const c = (() => { ${controls} })(); return c === ${JSON.stringify(want)} ? c : null`, 5000, want);
+			const order = (want) => waitFor(d, `const [want] = arguments; const c = (() => { ${controls} })(); return c === want ? c : null`, 5000, want, want);
 			await js(d, `document.querySelector('.list-th[data-column="date"]').click()`);
 			await waitFor(d, `return document.querySelector('.list-th[data-column="date"]')?.getAttribute('aria-sort') === 'ascending' || null`, 5000, 'ascending');
 			await order('LIST1,LIST2,LIST3');
@@ -2379,7 +2381,7 @@ export async function appSuite() {
 			await js(d, `[...document.querySelectorAll('.panel-tab')].find((b) => b.textContent.trim() === 'Communication')?.click()`);
 		};
 		const closeComm = () => js(d, `if (document.querySelector('.comm-panel')) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }))`);
-		const commTab = (label) => js(d, `[...document.querySelectorAll('.comm-tab')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(label)}))?.click()`);
+		const commTab = (label) => js(d, `const [label] = arguments; [...document.querySelectorAll('.comm-tab')].find((b) => b.textContent.trim().startsWith(label))?.click()`, label);
 		/** Type `value` into the form control `selector` as the user would:
 		 *  Svelte's bindings listen to input and change. */
 		const setCommField = (selector, value) => js(d, `
@@ -2404,7 +2406,7 @@ export async function appSuite() {
 			const headers = 'textarea[placeholder="Content-Type: application/json"]';
 			const name = '.comm-form input[placeholder="Profile name…"]';
 			const save = `[...document.querySelectorAll('.comm-form .btn-sm')].find((b) => b.textContent.trim() === 'Save')?.click()`;
-			const optionOf = (profile) => `return [...document.querySelectorAll('#http-profile option')].find((o) => o.textContent.trim() === ${JSON.stringify(profile)})?.value || null`;
+			const optionOf = `const [profile] = arguments; return [...document.querySelectorAll('#http-profile option')].find((o) => o.textContent.trim() === profile)?.value || null`;
 			try {
 				await openComm();
 				await commTab('HTTP');
@@ -2414,12 +2416,12 @@ export async function appSuite() {
 				await setCommField(headers, 'Authorization: Bearer E2E-SECRET-A');
 				await setCommField(name, 'E2E profile A');
 				await js(d, save);
-				const a = await waitFor(d, optionOf('E2E profile A'), 5000, 'profile A saved');
+				const a = await waitFor(d, optionOf, 5000, 'profile A saved', 'E2E profile A');
 				await setCommField(url, `http://127.0.0.1:${port}/b`);
 				await setCommField(headers, '');
 				await setCommField(name, 'E2E profile B');
 				await js(d, save);
-				const b = await waitFor(d, optionOf('E2E profile B'), 5000, 'profile B saved');
+				const b = await waitFor(d, optionOf, 5000, 'profile B saved', 'E2E profile B');
 				await setCommField('#http-profile', a);
 				await waitFor(d, `return document.querySelector(${JSON.stringify(headers)}).value.includes('E2E-SECRET-A') || null`, 5000, "profile A's headers");
 				await setCommField('#http-profile', b);
@@ -2454,7 +2456,7 @@ export async function appSuite() {
 			const headers = 'textarea[placeholder="Content-Type: application/json"]';
 			const name = '.comm-form input[placeholder="Profile name…"]';
 			const save = `[...document.querySelectorAll('.comm-form .btn-sm')].find((b) => b.textContent.trim() === 'Save')?.click()`;
-			const optionOf = (profile) => `return [...document.querySelectorAll('#http-profile option')].find((o) => o.textContent.trim() === ${JSON.stringify(profile)})?.value || null`;
+			const optionOf = `const [profile] = arguments; return [...document.querySelectorAll('#http-profile option')].find((o) => o.textContent.trim() === profile)?.value || null`;
 			/** Send, and the request server `to` got from it. */
 			const send = async (to) => {
 				const before = seen.filter((x) => x.server === to).length;
@@ -2474,11 +2476,11 @@ export async function appSuite() {
 				await setCommField(url, `http://127.0.0.1:${portA}/a`);
 				await setCommField(name, 'E2E auth A');
 				await js(d, save);
-				const a = await waitFor(d, optionOf('E2E auth A'), 5000, 'profile A saved');
+				const a = await waitFor(d, optionOf, 5000, 'profile A saved', 'E2E auth A');
 				await setCommField(url, `http://127.0.0.1:${portB}/b`);
 				await setCommField(name, 'E2E auth B');
 				await js(d, save);
-				const b = await waitFor(d, optionOf('E2E auth B'), 5000, 'profile B saved');
+				const b = await waitFor(d, optionOf, 5000, 'profile B saved', 'E2E auth B');
 				await setCommField('#http-profile', a);
 				await waitFor(d, `return document.querySelector(${JSON.stringify(url)}).value.endsWith('/a') || null`, 5000, "profile A's URL");
 				if (!(await js(d, `return !!document.querySelector('#http-auth')`))) await js(d, `document.querySelector('.comm-form .toggle-advanced').click()`);
@@ -2535,12 +2537,12 @@ export async function appSuite() {
 				if (result.label !== 'Response') throw new Error(`label: ${result.label}`);
 				await commTab('History');
 				const target = `127.0.0.1:${port}`;
-				const rowOf = `[...document.querySelectorAll('.history-row')].find((x) => x.querySelector('.h-target')?.textContent.trim() === ${JSON.stringify(target)})`;
-				const row = await waitFor(d, `const x = ${rowOf}; return x ? { badge: x.querySelector('.c-ack')?.textContent ?? null } : null`, 10000, 'the History row');
+				const rowOf = `[...document.querySelectorAll('.history-row')].find((x) => x.querySelector('.h-target')?.textContent.trim() === arguments[0])`;
+				const row = await waitFor(d, `const x = ${rowOf}; return x ? { badge: x.querySelector('.c-ack')?.textContent ?? null } : null`, 10000, 'the History row', target);
 				if (row.badge !== null) throw new Error(`History badge ${row.badge}`);
 				await js(d, `[...document.querySelectorAll('.history-toolbar .ack-chip')].find((b) => b.textContent.trim().startsWith('No ACK'))?.click()`);
 				await waitFor(d, `return [...document.querySelectorAll('.history-toolbar .ack-chip')].find((b) => b.classList.contains('active'))?.textContent.trim().startsWith('No ACK') || null`, 5000, 'No ACK chosen');
-				if (!(await js(d, `return !!${rowOf}`))) throw new Error('the row is not listed under No ACK');
+				if (!(await js(d, `return !!${rowOf}`, target))) throw new Error('the row is not listed under No ACK');
 				await js(d, `[...document.querySelectorAll('.history-toolbar .ack-chip')].find((b) => b.textContent.trim().startsWith('All'))?.click()`);
 				return `${result.label}, amber: ${result.warning.slice(0, 60)}…; History: no badge, under No ACK`;
 			} finally {

@@ -530,8 +530,8 @@ fn the_report_holds_positions_and_values_only_when_asked() {
     assert_eq!(code(&out), 0, "{}", stderr(&out));
     assert!(stderr(&out).contains("Report written to: r.json"), "{}", stderr(&out));
     let text = std::fs::read_to_string(d.join("r.json")).unwrap();
-    for secret in ["Zabriskie", "19800230"] {
-        assert!(!text.contains(secret), "{secret} in the report: {text}");
+    for personal in ["Zabriskie", "19800230"] {
+        assert!(!text.contains(personal), "{personal} in the report: {text}");
     }
     let r: Value = serde_json::from_str(&text).unwrap();
     assert_eq!(r["values"], false);

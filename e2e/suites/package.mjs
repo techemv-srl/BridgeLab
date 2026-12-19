@@ -9,6 +9,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { Report } from '../lib.mjs';
 
 const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8' });
+// Every character a regular expression reads as syntax, escaped.
+const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export async function packageSuite(debPath) {
 	const r = new Report('package');
@@ -92,7 +94,7 @@ export async function packageSuite(debPath) {
 			'usr/share/doc/bridgelab/THIRD-PARTY-NOTICES.md',
 			...licences.map((name) => `usr/share/doc/bridgelab/LICENSES/${name}`),
 		]) {
-			if (!new RegExp(`\\s(\\./)?${path.replace(/[.]/g, '\\.')}$`, 'm').test(contents)) {
+			if (!new RegExp(`\\s(\\./)?${escapeRegExp(path)}$`, 'm').test(contents)) {
 				throw new Error(`missing ${path}`);
 			}
 		}

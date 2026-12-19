@@ -123,7 +123,7 @@ function message(n, f) {
       const [code, name, unit] = pick(TESTS);
       const r = below(10);
       const [type, value] = r === 0 ? ['SN', `<^${1 + below(50)}`] : r === 1 ? ['ST', 'See note'] : ['NM', `${below(300)}.${below(10)}`];
-      out.push(j('OBX', k, type, `${code}^${name}^LN`, '', value, f === '*' ? unit.replace('*', 'E') : unit, '3.5-5.0', pick(['', '', '', 'H', 'L']), '', '', 'F', '', '', ts, 'LAB^Laboratorio^L'));
+      out.push(j('OBX', k, type, `${code}^${name}^LN`, '', value, f === '*' ? unit.replaceAll('*', 'E') : unit, '3.5-5.0', pick(['', '', '', 'H', 'L']), '', '', 'F', '', '', ts, 'LAB^Laboratorio^L'));
     }
     if (below(4) === 0) out.push(j('NTE', '1', 'L', 'Specimen slightly hemolyzed \\T\\ recollected'));
   }

@@ -310,12 +310,22 @@ const EXAMPLES_ANONYMIZE: &str = "\
 Examples:
   bridgelab-cli anonymize patient.hl7
   bridgelab-cli anonymize patient.hl7 --output patient-safe.hl7
-  cat patient.hl7 | bridgelab-cli anonymize - --output patient-safe.hl7";
+  cat patient.hl7 | bridgelab-cli anonymize - --output patient-safe.hl7
+
+A file of several messages (a log, a batch file; each MSH starts one) is
+masked message by message, each read with the delimiters its own MSH
+declares. Log text before and between the messages is kept as it is, and
+the PHI of any segment in it is masked too.";
 
 const EXAMPLES_TO_JSON: &str = "\
 Examples:
   bridgelab-cli to-json message.hl7
-  bridgelab-cli to-json message.hl7 --output message.json";
+  bridgelab-cli to-json message.hl7 --output message.json
+
+A file of several messages (each MSH starts one) becomes a JSON array, one
+document per message with the type and version of its own MSH, and a note
+on standard error says so; a single message is one document. Text before
+the first MSH (the first lines of an engine log) belongs to no message.";
 
 const EXAMPLES_FHIRPATH: &str = "\
 Examples:

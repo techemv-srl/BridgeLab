@@ -52,18 +52,23 @@ export async function newSession() {
 		.build();
 }
 
-/** Run `script` in the webview until it returns something truthy. */
-export async function waitFor(d, script, timeout = 20000, label = 'condition') {
+/**
+ * Run `script` in the webview until it returns something truthy. `args`
+ * reach the script as `arguments[0]`, `arguments[1]`, … — pass values that
+ * way instead of splicing them into the script's text.
+ */
+export async function waitFor(d, script, timeout = 20000, label = 'condition', ...args) {
 	const end = Date.now() + timeout;
 	while (Date.now() < end) {
-		const v = await d.executeScript(script);
+		const v = await d.executeScript(script, ...args);
 		if (v) return v;
 		await sleep(250);
 	}
 	throw new Error(`timed out waiting for ${label}`);
 }
 
-export const js = (d, script) => d.executeScript(script);
+/** Run `script` in the webview; `args` reach it as `arguments[0]`, … */
+export const js = (d, script, ...args) => d.executeScript(script, ...args);
 
 /** Wait for the shell to be interactive. */
 export const ready = (d) =>

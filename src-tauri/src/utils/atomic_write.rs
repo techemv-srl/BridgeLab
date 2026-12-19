@@ -26,17 +26,19 @@ const NEW_FILE_MARK: &str = ".new";
 /// 255 UTF-16 units on Windows and macOS (never more than the UTF-8 bytes).
 const MAX_NAME_BYTES: usize = 255;
 
-/// The name of a temporary file for a save of `name`. The file name is cut
+/// The name of a temporary file for a save of `name`, told apart from
+/// other saves by the 16 hex digits of `unique_id` (a collision guard, not
+/// a secret nor any input to cryptography). The file name is cut
 /// (at a character boundary) to keep the whole within [`MAX_NAME_BYTES`]:
 /// with the full name, a save of any file whose name was over 223 bytes
 /// failed, its temporary file's name being too long to create.
-fn temp_name(name: &str, salt: u64, new_file: bool) -> String {
+fn temp_name(name: &str, unique_id: u64, new_file: bool) -> String {
     let mark = if new_file { NEW_FILE_MARK } else { "" };
     let mut cut = name.len().min(name_room(new_file));
     while !name.is_char_boundary(cut) {
         cut -= 1;
     }
-    format!(".{}.{:016x}{}{}", &name[..cut], salt, mark, TEMP_SUFFIX)
+    format!(".{}.{:016x}{}{}", &name[..cut], unique_id, mark, TEMP_SUFFIX)
 }
 
 /// How many bytes of the file name a temporary file's name keeps at most:
@@ -47,7 +49,7 @@ const fn name_room(new_file: bool) -> usize {
     MAX_NAME_BYTES - (1 + 1 + 16 + mark + TEMP_SUFFIX.len())
 }
 
-/// Create a fresh temporary file next to `target`: an unpredictable name,
+/// Create a fresh temporary file next to `target`: a name no other save uses,
 /// opened with create_new so an existing file or a planted symlink is
 /// never followed or truncated. Retries on a name collision.
 ///
@@ -61,8 +63,8 @@ fn create_temp(dir: &Path, name: &str, new_file: bool, private: bool) -> io::Res
     for _ in 0..32 {
         let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
-        let salt = (nanos as u64) ^ (std::process::id() as u64).rotate_left(32) ^ n.wrapping_mul(0x9E37_79B9_7F4A_7C15);
-        let tmp = dir.join(temp_name(name, salt, new_file));
+        let unique_id = (nanos as u64) ^ (std::process::id() as u64).rotate_left(32) ^ n.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let tmp = dir.join(temp_name(name, unique_id, new_file));
         let mut options = OpenOptions::new();
         options.write(true).create_new(true);
         #[cfg(unix)]
@@ -106,8 +108,8 @@ fn temp_owner(temp_name: &str) -> Option<TempOwner<'_>> {
         Some(rest) => (rest, true),
         None => (rest, false),
     };
-    let (name, salt) = rest.rsplit_once('.')?;
-    let ours = !name.is_empty() && salt.len() == 16 && salt.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+    let (name, unique_id) = rest.rsplit_once('.')?;
+    let ours = !name.is_empty() && unique_id.len() == 16 && unique_id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
     ours.then_some(TempOwner { name, new_file })
 }
 

@@ -4,6 +4,12 @@ All notable user-facing changes to BridgeLab. Dates are UTC.
 
 ## [Unreleased]
 
+### Changed
+- `bridgelab-cli to-json --help` and `anonymize --help` say what happens
+  to a file of several messages: `to-json` writes a JSON array, one
+  document per message; `anonymize` masks each message with the
+  delimiters its own MSH declares and keeps the log text around them.
+
 ## [2.2.0] — 2026-12-19
 
 What is new, and what changes if you build BridgeLab yourself, is
