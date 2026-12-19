@@ -42,7 +42,9 @@ ${mockupAppShell}
 		cornice MLLP prima di <code>MSH</code>, i file UTF-16 (il "Unicode"
 		di Blocco note) e i file batch FHS/BHS vengono letti così come sono.
 		Un file che BridgeLab non riesce ad analizzare si apre comunque,
-		come testo da correggere, con una nota che spiega perché.</li>
+		come testo da correggere, con una nota che spiega perché. Un file con
+		due o più messaggi si apre con l'elenco dei messaggi (vedi
+		<em>L'elenco dei messaggi</em>). Il log di un motore di integrazione la cui prima riga non è un'intestazione si apre sul primo messaggio.</li>
 	<li><strong>Dimensioni:</strong> un file fino a 16 MB si apre
 		subito. Tra 16 e 64 MB BridgeLab chiede prima: l'app occupa molta
 		più memoria del file (un file di molti messaggi brevi può portarla a
@@ -51,7 +53,7 @@ ${mockupAppShell}
 		scheda dell'ultima sessione il cui file nel frattempo ha superato un
 		limite torna vuota, con il motivo, invece di essere letta a ogni
 		avvio. Il testo incollato segue gli stessi limiti: oltre 16 MB
-		BridgeLab chiede prima, oltre 64 MB non lo incolla.</li>
+		BridgeLab chiede prima, oltre 64 MB non lo incolla. Un testo con più messaggi oltre i 16 MB si legge un messaggio alla volta (vedi <em>L'elenco dei messaggi</em>).</li>
 	<li><strong>File → Nuovo Messaggio da Template...</strong>
 		(<kbd>Ctrl</kbd>+<kbd>N</kbd>) - ADT, ORM, ORU, SIU e altri
 		preconfigurati. MSH-7 e MSH-10 vengono compilati con il timestamp
@@ -72,7 +74,8 @@ o FHIR XML (<code>*.xml</code>) — più All Files, e a un nome scritto senza
 estensione viene aggiunta quella del tipo (BridgeLab chiede prima se esiste
 già un file con quel nome). Il salvataggio passa per una copia temporanea
 leggibile solo da te e mantiene permessi, ACL e attributi estesi del
-file.</p>
+file. Un dispositivo, una named pipe o una cartella non vengono mai
+sovrascritti, né salvando né esportando: un messaggio spiega perché.</p>
 
 <div class="note">Al primo avvio ricevi un <strong>trial Pro di 14
 giorni</strong> con tutte le funzionalità Pro sbloccate (SOAP e supporto
@@ -145,7 +148,9 @@ propria cronologia di annulla e ripeti (Ctrl+Z, Ctrl+Y) quando passi da una
 scheda all'altra.
 Con i link cliccabili attivi, <kbd>Ctrl</kbd>+clic su un indirizzo http,
 https o mailto, o <em>Follow link</em> nel suo hover, lo apre nel browser o
-nel client di posta; ogni altro tipo di link non fa nulla. I link nel resto
+nel client di posta; ogni altro tipo di link non fa nulla, e così un link
+mailto che chiede più di destinatari, oggetto e testo (un file da allegare,
+per esempio). I link nel resto
 dell'app, in Informazioni su BridgeLab o in questo manuale, si aprono allo
 stesso modo, con un clic o un clic con il tasto centrale.</p>
 
@@ -275,6 +280,206 @@ sull'etichetta del segmento porta al segmento. Le frasi seguono la lingua
 dell'interfaccia e il messaggio mentre lo modifichi; i significati vengono
 dalle tabelle HL7 e restano in inglese. I valori lunghi (un PDF
 incorporato in OBX-5) sono accorciati; l'editor li conserva interi.</p>
+
+<h3>L'elenco dei messaggi</h3>
+<p>I log dei motori di integrazione, i file batch FHS/BHS, le esportazioni
+e le catture MLLP contengono molti messaggi in un solo testo.
+<strong>Visualizza → Messaggi</strong>
+(<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>) apre un pannello in basso
+con una riga per messaggio: numero, riga, data e ora (MSH-7 in forma
+leggibile, com'è scritto nel suggerimento), tipo (MSH-9), ID di controllo
+(MSH-10), mittente (MSH-3 / MSH-4), ID paziente (PID-3) e paziente (PID-5,
+<em>COGNOME, Nome</em>), la riga di log che accompagna il messaggio quando
+il file ne ha, e un ⚠ per un'intestazione che non si può leggere o per un
+messaggio il cui MSH-18 indica un set di caratteri diverso da quello con
+cui è stato letto il file. Le buste dei batch (FHS, BHS, BTS, FTS, con la
+data, l'ID del batch o il numero di messaggi dichiarato) e il testo tra i
+messaggi (<em>⋯ 3 righe di testo</em>) hanno righe proprie, al loro posto
+nel file. Si disegnano solo le righe visibili: un elenco di decine di
+migliaia di messaggi scorre come uno breve.</p>
+<p>Il pannello si apre da solo quando apri un file con almeno due
+messaggi; si può disattivare in <strong>Impostazioni → Parser</strong>.
+Incollare, modificare e ripristinare la sessione non lo aprono mai: la
+barra di stato mostra allora <em>3 messaggi</em>, o <em>Messaggio 2 di
+3</em> quando il cursore è dentro un messaggio, e un clic apre o chiude il
+pannello.</p>
+<ul>
+	<li><strong>Andare a un messaggio:</strong> un clic seleziona la sua
+		riga MSH nell'editor, al centro della vista, e il suo MSH
+		nell'albero. <kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Home</kbd>/<kbd>Fine</kbd>
+		e <kbd>PgSu</kbd>/<kbd>PgGiù</kbd> spostano la riga attiva e
+		l'editor la segue appena ti fermi; <kbd>Invio</kbd> porta al
+		messaggio e passa la tastiera all'editor. Spostando il cursore
+		nell'editor si seleziona il suo messaggio nell'elenco. <strong>Visualizza → Messaggio
+		successivo</strong> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>PgGiù</kbd>)
+		e <strong>Messaggio precedente</strong>
+		(<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>PgSu</kbd>) portano al messaggio
+		dopo o prima di quello del cursore, con il pannello aperto o no.</li>
+	<li><strong>Un messaggio da solo:</strong> doppio clic,
+		<kbd>Alt</kbd>+<kbd>Invio</kbd> o <em>Apri in una nuova scheda</em>
+		nel menu del tasto destro aprono il messaggio in una scheda propria,
+		con il nome del file e del messaggio (<code>log.hl7 · #12
+		ORU^R01</code>), dove ogni strumento lo tratta come qualsiasi
+		messaggio. La scheda mantiene il set di caratteri del file, così
+		Salva con nome lo scrive in quello; le sue modifiche non tornano nel
+		file. <em>Copia messaggio</em> lo mette negli appunti.</li>
+	<li><strong>Cercare:</strong> scrivi in <em>Cerca nei messaggi</em> per
+		tenere i messaggi che contengono un testo, nel messaggio o nella sua
+		riga di log, senza distinguere le maiuscole. Durante la ricerca le
+		buste e le righe di testo sono nascoste.
+		<kbd>Ctrl</kbd>+<kbd>F</kbd> nel pannello porta alla casella;
+		<kbd>Esc</kbd> la svuota e, se è già vuota, torna all'editor.</li>
+	<li><strong>Filtrare per campo:</strong> <em>+ Condizione</em> aggiunge
+		una condizione: un campo, un confronto e un valore, come
+		<code>PID-8 = F</code> (vedi <em>Condizioni</em> più sotto). Scegli se
+		un messaggio deve soddisfare <em>Tutte le condizioni</em> o
+		<em>Almeno una condizione</em>; <em>Aa</em> fa contare le maiuscole in
+		quella condizione. Una condizione ancora senza valore aspetta; un
+		campo scritto male viene segnalato. Con il tasto destro su una cella,
+		<em>Filtra per questo valore</em> aggiunge una condizione sul suo
+		campo: su un ID paziente, tutti i messaggi di quel paziente. Il
+		filtro è scritto sotto le condizioni, come <code>PID-8 = F and MSH-9
+		^= ORU</code>; <em>Copia filtro</em> lo copia.</li>
+	<li><strong>Colonne:</strong> il menu <em>Colonne</em> nasconde e mostra
+		le colonne (anche destinatario, versione e numero di segmenti), le
+		sposta e aggiunge una colonna per qualsiasi campo (<code>OBR-4</code>,
+		<code>PV1-19</code>), con nell'intestazione il nome del campo nella
+		versione HL7 del primo messaggio. <em>+2</em> dopo un valore dice che
+		il messaggio ha altri due valori di quel campo (altre ripetizioni o
+		segmenti). Trascina il bordo di un'intestazione per allargare o
+		stringere una colonna. Le colonne, il loro ordine e le larghezze si
+		ricordano per ogni file e dopo un riavvio; la ricerca, le condizioni e
+		l'ordine delle righe sono di ciascuna scheda.</li>
+	<li><strong>Ordinare:</strong> fai clic su un'intestazione per ordinare
+		le righe per quella colonna, di nuovo per invertire; fai clic su
+		<em>#</em> per tornare all'ordine del file. Le righe con lo stesso
+		valore restano nell'ordine del file e i valori vuoti vanno in fondo.
+		MSH-7 e i campi data si ordinano come date, i numeri come numeri. Con
+		un filtro o un ordine diverso da quello del file, le buste e le righe
+		di testo sono nascoste.</li>
+	<li><strong>Salvare ed esportare:</strong> il menu <em>Esporta</em> sopra
+		le righe, e il menu del tasto destro di una riga, offrono due cose.
+		<em>Salva i messaggi mostrati in un nuovo file</em> scrive i messaggi
+		che l'elenco mostra, nell'ordine mostrato, ciascuno com'è nel testo,
+		dal suo MSH all'ultimo segmento, chiuso dal fine riga che usano i
+		messaggi (CR, CR LF o LF). Righe e prefissi di log, il testo tra i
+		messaggi e le buste batch restano fuori: un BTS conterebbe messaggi
+		che il nuovo file non ha. Senza ricerca né condizioni si salvano tutti
+		i messaggi: un log diventa un file di soli messaggi. Un messaggio con
+		l'intestazione illeggibile si salva com'è scritto, perché l'elenco lo
+		conta tra i messaggi; una condizione su un campo legge i suoi campi
+		come vuoti, quindi <code>MSH-10 != ""</code> lo esclude. Il file si
+		scrive nel charset in cui si salverebbe la scheda, e alla fine puoi
+		aprirlo. <em>Esporta l'elenco in CSV</em> scrive le righe mostrate con
+		le colonne mostrate, nel loro ordine, con le intestazioni del pannello
+		(una colonna di campo con percorso e nome). Ogni cella ha il valore
+		intero, non tagliato come nel pannello: una colonna di campo il primo
+		valore, MSH-7 com'è scritto, ⚠ il motivo del segnale. Nell'ordine del
+		file ci sono anche le righe di busta e di testo, come sono scritte.
+		Dopo le righe, oltre una riga vuota, la ricerca e il filtro
+		(<code>Filtro, PID-8 = F and MSH-9 ^= ORU</code>). Il file è UTF-8 con
+		il segno che serve ai fogli di calcolo per leggere le lettere
+		accentate, e un valore che un foglio di calcolo prenderebbe per una
+		formula (che inizia con <code>=</code>, <code>+</code>, <code>-</code>
+		o <code>@</code>) riceve un apostrofo davanti. Se il testo è cambiato
+		dopo la creazione dell'elenco, prima lo si analizza: si scrive il testo
+		com'è ora. Le due voci non sono disponibili quando non è mostrata
+		nessuna riga.</li>
+	<li><strong>Dopo una modifica</strong> l'elenco avverte che <em>il
+		testo è cambiato dopo la creazione dell'elenco</em> finché il testo
+		non viene analizzato di nuovo, cosa che l'analisi automatica fa da
+		sola. Se è spenta, premi <em>Aggiorna</em> o <kbd>F6</kbd>.</li>
+</ul>
+<p><strong>Condizioni.</strong> Un campo si scrive come nell'albero:
+<code>PID-8</code>, <code>PID-3(2)</code> per la seconda ripetizione,
+<code>MSH-9.1</code> per un componente, <code>PID-5.1.1</code> per un
+sottocomponente (maiuscole o minuscole). Come ogni confronto legge un
+valore:</p>
+<ul>
+	<li><em>è uguale a</em> (<code>=</code>) confronta il valore intero:
+		<code>MSH-9 = ORU^R01</code> non trova un messaggio il cui MSH-9 è
+		<code>ORU^R01^ORU_R01</code>. Usa <code>MSH-9 ^= ORU^R01</code>
+		(<em>inizia con</em>) o <code>MSH-9.1 = ORU</code>.</li>
+	<li><em>contiene</em> (<code>~</code>), <em>inizia con</em>
+		(<code>^=</code>), <em>è uno di</em> (<code>in</code>, valori separati
+		da virgole: <code>MSH-9.1 in ADT,ORU</code>), <em>è vuoto</em>
+		(<code>= ""</code>).</li>
+	<li><em>è diverso da</em>, <em>non contiene</em> e <em>non è vuoto</em>
+		sono il contrario dei positivi: <code>PID-8 != F</code> tiene ogni
+		messaggio in cui nessun PID-8 è <code>F</code>, compresi i messaggi
+		senza PID.</li>
+	<li>Una condizione vale se un qualsiasi segmento di quel tipo, e una
+		qualsiasi ripetizione, corrisponde (salvo una ripetizione indicata); un
+		campo assente è vuoto. I valori si confrontano come si leggono, con gli
+		escape risolti (<code>O\\T\\BRIEN</code> contiene <code>&amp;</code>),
+		senza distinguere le maiuscole se <em>Aa</em> è spento. Scrivi
+		<code>^</code>, <code>~</code> e <code>&amp;</code> tra componenti,
+		ripetizioni e sottocomponenti: in un messaggio che dichiara altri
+		separatori valgono per i suoi.</li>
+	<li><code>&gt;</code>, <code>&gt;=</code>, <code>&lt;</code> e
+		<code>&lt;=</code> (<em>dopo</em>, <em>da</em>, <em>prima</em>,
+		<em>fino a</em>) confrontano secondo il tipo del campo nella versione
+		del messaggio. Una data o un'ora si taglia alla lunghezza del valore
+		cercato, così <code>MSH-7 &lt;= 20260302</code> comprende tutto il 2
+		marzo; <code>2026-03-02</code> e <code>2026-03-02T10:15</code> si
+		leggono come date HL7 e il fuso orario si ignora. Un numero si
+		confronta come numero, senza tagliarlo: <code>OBX-5 &lt; 20</code> non
+		comprende <code>100</code>. Ogni altro valore si confronta come numero
+		se entrambi lo sono, altrimenti come testo. Un valore vuoto o assente
+		non è in nessun intervallo.</li>
+</ul>
+<p>Nel filtro scritto, <code>[Aa]</code> dopo il campo dice che le
+maiuscole contano (<code>PID-5.1 [Aa] = ROSSI</code>), e un valore con
+spazi all'inizio o alla fine sta tra virgolette.</p>
+<p><strong>Un messaggio alla volta.</strong> Il log di un motore di
+integrazione la cui prima riga non è un'intestazione (MSH, FHS o BHS), e
+qualsiasi testo con più messaggi oltre i 16 MB, non si analizza tutto
+insieme: l'analisi si fermerebbe alla prima riga, o porterebbe l'app a GB
+di memoria. L'albero, l'Ispettore Campo, la Griglia segmenti,
+l'Interpretazione, la validazione (<kbd>F6</kbd>), la barra di stato, il
+pannello Comunicazione e gli strumenti che lavorano sul messaggio (Copia
+Messaggio Completo, Copia Messaggio Troncato, Esporta JSON e CSV,
+Anonimizza) prendono il <em>messaggio corrente</em>: quello in cui si trova
+il cursore, o quello scelto nell'elenco. Una barra nel margine dell'editor
+segna le sue righe, la barra di stato dice <em>Messaggio 2 di 3</em>, il
+suo numero spicca nell'elenco e i dialoghi degli strumenti lo nominano.
+Quando il cursore entra in un altro messaggio, lo seguono dopo una breve
+pausa; su una riga tra due messaggi il messaggio corrente resta lo stesso.
+Salva, Salva con nome, Trova e sostituisci e Confronta lavorano sull'intero
+testo. Un file così si apre senza l'avviso di file non analizzato; un
+messaggio la cui intestazione non si può leggere non ha albero, e la sua
+riga dice perché. Oltre i 16 MB l'analisi automatica aspetta almeno due
+secondi dopo l'ultimo tasto, perché ogni analisi rilegge tutto il
+testo.</p>
+<p>Dove comincia e dove finisce un messaggio:</p>
+<ul>
+	<li>Una riga che comincia con <code>MSH</code>, dopo i byte di cornice
+		MLLP e gli spazi, apre un messaggio; lo apre anche
+		<code>MSH|^~\\&amp;|…</code> dopo un timestamp di log sulla stessa
+		riga, come in <code>2026-03-02 10:15:04,010 INFO Received:
+		MSH|^~\\&amp;|…</code>. Il testo prima è la riga di log del
+		messaggio, e lo è anche la riga subito prima di un messaggio che non
+		ne ha. <code>MSH|</code> dentro un campo non apre nulla, e nemmeno un
+		<code>msh|</code> minuscolo.</li>
+	<li>Un messaggio arriva fino al suo ultimo segmento: le righe che non
+		sono segmenti in mezzo restano nel messaggio (la validazione le
+		segnala), quelle dopo sono testo tra i messaggi.</li>
+	<li>Ogni messaggio si legge con i delimitatori dichiarati dal proprio
+		MSH. Il file si legge con un solo set di caratteri: un messaggio il
+		cui MSH-18 ne indica un altro viene segnalato, non riletto.</li>
+</ul>
+<p class="note">Non riconosciuti: fine segmento scritti come testo
+(<code>&lt;CR&gt;</code>, <code>\\r</code>), messaggi dentro esportazioni
+JSON o XML, segmenti rientrati, righe di log spezzate dal logger, file di
+cattura binari (salva prima il flusso TCP come dati grezzi) e una
+lunghezza del messaggio scritta subito prima di <code>MSH</code> (le
+dieci cifre che scrivono alcune configurazioni di Cloverleaf). Se un file
+non viene diviso come dovrebbe, metti ogni messaggio su righe proprie che
+cominciano con <code>MSH</code>. Un testo con più messaggi che
+comincia con un'intestazione e non supera i 16 MB si legge ancora come un
+solo messaggio nell'albero e nella validazione: ogni MSH dopo il primo è
+segnalato come STRUCT-004. Apri un messaggio dall'elenco in una nuova
+scheda per vederlo analizzato da solo.</p>
 
 <h3>Confrontare due messaggi</h3>
 <p><strong>Strumenti → Confronta messaggi…</strong> apre un diff

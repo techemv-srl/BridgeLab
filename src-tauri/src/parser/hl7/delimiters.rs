@@ -54,6 +54,14 @@ impl Delimiters {
         // turned "PAT1" into "AT1") instead of saying what is wrong.
         let header = String::from_utf8_lossy(&data[0..3]).into_owned();
         let field = data[3];
+        // A header alone on its line declares nothing: it is too short,
+        // not one that takes a line break for its field separator.
+        if field == b'\r' || field == b'\n' {
+            return Err(format!(
+                "{} segment too short: the line ends after {}, without the field separator and the four encoding characters, as in {}|^~\\&",
+                header, header, header
+            ));
+        }
         if !is_delimiter(field) {
             return Err(format!(
                 "{}-1 declares {} as the field separator: a delimiter must be a printable ASCII character other than a letter, a digit or a space",
@@ -119,6 +127,21 @@ impl Delimiters {
     }
 }
 
+/// Whether `text` holds an MSH whose declaration the parser accepts, at the
+/// start of the text or after a character that is not a letter or a digit:
+/// a line break, or the time stamp an engine log writes before a message.
+pub fn holds_readable_msh(text: &[u8]) -> bool {
+    memchr::memmem::find_iter(text, b"MSH").any(|m| readable_msh_at(text, m))
+}
+
+/// Whether such an MSH starts at byte `at` of `text` (see
+/// `holds_readable_msh`).
+pub(crate) fn readable_msh_at(text: &[u8], at: usize) -> bool {
+    text[at..].starts_with(b"MSH")
+        && (at == 0 || !text[at - 1].is_ascii_alphanumeric())
+        && Delimiters::from_msh(&text[at..]).is_ok()
+}
+
 /// The subcomponent separator taken when MSH-2 declares only the first
 /// three encoding characters.
 pub const DEFAULT_SUBCOMPONENT: u8 = b'&';
@@ -181,7 +204,11 @@ mod tests {
     #[test]
     fn unusable_declarations_are_refused() {
         let err = |d: &[u8]| Delimiters::from_msh(d).unwrap_err();
-        // Only two encoding characters before the line ends.
+        // The line ends right after MSH, or after two encoding characters.
+        for bare in [&b"MSH\rPID|1||PAT1^^^HOSP^MR||Pope^Peter"[..], b"MSH\r\nPID|1", b"FHS\nBHS|^~\\&"] {
+            let e = err(bare);
+            assert!(e.contains("too short") && e.contains("the line ends after") && !e.contains("declares"), "{e}");
+        }
         let e = err(b"MSH|^~\rPID|1||PAT1^^^HOSP^MR||Pope^Peter");
         assert!(e.contains("too short") && e.contains("holds 2"), "{e}");
         // A short MSH-2 ended by the field separator: three characters

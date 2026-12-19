@@ -1,7 +1,8 @@
 <script lang="ts">
 	import MessageDiff from './MessageDiff.svelte';
-	import type { MessageTab } from '$lib/stores/messages.svelte';
-	import { t, subscribeLocale } from '$lib/i18n';
+	import { dialogFocus } from '#lib/dialog-focus.ts';
+	import type { MessageTab } from '#lib/stores/messages.svelte.ts';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
 
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }
@@ -43,7 +44,7 @@
 <div class="modal-overlay" onclick={onClose} role="presentation">
 	<!-- svelte-ignore a11y_interactive_supports_focus -->
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
-	<div class="modal modal-large" onclick={(e) => e.stopPropagation()} role="dialog">
+	<div class="modal modal-large" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" use:dialogFocus>
 		<div class="modal-header">
 			<span>{tr('diff.title')}</span>
 			<button class="modal-close" onclick={onClose}>&times;</button>

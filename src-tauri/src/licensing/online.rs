@@ -20,12 +20,56 @@ use super::{get_hardware_id, parse_and_verify_key, save_license, LicenseFile};
 /// Override for dev/staging with env var BRIDGELAB_LICENSE_SERVER.
 pub const DEFAULT_LICENSE_SERVER: &str = "https://license-api.techemv.it/api/v1";
 
-pub fn license_server_base() -> String {
-    std::env::var("BRIDGELAB_LICENSE_SERVER")
-        .ok()
-        .filter(|s| !s.trim().is_empty())
-        .map(|s| s.trim_end_matches('/').to_string())
-        .unwrap_or_else(|| DEFAULT_LICENSE_SERVER.to_string())
+/// The variable that points the app at another license server: a staging
+/// server, or a test server on this computer.
+const SERVER_VARIABLE: &str = "BRIDGELAB_LICENSE_SERVER";
+
+/// The license server's base URL: [`DEFAULT_LICENSE_SERVER`], or the one
+/// `BRIDGELAB_LICENSE_SERVER` names. Err, and no request is sent, when a
+/// release build may not use it (see [`checked_server`]).
+pub fn license_server_base() -> Result<String, String> {
+    match std::env::var(SERVER_VARIABLE) {
+        Ok(url) if !url.trim().is_empty() => checked_server(url.trim(), cfg!(not(debug_assertions))),
+        _ => Ok(DEFAULT_LICENSE_SERVER.to_string()),
+    }
+}
+
+/// `url` as the license server's base URL, without a trailing slash. A
+/// release build takes an https:// URL, or an http:// one only to this
+/// computer (`localhost`, 127.0.0.0/8, `::1`), where a test server runs:
+/// over plain http to another machine, the activation code and the
+/// hardware ID crossed the network readable, and anyone on the way could
+/// answer that the license was revoked. A development build takes any URL.
+fn checked_server(url: &str, release: bool) -> Result<String, String> {
+    let base = url.trim_end_matches('/').to_string();
+    let allowed = !release
+        || reqwest::Url::parse(&base).is_ok_and(|u| match u.scheme() {
+            "https" => u.host_str().is_some_and(|h| !h.is_empty()),
+            "http" => is_this_computer(&u),
+            _ => false,
+        });
+    if allowed {
+        Ok(base)
+    } else {
+        Err(format!(
+            "{} must be an https:// address (http:// only for a server on this computer); online activation is off until it is",
+            SERVER_VARIABLE
+        ))
+    }
+}
+
+/// Whether `url` names this computer: `localhost`, 127.0.0.0/8 or `::1`.
+fn is_this_computer(url: &reqwest::Url) -> bool {
+    use std::net::IpAddr;
+    let Some(host) = url.host_str() else { return false };
+    if host.eq_ignore_ascii_case("localhost") {
+        return true;
+    }
+    match host.trim_start_matches('[').trim_end_matches(']').parse::<IpAddr>() {
+        Ok(IpAddr::V4(ip)) => ip.is_loopback(),
+        Ok(IpAddr::V6(ip)) => ip.is_loopback() || ip.to_ipv4_mapped().is_some_and(|v4| v4.is_loopback()),
+        Err(_) => false,
+    }
 }
 
 /// Shared HTTP client; per-request timeouts are set at the call sites. It
@@ -33,7 +77,7 @@ pub fn license_server_base() -> String {
 fn http_client(app_version: &str) -> &'static reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
     CLIENT.get_or_init(|| {
-        crate::communication::proxy::client_builder(&license_server_base())
+        crate::communication::proxy::client_builder(&license_server_base().unwrap_or_else(|_| DEFAULT_LICENSE_SERVER.to_string()))
             .user_agent(format!(
                 "BridgeLab/{} ({}; {})",
                 app_version,
@@ -208,7 +252,8 @@ async fn request_license(
         locale: locale.as_deref(),
     };
 
-    let url = format!("{}/bridgelab/activate", license_server_base());
+    let base = license_server_base().map_err(ActivationFailure::Other)?;
+    let url = format!("{}/bridgelab/activate", base);
     let resp = http_client(app_version)
         .post(&url)
         .timeout(Duration::from_secs(10))
@@ -228,7 +273,7 @@ async fn request_license(
             format!(
                 "The license server, or a proxy in between, answered HTTP {}. Try again later; if it persists, check with your IT whether {} is reachable.",
                 status.as_u16(),
-                license_server_base()
+                base
             )
         })
     })?;
@@ -379,7 +424,7 @@ pub async fn maybe_refresh_on_startup(app: tauri::AppHandle) {
 /// Tell the server this machine's seat is being freed. Best-effort: the
 /// caller removes the local license regardless of the outcome here.
 pub async fn deactivate_online(code: &str, hardware_id: &str, app_version: &str) -> Result<(), String> {
-    let url = format!("{}/bridgelab/deactivate", license_server_base());
+    let url = format!("{}/bridgelab/deactivate", license_server_base()?);
     http_client(app_version)
         .post(&url)
         .timeout(Duration::from_secs(5))
@@ -494,7 +539,43 @@ mod tests {
     fn test_server_base_default() {
         // Env override is exercised manually; here just pin the default.
         if std::env::var("BRIDGELAB_LICENSE_SERVER").is_err() {
-            assert_eq!(license_server_base(), DEFAULT_LICENSE_SERVER);
+            assert_eq!(license_server_base().unwrap(), DEFAULT_LICENSE_SERVER);
         }
+    }
+
+    /// A release build sends the activation code and hardware ID to
+    /// another license server only over https, or to a test server on
+    /// this computer: a plain http:// URL to any host was used as it was.
+    #[test]
+    fn another_license_server_is_used_only_over_https_or_on_this_computer() {
+        for allowed in [
+            "https://staging.example.org/api/v1",
+            "https://10.0.0.5:8443/api/v1",
+            "http://127.0.0.1:8080/api/v1",
+            "http://127.1.2.3/api/v1",
+            "http://localhost:9/api/v1",
+            "http://LOCALHOST/api/v1",
+            "http://[::1]:8080/api/v1",
+            "http://[::ffff:127.0.0.1]/api/v1",
+        ] {
+            assert!(checked_server(allowed, true).is_ok(), "{allowed}");
+        }
+        assert_eq!(checked_server("https://staging.example.org/api/v1/", true).unwrap(), "https://staging.example.org/api/v1");
+        for refused in [
+            "http://license.example.org/api/v1",
+            "http://10.0.0.5:8080/api/v1",
+            "http://192.168.1.20/api/v1",
+            "http://localhost.example.org/api/v1",
+            "http://app.localhost/api/v1",
+            "http://127.0.0.1.nip.io/api/v1",
+            "ftp://license.example.org/api/v1",
+            "license.example.org/api/v1",
+            "https://",
+        ] {
+            let err = checked_server(refused, true).unwrap_err();
+            assert!(err.contains("BRIDGELAB_LICENSE_SERVER") && err.contains("https://"), "{refused}: {err}");
+        }
+        // A development build takes any address.
+        assert_eq!(checked_server("http://10.0.0.5:8080/api/v1/", false).unwrap(), "http://10.0.0.5:8080/api/v1");
     }
 }

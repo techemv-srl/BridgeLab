@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { setLocale, t } from '$lib/i18n';
-import { ackFamily, ackLabel, basicAuthorization, httpBodyFor, isLocalBindAddress, listenHost, listenSettingsProblem, replyLabel, replyProblemText, sendErrorText, unfollowedRedirectText, wireSize } from './comm-helpers';
+import { setLocale, t } from '#lib/i18n/index.ts';
+import { ackFamily, ackLabel, basicAuthorization, historyMatches, httpBodyFor, httpFormWithProfile, isLocalBindAddress, listenHost, listenSettingsProblem, proxyText, replyLabel, replyProblemText, sendErrorText, soapFormWithProfile, unfollowedRedirectText, wireSize } from './comm-helpers';
+import type { ConnectionProfile, HistoryEntry } from '#lib/ipc/communication.ts';
+import { ACK_FILTERS } from '#lib/stores/listener.svelte.ts';
 
 describe('send errors', () => {
 	const kinds = [
@@ -74,6 +76,20 @@ describe('an HTTP redirect left unfollowed', () => {
 	});
 });
 
+describe('proxy line', () => {
+	it('names every proxy a request went through, and none for a direct one', () => {
+		setLocale('en');
+		expect(proxyText([], t)).toBeNull();
+		expect(proxyText(undefined, t)).toBeNull();
+		expect(proxyText(['http://p.example.org:3128'], t)).toBe('Through the proxy http://p.example.org:3128');
+		expect(proxyText(['http://a.example.org:3128', 'http://b.example.org:8443'], t))
+			.toBe('Through the proxies http://a.example.org:3128, http://b.example.org:8443');
+		setLocale('it');
+		expect(proxyText(['http://a:1', 'http://b:2'], t)).toBe('Tramite i proxy http://a:1, http://b:2');
+		setLocale('en');
+	});
+});
+
 describe('listener settings', () => {
 	it('refuses a cleared, fractional or out-of-range port or read timeout before Start', () => {
 		expect(listenSettingsProblem(2576, 30)).toBeNull();
@@ -112,7 +128,7 @@ describe('communication helpers', () => {
 	it('groups commit-mode codes with the application ones', () => {
 		expect(ackFamily('CA')).toBe('AA');
 		expect(ackFamily('CE')).toBe('AE');
-		expect(ackFamily('cr')).toBe('AR');
+		expect(ackFamily('CR')).toBe('AR');
 		expect(ackFamily(null)).toBeNull();
 		expect(ackFamily('XX')).toBeNull();
 	});
@@ -162,5 +178,100 @@ describe('isLocalBindAddress', () => {
 		for (const a of ['0.0.0.0', '::', '[::]', '192.168.1.10', 'fe80::1%3', '[fe80::1%3]', '::2', '10.0.0.1', 'myhost']) {
 			expect(isLocalBindAddress(a), a).toBe(false);
 		}
+	});
+});
+
+describe('choosing a connection profile', () => {
+	const profile = (over: Partial<ConnectionProfile>): ConnectionProfile => ({
+		id: 'p', name: 'p', profile_type: 'http', host: '', port: 0, timeout_secs: 30,
+		url: null, headers: null, auto_ack: false, ...over,
+	});
+
+	const noAuth = { authUser: '', authPass: '' };
+
+	it("clears the headers of the profile chosen before when this one has none", () => {
+		const a = profile({ url: 'https://a.example/fhir', headers: 'Authorization: Bearer SECRET-A', timeout_secs: 10 });
+		const b = profile({ url: 'https://b.example/fhir', headers: '', timeout_secs: 20 });
+		const withA = httpFormWithProfile({ url: 'http://localhost:8080/fhir', headers: 'Accept: application/hl7-v2', timeoutSecs: 30, ...noAuth }, a);
+		expect(withA).toEqual({ url: 'https://a.example/fhir', headers: 'Authorization: Bearer SECRET-A', timeoutSecs: 10, ...noAuth });
+		const withB = httpFormWithProfile(withA, b);
+		expect(withB).toEqual({ url: 'https://b.example/fhir', headers: '', timeoutSecs: 20, ...noAuth });
+		expect(httpFormWithProfile(withA, profile({ url: 'https://b.example/fhir', headers: null })).headers).toBe('');
+	});
+
+	it("replaces the URL too, an empty one included: one profile's headers never go to another's server", () => {
+		const form = { url: 'https://a.example/fhir', headers: 'Authorization: Bearer SECRET-A', timeoutSecs: 30, ...noAuth };
+		expect(httpFormWithProfile(form, profile({ url: '', headers: 'X-Api-Key: B' })).url).toBe('');
+		expect(httpFormWithProfile(form, profile({ url: null, headers: 'X-Api-Key: B' })).url).toBe('');
+	});
+
+	it('empties the user, password and token under Authentication when the profile is on another server', () => {
+		// Never saved with a profile: typed for the server in the URL box.
+		const typed = { url: 'https://a.example/fhir', headers: '', timeoutSecs: 30, authUser: 'TOKEN-A', authPass: 'pw-a' };
+		for (const url of ['https://b.example/fhir', 'http://a.example/fhir', 'https://a.example:8443/fhir', '', null, 'a.example/fhir']) {
+			expect(httpFormWithProfile(typed, profile({ url })), String(url)).toMatchObject(noAuth);
+		}
+		// Not from a URL box that holds no URL either.
+		expect(httpFormWithProfile({ ...typed, url: 'not a url' }, profile({ url: 'https://a.example/fhir' }))).toMatchObject(noAuth);
+	});
+
+	it('keeps them for another profile of the same server', () => {
+		const typed = { url: 'https://a.example/fhir/Patient', headers: '', timeoutSecs: 30, authUser: 'TOKEN-A', authPass: 'pw-a' };
+		for (const url of ['https://a.example/fhir/Observation', 'HTTPS://A.EXAMPLE:443/other', ' https://a.example/x ']) {
+			expect(httpFormWithProfile(typed, profile({ url })), url).toMatchObject({ authUser: 'TOKEN-A', authPass: 'pw-a' });
+		}
+	});
+
+	it('sets every field of the SOAP form, empty ones included', () => {
+		const form = { endpoint: 'https://a.example/ws', action: 'urn:a', timeoutSecs: 30, wsUser: '', wsPass: '' };
+		expect(soapFormWithProfile(form, profile({ profile_type: 'soap', url: '', headers: null, timeout_secs: 5 })))
+			.toEqual({ endpoint: '', action: '', timeoutSecs: 5, wsUser: '', wsPass: '' });
+	});
+
+	it('empties the WS-Security user and password when the SOAP profile is on another server', () => {
+		const typed = { endpoint: 'https://a.example/ws', action: 'urn:a', timeoutSecs: 30, wsUser: 'user-a', wsPass: 'pw-a' };
+		expect(soapFormWithProfile(typed, profile({ profile_type: 'soap', url: 'https://b.example/ws' })))
+			.toMatchObject({ endpoint: 'https://b.example/ws', wsUser: '', wsPass: '' });
+		expect(soapFormWithProfile(typed, profile({ profile_type: 'soap', url: 'https://a.example/other' })))
+			.toMatchObject({ endpoint: 'https://a.example/other', wsUser: 'user-a', wsPass: 'pw-a' });
+	});
+});
+
+describe('an MSA-1 that is no acknowledgement code', () => {
+	const lookalikes = ['\u0410\u0410', 'aa', 'Ca', 'AA\u200b', 'AR      AA', 'OK'];
+
+	it('has no outcome and no ACK label: only the codes of table 0008 as written do', () => {
+		for (const code of ['AA', 'CA']) expect(ackFamily(code), code).toBe('AA');
+		for (const code of ['AE', 'CE']) expect(ackFamily(code), code).toBe('AE');
+		for (const code of ['AR', 'CR']) expect(ackFamily(code), code).toBe('AR');
+		for (const code of lookalikes) {
+			expect(ackFamily(code), code).toBeNull();
+			expect(ackLabel(code), code).toBe('Response');
+		}
+	});
+
+	it('says why in every language, naming the code', () => {
+		for (const locale of ['en', 'it', 'fr', 'es', 'de'] as const) {
+			setLocale(locale);
+			const text = replyProblemText({ kind: 'not_an_ack_code', code: '\\u{410}\\u{410}' }, t);
+			expect(text, locale).not.toBe('comm.replyNotAckCode');
+			expect(text, locale).toContain('\\u{410}\\u{410}');
+			expect(text, locale).toContain('AA, AE, AR, CA, CE');
+		}
+		setLocale('en');
+		expect(replyLabel('aa', { kind: 'not_an_ack_code', code: 'aa' }, t)).toBe('Response');
+	});
+
+	it('files a reply under No ACK, with no other outcome, even a row kept from an earlier version', () => {
+		const row = (ack_code: string | null, over: Partial<HistoryEntry> = {}): HistoryEntry => ({
+			id: 'h', profile_name: 'peer', profile_type: 'mllp', direction: 'send', content_preview: '',
+			status: 'OK', response_time_ms: 3, timestamp: '2026-12-18T10:00:00Z', ack_code, ...over,
+		});
+		const filters = (e: HistoryEntry) => ACK_FILTERS.filter((f) => historyMatches(e, f));
+		for (const code of [...lookalikes, null]) expect(filters(row(code)), String(code)).toEqual(['all', 'noack']);
+		expect(filters(row('AA'))).toEqual(['all', 'AA']);
+		expect(filters(row('CE'))).toEqual(['all', 'AE']);
+		expect(filters(row(null, { status: 'FAILED' }))).toEqual(['all', 'fail']);
+		expect(filters(row(null, { profile_type: 'http', status: '200 OK' }))).toEqual(['all']);
 	});
 });

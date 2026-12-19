@@ -1,0 +1,539 @@
+{
+  "resourceType": "Bundle",
+  "id": "8316d55b-7e31-89e3-b5dc-41eed9598225",
+  "identifier": {
+    "value": "LAB0201"
+  },
+  "type": "message",
+  "timestamp": "2026-09-17T11:00:00+01:00",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:4c168d2a-1340-8144-9a9f-cf81f4098eeb",
+      "resource": {
+        "resourceType": "MessageHeader",
+        "id": "4c168d2a-1340-8144-9a9f-cf81f4098eeb",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0103",
+              "code": "P",
+              "display": "Production"
+            }
+          ]
+        },
+        "eventCoding": {
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0003",
+          "code": "R01",
+          "display": "ORU^R01^ORU_R01"
+        },
+        "destination": [
+          {
+            "name": "HIS",
+            "target": {
+              "reference": "urn:uuid:73c267e9-fd06-84f0-a8c0-3c4d33e0a005"
+            },
+            "_endpoint": {
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                  "valueCode": "unknown"
+                }
+              ]
+            },
+            "receiver": {
+              "reference": "urn:uuid:7e0565d2-05e7-884d-862c-e5e623af8390"
+            }
+          }
+        ],
+        "sender": {
+          "reference": "urn:uuid:18c83b02-1283-8ddf-aad0-6c61f4a622ed"
+        },
+        "source": {
+          "name": "LIS",
+          "_endpoint": {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                "valueCode": "unknown"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:18c83b02-1283-8ddf-aad0-6c61f4a622ed",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "18c83b02-1283-8ddf-aad0-6c61f4a622ed",
+        "identifier": [
+          {
+            "value": "RIVERSIDE_LAB"
+          },
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0301",
+                  "code": "ISO",
+                  "display": "ISO Object Identifier"
+                }
+              ]
+            },
+            "system": "urn:ietf:rfc:3986",
+            "value": "2.16.840.1.113883.19.4.6"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:73c267e9-fd06-84f0-a8c0-3c4d33e0a005",
+      "resource": {
+        "resourceType": "Device",
+        "id": "73c267e9-fd06-84f0-a8c0-3c4d33e0a005",
+        "identifier": [
+          {
+            "value": "HIS"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:7e0565d2-05e7-884d-862c-e5e623af8390",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "7e0565d2-05e7-884d-862c-e5e623af8390",
+        "identifier": [
+          {
+            "value": "RIVERSIDE_GH"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:3cfd5b3e-7028-851b-9030-f543c3cfa689",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "3cfd5b3e-7028-851b-9030-f543c3cfa689",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "LAB0201"
+            }
+          },
+          {
+            "reference": "urn:uuid:4c168d2a-1340-8144-9a9f-cf81f4098eeb"
+          }
+        ],
+        "occurredDateTime": "2026-09-17T11:00:00+01:00",
+        "recorded": "2026-09-17T11:00:00+01:00",
+        "activity": {
+          "coding": [
+            {
+              "display": "message - ORU^R01^ORU_R01"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "author"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:18c83b02-1283-8ddf-aad0-6c61f4a622ed"
+            }
+          }
+        ],
+        "entity": [
+          {
+            "role": "derivation",
+            "what": {
+              "reference": "urn:uuid:10fe335b-ec91-84ea-afa4-d67ba22da15e"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:4eaaec8d-82b0-8ea6-9235-eca28bf5f6e0",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "4eaaec8d-82b0-8ea6-9235-eca28bf5f6e0",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "LAB0201"
+            }
+          }
+        ],
+        "recorded": "2026-12-17T10:00:00+01:00",
+        "policy": [
+          "http://hl7.org/fhir/uv/v2mappings/ImplementationGuide/hl7.fhir.uv.v2mappings|1.0.0"
+        ],
+        "activity": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/uv/v2mappings/CodeSystem/provenance-activity-type-v2-to-fhir",
+              "code": "v2-fhir-transformation"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "assembler"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:7912d109-50b7-8f7d-8786-649c40dae924"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:7912d109-50b7-8f7d-8786-649c40dae924",
+      "resource": {
+        "resourceType": "Device",
+        "id": "7912d109-50b7-8f7d-8786-649c40dae924",
+        "manufacturer": "TECHEMV SRL",
+        "deviceName": [
+          {
+            "name": "BridgeLab",
+            "type": "manufacturer-name"
+          }
+        ],
+        "version": [
+          {
+            "value": "2.2.0"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:10fe335b-ec91-84ea-afa4-d67ba22da15e",
+      "resource": {
+        "resourceType": "Device",
+        "id": "10fe335b-ec91-84ea-afa4-d67ba22da15e",
+        "manufacturer": "TECHEMV",
+        "deviceName": [
+          {
+            "name": "LabSuite",
+            "type": "manufacturer-name"
+          }
+        ],
+        "modelNumber": "5.1.12",
+        "version": [
+          {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/5.0/StructureDefinition/extension-Device.version.installDate",
+                "valueDateTime": "2026-01-01"
+              }
+            ],
+            "value": "5.1"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:a379cfcc-0c0c-822a-a0d1-ea6aa0ab4bfe",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "a379cfcc-0c0c-822a-a0d1-ea6aa0ab4bfe",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "MR",
+                  "display": "Medical record number"
+                }
+              ]
+            },
+            "value": "MRN100377",
+            "assigner": {
+              "reference": "urn:uuid:eda49815-eeb7-8b2b-b7d8-847e7acf734d"
+            }
+          }
+        ],
+        "name": [
+          {
+            "family": "Esposito",
+            "given": [
+              "Marco",
+              "Luca"
+            ]
+          }
+        ],
+        "gender": "male",
+        "birthDate": "1991-07-08"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:eda49815-eeb7-8b2b-b7d8-847e7acf734d",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "eda49815-eeb7-8b2b-b7d8-847e7acf734d",
+        "identifier": [
+          {
+            "value": "RGH"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:4aae0bef-df04-8705-bba2-3c8b65c831b0",
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "4aae0bef-df04-8705-bba2-3c8b65c831b0",
+        "status": "in-progress",
+        "class": {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "urn:uuid:a379cfcc-0c0c-822a-a0d1-ea6aa0ab4bfe"
+        },
+        "location": [
+          {
+            "location": {
+              "reference": "urn:uuid:b8228878-c48b-8d00-ac1f-295c6a17378f"
+            },
+            "status": "active"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:b8228878-c48b-8d00-ac1f-295c6a17378f",
+      "resource": {
+        "resourceType": "Location",
+        "id": "b8228878-c48b-8d00-ac1f-295c6a17378f",
+        "identifier": [
+          {
+            "value": "AMB"
+          }
+        ],
+        "mode": "instance",
+        "partOf": {
+          "reference": "urn:uuid:116f196d-8134-818a-8b5b-3d89191917c5"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:116f196d-8134-818a-8b5b-3d89191917c5",
+      "resource": {
+        "resourceType": "Location",
+        "id": "116f196d-8134-818a-8b5b-3d89191917c5",
+        "identifier": [
+          {
+            "value": "RIVERSIDE_GH"
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "si"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:f884647b-3ab5-852b-a777-2d4ebdb0bed2",
+      "resource": {
+        "resourceType": "DiagnosticReport",
+        "id": "f884647b-3ab5-852b-a777-2d4ebdb0bed2",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "PLAC"
+                }
+              ]
+            },
+            "value": "ORD9001"
+          },
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "FILL"
+                }
+              ]
+            },
+            "value": "FIL9001"
+          }
+        ],
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "1988-5",
+              "display": "C reactive protein [Mass/volume] in Serum or Plasma"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:a379cfcc-0c0c-822a-a0d1-ea6aa0ab4bfe"
+        },
+        "encounter": {
+          "reference": "urn:uuid:4aae0bef-df04-8705-bba2-3c8b65c831b0"
+        },
+        "effectiveDateTime": "2026-09-17T09:00:00+01:00",
+        "issued": "2026-09-17T10:55:00+01:00",
+        "specimen": [
+          {
+            "reference": "urn:uuid:59e0451a-3062-8dcf-be3c-3f5d5a309203"
+          }
+        ],
+        "result": [
+          {
+            "reference": "urn:uuid:9b325593-a1dc-8472-80d9-58e5a492197d"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:59e0451a-3062-8dcf-be3c-3f5d5a309203",
+      "resource": {
+        "resourceType": "Specimen",
+        "id": "59e0451a-3062-8dcf-be3c-3f5d5a309203",
+        "subject": {
+          "reference": "urn:uuid:a379cfcc-0c0c-822a-a0d1-ea6aa0ab4bfe"
+        },
+        "collection": {
+          "collectedDateTime": "2026-09-17T09:00:00+01:00"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:9b325593-a1dc-8472-80d9-58e5a492197d",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "9b325593-a1dc-8472-80d9-58e5a492197d",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/observation-analysis-date-time",
+            "valueDateTime": "2026-09-17T10:30:00+01:00"
+          }
+        ],
+        "status": "final",
+        "category": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v2-0936",
+                "code": "RSLT"
+              }
+            ]
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "1988-5",
+              "display": "C reactive protein [Mass/volume] in Serum or Plasma"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:a379cfcc-0c0c-822a-a0d1-ea6aa0ab4bfe"
+        },
+        "encounter": {
+          "reference": "urn:uuid:4aae0bef-df04-8705-bba2-3c8b65c831b0"
+        },
+        "effectiveDateTime": "2026-09-17T10:15:00+01:00",
+        "performer": [
+          {
+            "reference": "urn:uuid:e665b067-0999-8465-a8df-f2cd0cf7066e"
+          }
+        ],
+        "valueQuantity": {
+          "value": 12.30,
+          "unit": "mg/L",
+          "system": "http://unitsofmeasure.org",
+          "code": "mg/L"
+        },
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "H",
+                "display": "High"
+              }
+            ]
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "0.00-5.00"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:e665b067-0999-8465-a8df-f2cd0cf7066e",
+      "resource": {
+        "resourceType": "PractitionerRole",
+        "id": "e665b067-0999-8465-a8df-f2cd0cf7066e",
+        "practitioner": {
+          "reference": "urn:uuid:2825aa2f-3f30-8a35-a756-5ae536e26494"
+        },
+        "code": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v2-0912",
+                "code": "RO",
+                "display": "Responsible Observer"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:2825aa2f-3f30-8a35-a756-5ae536e26494",
+      "resource": {
+        "resourceType": "Practitioner",
+        "id": "2825aa2f-3f30-8a35-a756-5ae536e26494",
+        "identifier": [
+          {
+            "value": "TECH01"
+          }
+        ],
+        "name": [
+          {
+            "family": "Moretti",
+            "given": [
+              "Ilaria"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

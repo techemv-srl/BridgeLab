@@ -1,0 +1,189 @@
+# Corrections to the guide's segment maps (see messages.toml for the format).
+
+# --- MSH ---------------------------------------------------------------------
+
+[[patch]]
+map = "segment:MSH[Provenance-Source]"
+match = { identifier = "MSH-7", attribute = "occurred" }
+set = { attribute = "occurredDateTime" }
+reason = "Provenance.occurred[x] is a choice; MSH-7 is a point in time, so occurredDateTime."
+
+[[patch]]
+map = "segment:MSH[Provenance-Transformation]"
+match = { attribute = "agent[1].who(Organization|Device)" }
+set = { attribute = "agent[1].who(Device)" }
+reason = "A reference names one target; the transforming agent is BridgeLab itself, which the converter represents as a Device."
+
+# --- AL1 ---------------------------------------------------------------------
+# AL1-3 NKA (no known allergies) and NKDA (no known drug allergies) are the
+# codes senders use to say the patient has none. The guide converts every
+# AL1 to an active AllergyIntolerance coded with AL1-3 as sent, which read
+# alone records an allergy to "NKA". R4's value set for AllergyIntolerance.code
+# has the negated statements for this, SNOMED CT 716186003 (No known
+# allergy) and 409137002 (No known drug allergy): these rows add that
+# coding beside the sender's, for the codes sent without a coding system or
+# as local codes (L).
+
+[[add_row]]
+map = "segment:AL1[AllergyIntolerance]"
+after_line = 19
+cells = { sort = "3", identifier = "AL1-3", condition = "IF AL1-3.1 EQUALS \"NKA\" AND (AL1-3.3 NOT VALUED OR AL1-3.3 EQUALS \"L\")", attribute = "code.coding[1].system", fhir_type = "uri", assignment = "\"http://snomed.info/sct\"" }
+reason = "AL1-3 NKA says the patient has no known allergies: the SNOMED CT system of that statement (716186003, No known allergy), beside the sender's code."
+
+[[add_row]]
+map = "segment:AL1[AllergyIntolerance]"
+after_line = 19
+cells = { sort = "3", identifier = "AL1-3", condition = "IF AL1-3.1 EQUALS \"NKA\" AND (AL1-3.3 NOT VALUED OR AL1-3.3 EQUALS \"L\")", attribute = "code.coding[1].code", fhir_type = "code", assignment = "\"716186003\"" }
+reason = "AL1-3 NKA says the patient has no known allergies: the SNOMED CT code of that statement (716186003, No known allergy), beside the sender's code."
+
+[[add_row]]
+map = "segment:AL1[AllergyIntolerance]"
+after_line = 19
+cells = { sort = "3", identifier = "AL1-3", condition = "IF AL1-3.1 EQUALS \"NKA\" AND (AL1-3.3 NOT VALUED OR AL1-3.3 EQUALS \"L\")", attribute = "code.coding[1].display", fhir_type = "string", assignment = "\"No known allergy\"" }
+reason = "AL1-3 NKA says the patient has no known allergies: the SNOMED CT display of that statement (716186003, No known allergy), beside the sender's code."
+
+[[add_row]]
+map = "segment:AL1[AllergyIntolerance]"
+after_line = 19
+cells = { sort = "3", identifier = "AL1-3", condition = "IF AL1-3.1 EQUALS \"NKDA\" AND (AL1-3.3 NOT VALUED OR AL1-3.3 EQUALS \"L\")", attribute = "code.coding[1].system", fhir_type = "uri", assignment = "\"http://snomed.info/sct\"" }
+reason = "AL1-3 NKDA says the patient has no known drug allergies: the SNOMED CT system of that statement (409137002, No known drug allergy), beside the sender's code."
+
+[[add_row]]
+map = "segment:AL1[AllergyIntolerance]"
+after_line = 19
+cells = { sort = "3", identifier = "AL1-3", condition = "IF AL1-3.1 EQUALS \"NKDA\" AND (AL1-3.3 NOT VALUED OR AL1-3.3 EQUALS \"L\")", attribute = "code.coding[1].code", fhir_type = "code", assignment = "\"409137002\"" }
+reason = "AL1-3 NKDA says the patient has no known drug allergies: the SNOMED CT code of that statement (409137002, No known drug allergy), beside the sender's code."
+
+[[add_row]]
+map = "segment:AL1[AllergyIntolerance]"
+after_line = 19
+cells = { sort = "3", identifier = "AL1-3", condition = "IF AL1-3.1 EQUALS \"NKDA\" AND (AL1-3.3 NOT VALUED OR AL1-3.3 EQUALS \"L\")", attribute = "code.coding[1].display", fhir_type = "string", assignment = "\"No known drug allergy\"" }
+reason = "AL1-3 NKDA says the patient has no known drug allergies: the SNOMED CT display of that statement (409137002, No known drug allergy), beside the sender's code."
+
+# --- OBX ---------------------------------------------------------------------
+
+[[patch]]
+map = "segment:OBX[Observation]"
+match = { identifier = "OBX-5", attribute = "valueSampedData" }
+set = { attribute = "valueSampledData" }
+reason = "Typo: R4 has no valueSampedData; the NA data type is a SampledData."
+upstream = "to be reported on jira.hl7.org"
+
+[[patch]]
+map = "segment:OBX[Observation]"
+match = { identifier = "OBX-10", attribute = "extension[2].uri" }
+set = { attribute = "extension[2].url" }
+reason = "An Extension's URL element is url; uri does not exist."
+
+[[patch]]
+map = "segment:OBX[Observation]"
+match = { identifier = "OBX-25", attribute = "performer[2](PractitionerRole[1].practitioner)", datatype_map = "XCN[PractitionerRole]" }
+set = { attribute = "performer[2](PractitionerRole[1])" }
+reason = "XCN[PractitionerRole] fills a PractitionerRole: all its rows write the role's practitioner(Practitioner …). Applied at PractitionerRole[1].practitioner, a Reference(Practitioner) in R4, it pointed that reference at a second PractitionerRole. Applied to PractitionerRole[1] itself, the medical director is the practitioner of the role the next two OBX-25 rows code MDIR, as the row's declared type (Reference(PractitionerRole)) says."
+
+[[patch]]
+map = "segment:OBX[Observation-Component]"
+match = { identifier = "OBX-10", attribute = "extension[2].uri" }
+set = { attribute = "extension[2].url" }
+reason = "An Extension's URL element is url; uri does not exist."
+
+[[patch]]
+map = "segment:OBX[Observation-Component]"
+match = { identifier = "OBX-16", attribute = "performer[1](PractitionerRole.practitioner(Practitioner))" }
+set = { attribute = "performer[1](PractitionerRole)" }
+reason = "XCN[PractitionerRole] fills a PractitionerRole (and its practitioner); as in OBX[Observation], the row creates the PractitionerRole, not the Practitioner inside it."
+
+# --- PRT ---------------------------------------------------------------------
+
+[[patch]]
+map = "segment:PRT[CareTeam]"
+match = { identifier = "PRT-11", attribute = "participant.coveragePeriod.start" }
+set = { attribute = "participant.period.start" }
+reason = "coveragePeriod is the R5 name; R4's CareTeam.participant has period."
+
+[[patch]]
+map = "segment:PRT[CareTeam]"
+match = { identifier = "PRT-12", attribute = "participant.coveragePeriod.end" }
+set = { attribute = "participant.period.end" }
+reason = "coveragePeriod is the R5 name; R4's CareTeam.participant has period."
+
+[[patch]]
+map = "segment:PRT[Observation-Location]"
+match = { identifier = "PRT-14", attribute = "extension[2].valueReference(Location)" }
+set = { attribute = "extension[2].valueReference(Location.address)" }
+reason = "PRT-14 is an address (XAD[Address]); it is the address of the referenced Location, not the Location."
+
+# --- ROL ---------------------------------------------------------------------
+
+[[patch]]
+map = "segment:ROL[Encounter-PractitionerRole]"
+match = { identifier = "ROL-11", attribute = "participant[1].individual(PractitionerRole.practioner(Practitioner.address))" }
+set = { attribute = "participant[1].individual(PractitionerRole.practitioner(Practitioner.address))" }
+reason = "Typo: practioner for practitioner."
+
+[[patch]]
+map = "segment:ROL[Encounter-PractitionerRole]"
+match = { identifier = "ROL-14", attribute = "participant[1].individual(PractitionerRole.organziation.(Organization))" }
+set = { attribute = "participant[1].individual(PractitionerRole.organization(Organization))" }
+reason = "Typo: organziation for organization."
+
+# --- Constants in the wrong column or on the wrong row ------------------------
+
+[[patch]]
+map = "segment:PV1[Encounter]"
+match = { identifier = "PV1-42", attribute = "location[4].location(Location)", assignment = "\"reserved\"" }
+set = { assignment = "" }
+reason = "The constant belongs to the status row beside it (its Comments say reserved). On this row it would replace the PL that PL[Location] reads, so no Location would be made."
+
+[[patch]]
+map = "segment:PV1[Encounter]"
+match = { identifier = "PV1-42", attribute = "location[4].status", comments = "\"reserved\"" }
+set = { assignment = "\"reserved\"" }
+reason = "PV1-42 is the pending location: its status is reserved, as PV1-3, PV1-6 and PV1-11 give theirs (active, completed); the constant was in the Comments column, and on the row that applies PL[Location]."
+
+[[patch]]
+map = "segment:DG1[Encounter]"
+match = { identifier = "DG1-22", attribute = "diagnosis.condition(Condition.extension[1].uri)" }
+set = { attribute = "diagnosis.condition(Condition.extension[1].url)" }
+reason = "An Extension's URL element is url; uri does not exist."
+
+[[drop]]
+map = "segment:OBR[ServiceRequest]"
+match = { identifier = "OBR", attribute = "intent" }
+reason = "An unconditional intent of order, which the OBR-11 rows contradict for G (reflex-order); those rows already give order whenever OBR-11 is neither A nor G, unvalued included."
+
+[[patch]]
+map = "segment:PV1[Encounter]"
+match = { identifier = "PV1-8", attribute = "participant[2].individual(Practitioner)", assignment = "\"http://terminology.hl7.org/CodeSystem/v3-ParticipationType\"" }
+set = { assignment = "" }
+reason = "The URI is the system of participant[2].type.coding (REF, the row below), as PV1-7 has it for its participant; on this row it would replace the referring doctor XCN[Practitioner] reads. The guide has no system row for PV1-8, so the coding keeps its code only."
+
+[[add_row]]
+map = "segment:PV1[Encounter]"
+after_line = 19
+cells = { sort = "8", identifier = "PV1-8", attribute = "participant[2].type.coding.system", fhir_type = "uri", assignment = "\"http://terminology.hl7.org/CodeSystem/v3-ParticipationType\"" }
+reason = "The system of the referrer's participant type (REF, the row before), as PV1-7 has it for the attender; the guide put the URI on the row applying XCN[Practitioner], where it would have replaced the referring doctor."
+
+[[patch]]
+map = "segment:IN1[Coverage]"
+match = { identifier = "IN1-5", attribute = "payer[1](Organization.address)" }
+set = { attribute = "payor[1](Organization.address)" }
+reason = "Coverage has payor, not payer: the insurance company's address goes to the Organization IN1-4 names in payor[1]."
+
+[[patch]]
+map = "segment:PR1[Procedure]"
+match = { identifier = "PR1-8", attribute = "performer[1].function.coding.uri" }
+set = { attribute = "performer[1].function.coding.system" }
+reason = "A Coding's system element is system; uri does not exist. The code beside it (88189002, anesthesiologist) is SNOMED CT, the URI the row gives."
+
+[[patch]]
+map = "segment:PR1[Procedure]"
+match = { identifier = "PR1-11", attribute = "performer[2].function.coding.uri" }
+set = { attribute = "performer[2].function.coding.system" }
+reason = "A Coding's system element is system; uri does not exist. The code beside it (304292004, surgeon) is SNOMED CT, the URI the row gives."
+
+[[patch]]
+map = "segment:EVN[Provenance]"
+match = { identifier = "EVN", attribute = "activity.coding.display" }
+set = { assignment = "\"event - :\"+MSH-9.1+\"^\"+MSH-9.2" }
+reason = "MSG.1 and MSG.2 are the components of the message type, which an EVN map reads from MSH-9: MSH-9.1 and MSH-9.2."

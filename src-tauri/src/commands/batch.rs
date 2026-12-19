@@ -446,6 +446,41 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
+    /// A file of several messages, every other one declaring `*` as its
+    /// field separator: the copy kept those patients in clear, and their
+    /// fields were not counted.
+    #[tokio::test]
+    async fn every_message_of_a_file_is_masked_with_its_own_delimiters() {
+        use crate::parser::hl7::message_list::samples::{sample, Style};
+        let dir = std::env::temp_dir().join(format!("bl_anon_mixed_{}", std::process::id()));
+        let out = dir.join("out");
+        std::fs::create_dir_all(&out).unwrap();
+        let text = sample(Style::MixedDelimiters, 4, 7).text;
+        let src = write_tmp(&dir, "mixed.hl7", &text);
+        let sources = std::collections::HashSet::from([path_key(&std::fs::canonicalize(&src).unwrap())]);
+        let r = anonymize_file(&src, &std::fs::canonicalize(&out).unwrap(), "mixed.hl7", &sources, &[]).await;
+        assert!(r.error.is_none(), "{:?}", r.error);
+        let written = std::fs::read_to_string(&r.output_path).unwrap();
+        let pids: Vec<&str> = text.lines().filter(|l| l.starts_with("PID")).collect();
+        assert_eq!(pids.len(), 4);
+        for (i, pid) in pids.iter().enumerate() {
+            let f = &pid[3..4];
+            let fields: Vec<&str> = pid.split(f).collect();
+            for (n, value) in [(3, fields[3]), (5, fields[5]), (7, fields[7]), (11, fields[11])] {
+                assert!(!written.contains(value), "message {}: PID-{n} {value} left in clear", i + 1);
+            }
+        }
+        // The fields of every message are counted.
+        let each: usize = crate::parser::hl7::message_list::boundaries(text.as_bytes())
+            .entries
+            .iter()
+            .map(|e| crate::anonymization::detect_phi(&Hl7Lexer::new().parse(text.as_bytes()[e.range()].to_vec()).unwrap()).len())
+            .sum();
+        assert_eq!(r.phi_fields_masked, each);
+        assert_eq!(written.lines().count(), text.lines().count());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     /// The masked copy keeps the source's segment terminators: CR LF stays
     /// CR LF, a final terminator stays, a missing one stays missing.
     #[tokio::test]

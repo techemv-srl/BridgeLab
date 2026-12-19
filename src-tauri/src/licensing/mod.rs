@@ -1002,6 +1002,8 @@ mod tests {
         assert!(id1.starts_with("BL-"));
     }
 
+    // Simple keys exist only in debug builds (see activate_simple_key).
+    #[cfg(debug_assertions)]
     #[test]
     fn test_simple_key_free() {
         let license = activate_simple_key("BL-FREE-ABCD1234EFGH", "Test", "test@test.com").unwrap();
@@ -1010,6 +1012,7 @@ mod tests {
         remove_license().ok();
     }
 
+    #[cfg(debug_assertions)]
     #[test]
     fn test_simple_key_invalid() {
         assert!(activate_simple_key("INVALID", "", "").is_err());

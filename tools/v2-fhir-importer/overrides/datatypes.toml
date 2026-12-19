@@ -1,0 +1,178 @@
+# Corrections to the guide's data type maps (see messages.toml for the format).
+
+# --- CX ----------------------------------------------------------------------
+
+[[patch]]
+map = "datatype:CX[RelatedPerson-Mother]"
+match = { attribute = "relationship[1].coding[1].code" }
+set = { assignment = "\"MTH\"" }
+reason = "The guide asks for MTH (mother) as the default when nothing more is known, which a converter never knows: MTH is that default."
+
+[[patch]]
+map = "datatype:DLN[Identifier]"
+match = { identifier = "DLN.1", attribute = "type.coding.sytem" }
+set = { attribute = "type.coding.system" }
+reason = "Typo: sytem for system."
+
+# --- EI ----------------------------------------------------------------------
+
+[[host]]
+map = "datatype:EI[Device-udiCarrier]"
+host = "Device.udiCarrier"
+reason = "The map is applied to Device.udiCarrier[1] and [2] (PRT-10, PRT-16): it describes one udiCarrier, not the Device. Written for the Device, the two would fill the same udiCarrier."
+
+[[patch]]
+map = "datatype:EI[Device-udiCarrier]"
+match = { identifier = "EI.1", attribute = "udiCarrier.deviceIdentifier" }
+set = { attribute = "deviceIdentifier" }
+reason = "Relative to the udiCarrier the map is written for (see the host override)."
+
+# --- HD ----------------------------------------------------------------------
+
+[[patch]]
+map = "datatype:NM[Quantity]"
+match = { identifier = "NM.1", attribute = "$value" }
+set = { attribute = "value" }
+reason = "The map is for a Quantity (its name, and OBX[Observation-Component] applies it to component.valueQuantity) but wrote the number as $value; it is the Quantity's value. OBX[Observation] applies it to valueQuantity.value, which the importer then reads as valueQuantity."
+
+# --- PL ----------------------------------------------------------------------
+
+[[patch]]
+map = "datatype:PL[Location]"
+match = { identifier = "PL.1", attribute = "[4].location(Location.mode)" }
+set = { attribute = "[4].mode" }
+reason = "The map's paths are on the Location resources themselves; [4].location(Location.mode) is Location[4].mode."
+
+[[patch]]
+map = "datatype:PL[Location]"
+match = { identifier = "PL.9", attribute = "[1].location(Location.description)" }
+set = { attribute = "[1].description" }
+reason = "The map's paths are on the Location resources themselves; [1].location(Location.description) is Location[1].description."
+
+[[patch]]
+map = "datatype:PL[Location]"
+match = { identifier = "PL.7", attribute = "[5].partOf.reference(Location[5])" }
+set = { attribute = "[5].partOf.reference(Location[6])" }
+reason = "The building (Location[5]) is made part of itself; the only level above a building in this map is the facility, Location[6]."
+
+[[patch]]
+map = "datatype:PL[Location]"
+match = { identifier = "PL.10", condition = "IF PL.8 VALUED AND PL.1 NOT VALUED AND PL.2 NOT VALUED AND PL3.NOT VALUED" }
+set = { condition = "IF PL.8 VALUED AND PL.1 NOT VALUED AND PL.2 NOT VALUED AND PL.3 NOT VALUED" }
+reason = "Typo: PL3.NOT VALUED for PL.3 NOT VALUED, as in the rows around it."
+
+[[patch]]
+map = "datatype:PL[Location]"
+match = { identifier = "PL.10", condition = "IF PL.11 VALUED AND IF PL.8 VALUED AND PL.1 NOT VALUED AND PL.2 NOT VALUED AND PL3.NOT VALUED" }
+set = { condition = "IF PL.11 VALUED AND IF PL.8 VALUED AND PL.1 NOT VALUED AND PL.2 NOT VALUED AND PL.3 NOT VALUED" }
+reason = "Typo: PL3.NOT VALUED for PL.3 NOT VALUED, as in the rows around it."
+
+# --- XAD ---------------------------------------------------------------------
+
+[[drop]]
+map = "datatype:XAD[Address]"
+match = { identifier = "XAD.7", attribute = "extension[2].valueCodeableConcept.coding.system" }
+reason = "The extension these XAD.7 rows build has no URL (the row for it names no constant and would write the address type into the URL), so it cannot be written; without its URL and code rows this one would leave a lone system."
+
+# --- XCN ---------------------------------------------------------------------
+
+[[patch]]
+map = "datatype:XCN[PractitionerRole]"
+match = { identifier = "XCN.9", attribute = "practitioner(Practioner.identifier[1].assigner(Organization))" }
+set = { attribute = "practitioner(Practitioner.identifier[1].assigner(Organization))" }
+reason = "Typo: Practioner for Practitioner."
+
+[[patch]]
+map = "datatype:XCN[PractitionerRole]"
+match = { identifier = "XCN.9", attribute = "practitioner(Practioner.identifier[1].system)" }
+set = { attribute = "practitioner(Practitioner.identifier[1].system)" }
+reason = "Typo: Practioner for Practitioner."
+
+[[patch]]
+map = "datatype:XTN[ContactPoint]"
+match = { identifier = "XTN.3", condition = "IF XTN.3 NOT VALUED AND XTN.4 VALUED", attribute = "system", datatype_map = "ID[Code]", assignment = "\"email\"" }
+set = { datatype_map = "" }
+reason = "The row sets system to email when only an email address (XTN.4) is sent; the data type map, copied from the row above, would read XTN.3, which the condition says is empty."
+
+# --- SN ------------------------------------------------------------------------
+
+[[patch]]
+map = "datatype:SN[Quantity]"
+match = { identifier = "SN.1", attribute = "comparator" }
+set = { condition = "IF NOT EQUAL TO \"=\"" }
+reason = "SN.1 = means no comparator, and R4's Quantity.comparator (a required binding) allows only <, <=, >= and >: the same exclusion SN[Ratio] has for its numerator. Any other SN.1 value is checked when converting (the row is listed under codes checked at run time)."
+
+# --- PL.10: the identifier of the most specific location -----------------------
+
+[[patch]]
+map = "datatype:PL[Location]"
+match = { identifier = "PL.10", condition = "IF PL.1 VALUE AND PL.2 NOT VALUED AND PL.3 NOT VALUED", attribute = "[5].identifier[2]" }
+set = { attribute = "[4].identifier[2]" }
+reason = "When the point of care (PL.1) is the most specific location, its Location is [4], where PL.1's own rows and the default-assigner row for the same case put it; [5] is the building."
+
+[[patch]]
+map = "datatype:PL[Location]"
+match = { identifier = "PL.10", condition = "IF PL.7 VALUED AND PL.1 NOT VALUED AND PL.2 NOT VALUED AND PL.3 NOT VALUED AND PL.8 NOT VALUED", attribute = "[4].identifier[2]" }
+set = { attribute = "[5].identifier[2]" }
+reason = "When the building (PL.7) is the most specific location, its Location is [5], where PL.7's own rows and the default-assigner row for the same case put it; [4] is the point of care."
+
+# --- XTN: a local number without an area code -----------------------------------
+# Rows 16-19 build value from XTN.7 only with an area code (XTN.6); these four
+# cover the same cases without one. The extension holding XTN.7 (rows 14-15)
+# applies either way.
+
+[[add_row]]
+map = "datatype:XTN[ContactPoint]"
+after_line = 19
+cells = { sort = "7", identifier = "XTN.7", condition = "IF XTN.3 NOT IN (\"Internet\", \"X.400\") AND XTN.5 NOT VALUED AND XTN.6 NOT VALUED AND XTN.7 VALUED AND XTN.8 NOT VALUED", attribute = "value", fhir_type = "string" }
+reason = "A local number with no area code and no country code: the value is the number itself."
+
+[[add_row]]
+map = "datatype:XTN[ContactPoint]"
+after_line = 19
+cells = { sort = "7", identifier = "XTN.7", condition = "IF XTN.3 NOT IN (\"Internet\", \"X.400\") AND XTN.5 NOT VALUED AND XTN.6 NOT VALUED AND XTN.7 VALUED AND XTN.8 VALUED", attribute = "value", fhir_type = "string", assignment = "XTN.7+\" X\"+XTN.8" }
+reason = "A local number with an extension and no area code: written like row 19 without the area code."
+
+[[add_row]]
+map = "datatype:XTN[ContactPoint]"
+after_line = 19
+cells = { sort = "7", identifier = "XTN.7", condition = "IF XTN.3 NOT IN (\"Internet\", \"X.400\") AND XTN.5 VALUED AND XTN.6 NOT VALUED AND XTN.7 VALUED AND XTN.8 NOT VALUED", attribute = "value", fhir_type = "string", assignment = "\"+\"+XTN.5+\" \"+XTN.7" }
+reason = "A number with a country code and no area code: written like row 17 without the area code."
+
+[[add_row]]
+map = "datatype:XTN[ContactPoint]"
+after_line = 19
+cells = { sort = "7", identifier = "XTN.7", condition = "IF XTN.3 NOT IN (\"Internet\", \"X.400\") AND XTN.5 VALUED AND XTN.6 NOT VALUED AND XTN.7 VALUED AND XTN.8 VALUED", attribute = "value", fhir_type = "string", assignment = "\"+\"+XTN.5+\" \"+XTN.7+\" X\"+XTN.8" }
+reason = "A number with a country code and an extension and no area code: written like row 18 without the area code."
+
+# --- XTN.3: no equipment type and no email address ------------------------------
+
+[[patch]]
+map = "datatype:XTN[ContactPoint]"
+match = { identifier = "XTN.3", attribute = "system.extension-data-absent-reason" }
+set = { attribute = "system.extension[1].valueCode", datatype_map = "", condition = "IF XTN.3 NOT VALUED AND XTN.4 NOT VALUED AND XTN.1 NOT VALUED AND XTN.7 NOT VALUED AND XTN.12 NOT VALUED" }
+reason = "The guide's data-absent-reason on system, written as one invalid path: this is its value (unknown); the row added after it gives its URL. The data type map, copied from the rows above, would read the XTN.3 the condition says is empty. It applies when there is no value at all: with a telephone number the system is phone (see invariants.toml), and a reason for an absent system beside a system would contradict it."
+
+[[add_row]]
+map = "datatype:XTN[ContactPoint]"
+after_line = 8
+cells = { sort = "3", identifier = "XTN.3", condition = "IF XTN.3 NOT VALUED AND XTN.4 NOT VALUED AND XTN.1 NOT VALUED AND XTN.7 NOT VALUED AND XTN.12 NOT VALUED", attribute = "system.extension[1].url", fhir_type = "uri", assignment = "\"http://hl7.org/fhir/StructureDefinition/data-absent-reason\"" }
+reason = "The URL of the data-absent-reason extension the row before writes the value of."
+
+[[patch]]
+map = "datatype:XTN[ContactPoint]"
+match = { identifier = "XTN.4", condition = "IF XTN.3 IN (\"Internet\", \"X.400\")", attribute = "value" }
+set = { condition = "IF XTN.3 IN (\"Internet\", \"X.400\") OR (XTN.3 NOT VALUED AND XTN.4 VALUED AND XTN.1 NOT VALUED AND XTN.7 NOT VALUED AND XTN.12 NOT VALUED)" }
+reason = "With an email address in XTN.4 and no equipment type in XTN.3, the system row sets system to email, but this row read XTN.4 only for XTN.3 Internet or X.400, so the address was lost (PID-13, PID-14 and every other XTN). It now covers the same case as the system row: no equipment type, an address, and no telephone number (which the telephone rows write to the same value)."
+
+[[patch]]
+map = "datatype:XTN[ContactPoint]"
+match = { identifier = "XTN.3", condition = "IF XTN.3 NOT VALUED AND XTN.4 VALUED", assignment = "\"email\"" }
+set = { condition = "IF XTN.3 NOT VALUED AND XTN.4 VALUED AND XTN.1 NOT VALUED AND XTN.7 NOT VALUED AND XTN.12 NOT VALUED" }
+reason = "Without an equipment type, an XTN is an email address only when it carries no telephone number: with one, the telephone rows write the value, and email would describe the wrong one. The value row for XTN.4 has the same condition."
+
+[[patch]]
+map = "datatype:MSG[code]"
+match = { identifier = "MSG.2", attribute = "$this" }
+set = { attribute = "$value" }
+reason = "The map's host is the primitive code: the trigger event is the value itself ($value), not a resource for a data type map to fill ($this). Without it the row was dropped, and ADT_A11's MSH row could not give the cancelled Encounter its status (Event[EncounterStatus], A11 to cancelled)."

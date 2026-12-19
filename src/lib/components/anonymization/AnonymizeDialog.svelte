@@ -1,19 +1,23 @@
 <script lang="ts">
-	import { detectPhi, anonymizeMessage, type PhiLocation, type AnonymizeResult } from '$lib/ipc/anonymization';
-	import { parseUpgradeError } from '$lib/ipc/licensing';
-	import { pluginsNotApplied } from '$lib/ipc/plugins';
-	import { t, subscribeLocale } from '$lib/i18n';
+	import { detectPhi, anonymizeMessage, type PhiLocation, type AnonymizeResult } from '#lib/ipc/anonymization.ts';
+	import { parseUpgradeError } from '#lib/ipc/licensing.ts';
+	import { pluginsNotApplied } from '#lib/ipc/plugins.ts';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }
 	function tr(key: string, params?: Record<string, string | number>): string { void localeVersion; return t(key, params); }
 
 	interface Props {
 		messageId: string;
+		/** The title, when it is not just the command's: the current message
+		 *  of a text read one message at a time ("Anonymize — Message 3 of
+		 *  120"). */
+		title?: string;
 		onAnonymized: (text: string) => void;
 		onClose: () => void;
 	}
 
-	let { messageId, onAnonymized, onClose }: Props = $props();
+	let { messageId, title, onAnonymized, onClose }: Props = $props();
 
 	let phiLocations = $state<PhiLocation[]>([]);
 	let loading = $state(true);
@@ -80,7 +84,7 @@
 
 <div class="anon-dialog">
 	<div class="anon-header">
-		<span>{tr('menu.tools.anonymize')}</span>
+		<span>{title ?? tr('menu.tools.anonymize')}</span>
 		<button class="close-btn" onclick={onClose}>&times;</button>
 	</div>
 

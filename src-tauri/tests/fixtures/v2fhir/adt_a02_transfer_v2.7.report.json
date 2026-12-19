@@ -1,0 +1,205 @@
+{
+  "map": "ADT_A02",
+  "message_type": "ADT^A02",
+  "not_converted": [
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Field Separator",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "|"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 2,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Encoding Characters",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "^~\\&"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 12,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Version ID",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "2.7"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 15,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Accept Acknowledgment Type",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "AL"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 16,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Application Acknowledgment Type",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "NE"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 2,
+        "subcomponent": 0
+      },
+      "name": "Set ID - PID",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "1"
+    },
+    {
+      "detail": "'NN' has no translation in the guide's IdentifierType map",
+      "location": {
+        "component": 5,
+        "field": 3,
+        "repetition": 2,
+        "segment": "PID",
+        "segment_index": 2,
+        "subcomponent": 0
+      },
+      "name": "Patient Identifier List: Identifier Type Code",
+      "reason": "vocab_miss",
+      "technical": false,
+      "value": "NN"
+    },
+    {
+      "detail": "'NET' has no translation in the guide's TelecommunicationUseCode map",
+      "location": {
+        "component": 2,
+        "field": 13,
+        "repetition": 2,
+        "segment": "PID",
+        "segment_index": 2,
+        "subcomponent": 0
+      },
+      "name": "Phone Number - Home: Telecommunication Use Code",
+      "reason": "vocab_miss",
+      "technical": false,
+      "value": "NET"
+    },
+    {
+      "detail": "the coding system 'ISO639' has no known FHIR URI",
+      "location": {
+        "component": 3,
+        "field": 15,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 2,
+        "subcomponent": 0
+      },
+      "name": "Primary Language: Name of Coding System",
+      "reason": "vocab_miss",
+      "technical": false,
+      "value": "ISO639"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "PV1",
+        "segment_index": 3,
+        "subcomponent": 0
+      },
+      "name": "Set ID - PV1",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "1"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 18,
+        "repetition": 1,
+        "segment": "PV1",
+        "segment_index": 3,
+        "subcomponent": 0
+      },
+      "name": "Patient Type",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "IN"
+    }
+  ],
+  "notes": [
+    {
+      "code": "coding_system_unknown",
+      "location": {
+        "component": 3,
+        "field": 15,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 2,
+        "subcomponent": 0
+      },
+      "message": "The coding system 'ISO639' has no known FHIR URI; codes from it are written without a system",
+      "params": {
+        "system": "ISO639"
+      },
+      "severity": "info"
+    }
+  ],
+  "stats": {
+    "deduplicated": 2,
+    "entries": 20,
+    "resources": {
+      "Device": 2,
+      "Encounter": 1,
+      "Location": 6,
+      "MessageHeader": 1,
+      "Organization": 4,
+      "Patient": 1,
+      "Practitioner": 2,
+      "Provenance": 3
+    },
+    "segments": 5
+  },
+  "version": "2.7"
+}

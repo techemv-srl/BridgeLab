@@ -223,6 +223,9 @@ impl Database {
         db.migrate()?;
         db.scrub_once();
         db.redact_history_once();
+        // A run that ended without its exit (a crash, a kill) left its
+        // write-ahead log behind, with whatever it deleted still in it.
+        db.empty_write_ahead_log();
         Ok(db)
     }
 
@@ -236,6 +239,14 @@ impl Database {
         let db = Self { conn: Mutex::new(conn) };
         db.migrate().expect("SQLite could not create the tables of a database in memory");
         db
+    }
+
+    /// The database lives in memory (the file could not be opened, or this
+    /// is a second window, see [`Database::switch_to_memory`]): nothing it
+    /// holds, the session included, is kept after the app closes.
+    pub fn is_in_memory(&self) -> bool {
+        // SQLite names no file for a database in memory.
+        self.conn.lock().map(|c| c.path().is_none_or(str::is_empty)).unwrap_or(true)
     }
 
     /// Go on with a new database in memory instead of this one, whose file
@@ -298,9 +309,20 @@ impl Database {
     }
 
     /// Push the write-ahead log into the database and empty it, so rows just
-    /// deleted (and zeroed by secure_delete) leave no copy in the -wal file.
+    /// deleted or replaced (and zeroed by secure_delete) leave no copy in
+    /// the -wal file. The log keeps every page written since it was last
+    /// emptied, old versions included, until then.
     fn scrub(conn: &Connection) {
         let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+    }
+
+    /// [`Self::scrub`], when the app ends and when it starts: no text the
+    /// run wrote (tabs closed or edited since, the old text of a test case
+    /// or a profile) is left in the -wal file between two runs.
+    pub fn empty_write_ahead_log(&self) {
+        if let Ok(conn) = self.conn.lock() {
+            Self::scrub(&conn);
+        }
     }
 
     /// Get the database file path.
@@ -564,6 +586,9 @@ impl Database {
                 profile.auto_ack as i32
             ],
         ).map_err(|e| format!("Failed to save profile: {}", e))?;
+        // A profile saved again (a new token, headers taken out) leaves no
+        // copy of the old one in the write-ahead log.
+        Self::scrub(&conn);
         Ok(())
     }
 
@@ -689,6 +714,8 @@ impl Database {
             params![tc.id, tc.name, tc.description, tc.category, tc.tags, tc.content,
                     tc.expected_message_type, tc.expected_validation_result, tc.created_at],
         ).map_err(|e| format!("Save failed: {}", e))?;
+        // An edited case leaves no copy of its old message in the log.
+        Self::scrub(&conn);
         Ok(())
     }
 
@@ -712,7 +739,10 @@ impl Database {
                         tc.expected_message_type, tc.expected_validation_result, tc.created_at],
             ).map_err(|e| format!("Save failed: {}", e))?;
         }
-        tx.commit().map_err(|e| format!("Save failed: {}", e))
+        tx.commit().map_err(|e| format!("Save failed: {}", e))?;
+        // Cases replaced by the import leave no copy in the log.
+        Self::scrub(&conn);
+        Ok(())
     }
 
     pub fn get_test_cases(&self, category_filter: Option<&str>) -> Result<Vec<TestCase>, String> {
@@ -754,6 +784,7 @@ impl Database {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         conn.execute("DELETE FROM test_cases WHERE id = ?1", params![id])
             .map_err(|e| format!("Delete failed: {}", e))?;
+        Self::scrub(&conn);
         Ok(())
     }
 
@@ -797,7 +828,24 @@ impl Database {
     fn replace_tabs(&self, table: TabTable, tabs: &[SessionTab]) -> Result<(), String> {
         let name = table.name();
         let mut conn = self.conn.lock().map_err(|e| e.to_string())?;
-        let tx = conn.transaction().map_err(|e| format!("Begin tx failed: {}", e))?;
+        // Write lock first: a transaction that starts with a read cannot
+        // wait for another connection's write ("database is locked").
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(|e| format!("Begin tx failed: {}", e))?;
+
+        // The tabs written last time, by name and file: one that is not
+        // written again was closed (or saved under another name).
+        let before: Vec<(String, Option<String>)> = {
+            let mut stmt = tx
+                .prepare(&format!("SELECT label, file_path FROM {name}"))
+                .map_err(|e| format!("Read session failed: {}", e))?;
+            let rows = stmt
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+                .map_err(|e| format!("Read session failed: {}", e))?;
+            rows.filter_map(|r| r.ok()).collect()
+        };
+        let tab_gone = tab_closed(&before, tabs);
 
         tx.execute(&format!("DELETE FROM {name}"), [])
             .map_err(|e| format!("Clear session failed: {}", e))?;
@@ -823,6 +871,13 @@ impl Database {
         }
 
         tx.commit().map_err(|e| format!("Commit failed: {}", e))?;
+        // A closed tab's text leaves no copy in the write-ahead log. Only
+        // then: emptying the log after every autosave would write each
+        // saved text twice. Edited text goes at the latest when the app
+        // ends (see `empty_write_ahead_log`).
+        if tab_gone {
+            Self::scrub(&conn);
+        }
         Ok(())
     }
 
@@ -859,6 +914,27 @@ impl Database {
         Self::scrub(&conn);
         Ok(())
     }
+}
+
+/// Whether a tab of `before` (name and file of each tab written last
+/// time) is missing from `after`: as many tabs of a name and file as there
+/// were, or fewer. Tabs are told apart by name and file alone: an untitled
+/// tab closed and a new one opened before the next autosave (every
+/// untitled tab is stored with no name and no file) look like one tab
+/// edited, and the closed text, like edited text, leaves the log when the
+/// app ends.
+fn tab_closed(before: &[(String, Option<String>)], after: &[SessionTab]) -> bool {
+    let mut left: std::collections::HashMap<(&str, Option<&str>), usize> = std::collections::HashMap::new();
+    for t in after {
+        *left.entry((t.label.as_str(), t.file_path.as_deref())).or_default() += 1;
+    }
+    before.iter().any(|(label, path)| match left.get_mut(&(label.as_str(), path.as_deref())) {
+        Some(n) if *n > 0 => {
+            *n -= 1;
+            false
+        }
+        _ => true,
+    })
 }
 
 /// The two tables that hold tabs, with the same columns.
@@ -1047,6 +1123,25 @@ mod tests {
         db.clear_recovery().unwrap();
         assert!(db.load_recovery().unwrap().is_empty());
         assert_eq!(db.load_session().unwrap().len(), 1);
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    /// The window asks before unsaved tabs go when the session cannot be
+    /// kept: it must be able to tell a database in memory from the file.
+    #[test]
+    fn a_database_in_memory_says_so() {
+        let d = temp_dir("in-memory");
+        let path = d.join("BridgeLab").join("bridgelab.db");
+        let (db, fallback) = open_or_in_memory(Ok(path.clone()));
+        assert!(fallback.is_none());
+        assert!(!db.is_in_memory(), "the file keeps the session");
+        db.switch_to_memory();
+        assert!(db.is_in_memory(), "a second window keeps nothing");
+        assert!(Database::in_memory().is_in_memory());
+        std::fs::write(d.join("garbage.db"), vec![0x5au8; 8192]).unwrap();
+        let (db, fallback) = open_or_in_memory(Ok(d.join("garbage.db")));
+        assert!(fallback.is_some());
+        assert!(db.is_in_memory(), "a file that could not be opened keeps nothing");
         std::fs::remove_dir_all(&d).ok();
     }
 
@@ -1281,5 +1376,177 @@ mod tests {
             .unwrap();
         assert_eq!(old, None);
         assert_eq!(new.as_deref(), Some("AE"));
+    }
+
+    // --- What deleted or replaced text leaves on disk ---
+
+    /// Which of the database file and its write-ahead log hold `marker`.
+    fn holding(db_path: &std::path::Path, marker: &str) -> Vec<&'static str> {
+        let mut wal = db_path.as_os_str().to_owned();
+        wal.push("-wal");
+        [("bridgelab.db", db_path.to_path_buf()), ("bridgelab.db-wal", PathBuf::from(wal))]
+            .into_iter()
+            .filter(|(_, p)| {
+                let bytes = std::fs::read(p).unwrap_or_default();
+                bytes.windows(marker.len()).any(|w| w == marker.as_bytes())
+            })
+            .map(|(name, _)| name)
+            .collect()
+    }
+
+    fn tab(label: &str, content: &str) -> SessionTab {
+        SessionTab {
+            tab_order: 0,
+            label: label.into(),
+            file_path: None,
+            content: content.into(),
+            is_modified: true,
+            is_active: false,
+            cursor_line: 1,
+            cursor_column: 1,
+        }
+    }
+
+    fn test_case(id: &str, content: &str) -> TestCase {
+        TestCase {
+            id: id.into(),
+            name: "Admission".into(),
+            description: String::new(),
+            category: "ADT".into(),
+            tags: String::new(),
+            content: content.into(),
+            expected_message_type: String::new(),
+            expected_validation_result: String::new(),
+            created_at: "2026-12-17 10:00:00".into(),
+            updated_at: String::new(),
+        }
+    }
+
+    #[test]
+    fn a_deleted_test_case_leaves_no_copy_on_disk() {
+        let d = temp_dir("wal-test-case");
+        let path = d.join("bridgelab.db");
+        let db = Database::open_at(&path).unwrap();
+        const NAME: &str = "Walghost^Deleted^Case";
+        db.save_test_case(&test_case("tc-1", &format!("MSH|^~\\&|\rPID|1||42||{NAME}\r"))).unwrap();
+        db.delete_test_case("tc-1").unwrap();
+        assert_eq!(holding(&path, NAME), Vec::<&str>::new());
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn a_test_case_saved_again_leaves_no_copy_of_its_old_message() {
+        let d = temp_dir("wal-test-case-edit");
+        let path = d.join("bridgelab.db");
+        let db = Database::open_at(&path).unwrap();
+        const NAME: &str = "Walghost^Edited^Case";
+        db.save_test_case(&test_case("tc-1", &format!("PID|1||42||{NAME}\r"))).unwrap();
+        db.save_test_case(&test_case("tc-1", "PID|1||42||Doe^Jane\r")).unwrap();
+        assert_eq!(holding(&path, NAME), Vec::<&str>::new());
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn a_test_case_replaced_by_an_import_leaves_no_copy_of_its_old_message() {
+        let d = temp_dir("wal-test-case-import");
+        let path = d.join("bridgelab.db");
+        let db = Database::open_at(&path).unwrap();
+        const NAME: &str = "Walghost^Imported^Case";
+        db.save_test_case(&test_case("tc-1", &format!("PID|1||42||{NAME}\r"))).unwrap();
+        db.save_test_cases(&[test_case("tc-1", "PID|1||42||Doe^Jane\r"), test_case("tc-2", "PID|1||43\r")])
+            .unwrap();
+        assert_eq!(holding(&path, NAME), Vec::<&str>::new());
+        assert_eq!(db.get_test_cases(None).unwrap().len(), 2);
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn a_profile_saved_again_leaves_no_copy_of_its_old_token() {
+        let d = temp_dir("wal-profile");
+        let path = d.join("bridgelab.db");
+        let db = Database::open_at(&path).unwrap();
+        const TOKEN: &str = "walghost-old-bearer-token-5f1c";
+        let mut profile = ConnectionProfile {
+            id: "p1".into(),
+            name: "FHIR server".into(),
+            profile_type: ProfileType::Http,
+            host: String::new(),
+            port: 0,
+            timeout_secs: 30,
+            url: Some("https://fhir.example.org".into()),
+            headers: Some(format!("Authorization: Bearer {TOKEN}")),
+            auto_ack: false,
+        };
+        db.save_connection_profile(&profile).unwrap();
+        profile.headers = Some("Accept: application/fhir+json".into());
+        db.save_connection_profile(&profile).unwrap();
+        assert_eq!(holding(&path, TOKEN), Vec::<&str>::new());
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn a_closed_tab_leaves_no_copy_on_disk() {
+        let d = temp_dir("wal-closed-tab");
+        let path = d.join("bridgelab.db");
+        let db = Database::open_at(&path).unwrap();
+        const NAME: &str = "Walghost^Closed^Tab";
+        db.save_session(&[tab("a.hl7", &format!("PID|1||7||{NAME}\r")), tab("b.hl7", "PID|1||8\r")]).unwrap();
+        db.save_session(&[tab("b.hl7", "PID|1||8\r")]).unwrap();
+        assert_eq!(holding(&path, NAME), Vec::<&str>::new());
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    /// An autosave that closes no tab leaves the log as it is (emptying it
+    /// each time would write every saved text twice); what the edits
+    /// replaced is gone once the app ends.
+    #[test]
+    fn edited_text_leaves_the_log_when_the_app_ends() {
+        let d = temp_dir("wal-exit");
+        let path = d.join("bridgelab.db");
+        let db = Database::open_at(&path).unwrap();
+        const NAME: &str = "Walghost^Edited^Tab";
+        db.save_session(&[tab("a.hl7", &format!("PID|1||7||{NAME}\r"))]).unwrap();
+        db.save_session(&[tab("a.hl7", "PID|1||7||Doe^Jane\r")]).unwrap();
+        assert_eq!(holding(&path, NAME), vec!["bridgelab.db-wal"], "kept until the end of the run");
+        db.empty_write_ahead_log();
+        assert_eq!(holding(&path, NAME), Vec::<&str>::new());
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    /// A run that ended without its exit (killed, crashed) left its log:
+    /// the next start empties it.
+    #[test]
+    fn a_log_left_by_a_run_that_did_not_end_is_emptied_at_start() {
+        let d = temp_dir("wal-crash");
+        let path = d.join("bridgelab.db");
+        let db = Database::open_at(&path).unwrap();
+        const NAME: &str = "Walghost^Killed^Run";
+        db.save_session(&[tab("a.hl7", &format!("PID|1||7||{NAME}\r"))]).unwrap();
+        db.save_session(&[tab("a.hl7", "PID|1||7||Doe^Jane\r")]).unwrap();
+        // Never closed, as when the process is killed: closing would empty
+        // the log.
+        std::mem::forget(db);
+        assert_eq!(holding(&path, NAME), vec!["bridgelab.db-wal"]);
+        let db = Database::open_at(&path).unwrap();
+        assert_eq!(holding(&path, NAME), Vec::<&str>::new());
+        assert_eq!(db.load_session().unwrap()[0].content, "PID|1||7||Doe^Jane\r");
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn a_tab_is_closed_when_its_name_and_file_are_not_written_again() {
+        let before = |names: &[&str]| -> Vec<(String, Option<String>)> {
+            names.iter().map(|n| (n.to_string(), None)).collect()
+        };
+        let after = |names: &[&str]| -> Vec<SessionTab> { names.iter().map(|n| tab(n, "")).collect() };
+        assert!(!tab_closed(&before(&["a", "b"]), &after(&["b", "a"])), "reordered");
+        assert!(!tab_closed(&before(&["a"]), &after(&["a", "b"])), "one opened");
+        assert!(!tab_closed(&before(&[]), &after(&[])));
+        assert!(tab_closed(&before(&["a", "b"]), &after(&["a"])), "one closed");
+        assert!(tab_closed(&before(&["a", "b"]), &after(&["a", "c"])), "one closed, one opened");
+        assert!(tab_closed(&before(&["x", "x"]), &after(&["x"])), "one of two of the same name");
+        let mut moved = tab("a", "");
+        moved.file_path = Some("/elsewhere/a.hl7".into());
+        assert!(tab_closed(&before(&["a"]), &[moved]), "saved under another file");
     }
 }

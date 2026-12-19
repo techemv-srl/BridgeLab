@@ -1,7 +1,7 @@
 use serde::Serialize;
 use tauri::State;
 
-use super::parser::{parse_message, ParseResult};
+use super::parser::{parse_fhir, parse_hl7, ParseResult};
 use crate::message_store::MessageStore;
 use crate::utils::error::BridgeLabError;
 
@@ -69,6 +69,49 @@ pub async fn open_file(
         return Err(BridgeLabError::FileError(format!("{}{}", FOLDER_ERROR, path)));
     }
     let bytes = read_for_open(&path, allow_large.unwrap_or(false)).await?;
+    // Decoding and parsing tens of MB take seconds: on a blocking-task
+    // thread, not on an async worker (see validate_fhir).
+    let opened = tokio::task::spawn_blocking(move || open_text(bytes))
+        .await
+        .map_err(|e| BridgeLabError::FileError(format!("Failed to open {}: {}", path, e)))?;
+    tel.bump_mem(if opened.as_fhir { "fhir_parsed" } else { "messages_parsed" });
+    let mut result = match opened.parsed {
+        Opened::Hl7(parsed) => parsed.store(&store),
+        Opened::Fhir(result, resource) => {
+            store.insert_fhir(result.message_id.clone(), resource);
+            result
+        }
+        Opened::Unparsed(mut result, list) => {
+            result.list = list.map(|l| super::message_list::store_list(&store, l, super::message_list::ListMode::Whole));
+            result
+        }
+    };
+    result.source_charset = opened.charset;
+    result.charset_warning = opened.warning;
+    result.full_text = Some(opened.text);
+    Ok(result)
+}
+
+/// A file's text, decoded and parsed.
+struct OpenedText {
+    parsed: Opened,
+    /// The decoded text, which the tab holds.
+    text: String,
+    as_fhir: bool,
+    charset: Option<String>,
+    warning: Option<crate::parser::hl7::charset::CharsetWarning>,
+}
+
+enum Opened {
+    Hl7(super::parser::ParsedHl7),
+    Fhir(ParseResult, crate::parser::fhir::FhirResource),
+    /// Not a message BridgeLab can parse; with the list of the messages in
+    /// it when it holds several (a log that starts with a line of its own).
+    Unparsed(ParseResult, Option<crate::parser::hl7::message_list::MessageList>),
+}
+
+/// Decodes a file's bytes and parses the text, FHIR or HL7 by its content.
+fn open_text(bytes: Vec<u8>) -> OpenedText {
     // Files in ISO-8859-1 / Windows-1252 (or whatever MSH-18 declares) open
     // as text; the result names the charset, which the tab hands back to
     // save_file so Save and Save As write the file in it again.
@@ -81,26 +124,30 @@ pub async fn open_file(
     // from the file dialog, a launch argument or the recent-files list must
     // reach the FHIR parser instead of failing with "does not start with MSH".
     let as_fhir = crate::parser::fhir::detect_fhir(&content).is_some();
+    // The charset the text was decoded with: a message declaring another
+    // in MSH-18 is flagged in the list.
+    let decoded_as = decoded.charset.as_deref().unwrap_or("UTF-8");
     let parsed = if as_fhir {
-        super::parser::parse_fhir_message(content, store, tel)
+        parse_fhir(content).map(|(result, resource)| Opened::Fhir(result, resource))
     } else {
-        parse_message(content, Some(path), store, tel)
+        parse_hl7(content.into_bytes(), Some(decoded_as), None).map(Opened::Hl7)
     };
     // A file that does not parse still opens, unparsed: refusing it left
     // no way to see or fix what is wrong (a stray line before MSH, a
     // truncated header). The frontend says why it is not parsed.
-    let mut result = match parsed {
-        Ok(r) => r,
-        Err(BridgeLabError::ParseError(reason)) => {
+    let parsed = match parsed {
+        Ok(p) => p,
+        Err(e) => {
+            let reason = match e {
+                BridgeLabError::ParseError(reason) => reason,
+                other => other.to_string(),
+            };
             let kind = unparsed_kind(&full_text, as_fhir, &reason);
-            unparsed(&full_text, reason, kind)
+            let list = if as_fhir { None } else { super::message_list::list_for(full_text.as_bytes(), Some(decoded_as)) };
+            Opened::Unparsed(unparsed(&full_text, reason, kind), list)
         }
-        Err(e) => return Err(e),
     };
-    result.source_charset = decoded.charset;
-    result.charset_warning = decoded.warning;
-    result.full_text = Some(full_text);
-    Ok(result)
+    OpenedText { parsed, text: full_text, as_fhir, charset: decoded.charset, warning: decoded.warning }
 }
 
 /// Why a file did not parse, as a code the frontend explains in the user's
@@ -128,7 +175,9 @@ pub(crate) fn unparsed_kind(text: &str, as_fhir: bool, reason: &str) -> &'static
     if head.is_empty() {
         return "empty";
     }
-    if head[0] == b'<' {
+    // XML, unless it holds a message: a log whose lines start with `<`
+    // (syslog's "<134>") has something before its header.
+    if head[0] == b'<' && !crate::parser::hl7::delimiters::holds_readable_msh(head) {
         return "xml_not_fhir";
     }
     let header = head.get(..3);
@@ -150,7 +199,7 @@ pub(crate) fn unparsed_kind(text: &str, as_fhir: bool, reason: &str) -> &'static
 }
 
 /// The result for a file whose text did not parse: no message, no tree.
-fn unparsed(text: &str, reason: String, kind: &str) -> ParseResult {
+pub(crate) fn unparsed(text: &str, reason: String, kind: &str) -> ParseResult {
     ParseResult {
         message_id: String::new(),
         message_type: String::new(),
@@ -166,6 +215,8 @@ fn unparsed(text: &str, reason: String, kind: &str) -> ParseResult {
         parse_error: Some(reason),
         parse_error_kind: Some(kind.to_string()),
         charset_warning: None,
+        list: None,
+        focus: None,
     }
 }
 
@@ -177,17 +228,39 @@ fn unparsed(text: &str, reason: String, kind: &str) -> ParseResult {
 ///    session, which does not remember `opened_as`);
 /// 4. UTF-8 (`""`).
 async fn charset_for_save(text: &str, opened_as: Option<&str>, path: &str) -> String {
+    if let Some(label) = declared_or_opened(text.as_bytes(), opened_as) {
+        return label;
+    }
+    let path = path.to_string();
+    tokio::task::spawn_blocking(move || charset_on_disk(&path)).await.unwrap_or_default()
+}
+
+/// Step 3 of [`charset_for_save`]: the charset of the file at `path`, read
+/// only when it is a regular file within the open limit. Read whole, a
+/// named pipe there blocked the save until something wrote to it, and a
+/// device such as `/dev/zero` was read until memory ran out.
+fn charset_on_disk(path: &str) -> String {
+    crate::utils::bounded_read::read_regular_file(std::path::Path::new(path), OPEN_MAX_BYTES)
+        .ok()
+        .and_then(|existing| crate::parser::hl7::charset::decode_input(&existing).charset)
+        .unwrap_or_default()
+}
+
+/// Steps 1 and 2 of [`charset_for_save`]; `None` when neither says.
+fn declared_or_opened(text: &[u8], opened_as: Option<&str>) -> Option<String> {
     use crate::parser::hl7::charset;
-    if let Some(label) = charset::declared_charset(text.as_bytes()).and_then(|c| charset::label_for_hl7(&c)) {
-        return if label == "UTF-8" { String::new() } else { label };
+    if let Some(label) = charset::declared_charset(text).and_then(|c| charset::label_for_hl7(&c)) {
+        return Some(if label == "UTF-8" { String::new() } else { label });
     }
-    if let Some(label) = opened_as.filter(|l| charset::is_known_label(l)) {
-        return label.to_string();
-    }
-    match tokio::fs::read(path).await {
-        Ok(existing) => charset::decode_input(&existing).charset.unwrap_or_default(),
-        Err(_) => String::new(),
-    }
+    opened_as.filter(|l| charset::is_known_label(l)).map(str::to_string)
+}
+
+/// [`charset_for_save`] on a thread that may wait (a blocking task), with
+/// the file of step 3 read here. The messages a list shows, saved to a new
+/// file, are written in the charset their tab would be saved in: with the
+/// tab's text, its charset, and its own file as `path`.
+pub(crate) fn charset_for_save_blocking(text: &[u8], opened_as: Option<&str>, path: Option<&str>) -> String {
+    declared_or_opened(text, opened_as).unwrap_or_else(|| path.map(charset_on_disk).unwrap_or_default())
 }
 
 /// Save message content to a file.
@@ -268,6 +341,34 @@ async fn stat_of(path: &str) -> Result<Option<FileStat>, BridgeLabError> {
 pub async fn canonical_path(path: String) -> Option<String> {
     let real = tokio::fs::canonicalize(&path).await.ok()?;
     Some(without_verbatim_prefix(&real.to_string_lossy()))
+}
+
+/// Refuses `path` for an export the frontend writes itself through the fs
+/// plugin (Export JSON and CSV, the conversion report, the XSD dialog's
+/// Save as, the batch validation CSV) when something other than a regular
+/// file is there, symbolic links followed: a named pipe, a device, a
+/// socket or a folder. The plugin opens the path to write it, so on a
+/// named pipe the export waited until something read from the pipe and
+/// then wrote into it, and a device such as `/dev/null` took it without a
+/// word. Saves and the exports the backend writes are refused the same way
+/// by `write_atomic`. Nothing at `path` is fine: a new file.
+#[tauri::command]
+pub async fn check_export_target(path: String) -> Result<(), BridgeLabError> {
+    let owned = std::path::PathBuf::from(&path);
+    let regular = tokio::task::spawn_blocking(move || regular_or_new(&owned)).await.unwrap_or(false);
+    if regular {
+        Ok(())
+    } else {
+        Err(BridgeLabError::FileError(format!("{}{}", NOT_REGULAR_ERROR, path)))
+    }
+}
+
+/// Whether `path` is a regular file or names nothing, symbolic links
+/// followed. Read without opening the path, which on a named pipe waits.
+/// A path that cannot be looked at (no permission) is left to the write,
+/// which says why it failed.
+fn regular_or_new(path: &std::path::Path) -> bool {
+    std::fs::metadata(path).map_or(true, |meta| meta.is_file())
 }
 
 /// The extensions `allow_save_with_extension` may add: those of the
@@ -400,7 +501,8 @@ pub struct SaveResult {
 #[cfg(test)]
 mod tests {
     use super::{
-        added_extension_target, canonical_path, charset_for_save, is_symlink, path_exists, read_for_open, stat_of,
+        added_extension_target, canonical_path, charset_for_save, check_export_target, is_symlink, path_exists,
+        read_for_open, stat_of,
         unparsed_kind, without_verbatim_prefix, CONFIRM_ERROR, NOT_REGULAR_ERROR, OPEN_CONFIRM_BYTES, OPEN_MAX_BYTES,
         TOO_LARGE_ERROR,
     };
@@ -533,12 +635,108 @@ mod tests {
         assert_eq!(hl7_kind("MSH\u{a6}^~\\&\u{a6}APP"), "bad_delimiters");
         assert_eq!(hl7_kind("MSH|^^\\&|APP|FAC"), "bad_delimiters");
         assert_eq!(hl7_kind("<?xml version=\"1.0\"?><note>hi</note>"), "xml_not_fhir");
+        assert_eq!(hl7_kind("<134>Mar  2 08:00:07 engine: received\nMSH|^~\\&|A|B|C|D|1||ADT^A01|1|P|2.5\n"), "no_header");
         assert_eq!(unparsed_kind("{\"a\":", true, "Invalid JSON: EOF while parsing"), "invalid_json");
         assert_eq!(
             unparsed_kind("{\"a\":1}", true, "Not a FHIR resource: the JSON document has no \"resourceType\""),
             "json_not_fhir"
         );
         assert_eq!(unparsed_kind("<Patient>", true, "XML error"), "fhir_invalid");
+    }
+
+    /// A file of several messages opens with the list of them, made from
+    /// the decoded text with the charset it was read in. A log that starts
+    /// with a line of its own opens on its first message, read alone, with
+    /// no "not parsed" note. One message, or a FHIR resource, comes without
+    /// a list, and one message after a stray line still opens unparsed.
+    #[test]
+    fn a_file_of_several_messages_opens_with_its_list() {
+        use super::{open_text, Opened};
+        use crate::commands::message_list::ListMode;
+        use crate::message_store::MessageStore;
+        use crate::parser::hl7::message_list::flags;
+        let store = MessageStore::new();
+        let open = |bytes: &[u8]| match open_text(bytes.to_vec()).parsed {
+            Opened::Hl7(parsed) => (parsed.store(&store), true),
+            Opened::Unparsed(result, list) => (result, list.is_some()),
+            Opened::Fhir(result, _) => (result, false),
+        };
+        // Latin-1 without a declaration, read as Windows-1252: a message
+        // that declares 8859/1 is in the same charset, one that says UTF-8
+        // is not.
+        let latin = b"MSH|^~\\&|A|B|C|D|1||ADT^A01|1|P|2.5\rPID|1||1||M\xfcller\r\
+MSH|^~\\&|A|B|C|D|1||ADT^A08|2|P|2.5|||||ITA|8859/1\rPID|2\r\
+MSH|^~\\&|A|B|C|D|1||ADT^A08|3|P|2.5|||||ITA|UNICODE UTF-8\rPID|3\r";
+        let (result, _) = open(latin);
+        let info = result.list.expect("three messages");
+        assert_eq!((info.count, info.mode), (3, ListMode::Whole));
+        assert!(result.focus.is_none());
+        let list = store.get_list(&info.id).unwrap();
+        let other: Vec<_> = list.entries().iter().map(|e| e.flags & flags::OTHER_CHARSET != 0).collect();
+        assert_eq!(other, [false, false, true]);
+        assert_eq!(result.segment_count, 6, "the whole text, parsed as one message");
+
+        let log = b"2026-03-02 10:15:01 Received:\nMSH|^~\\&|A|B|C|D|1||ADT^A01|1|P|2.5\nPID|1\n\
+2026-03-02 10:15:04 Received: MSH|^~\\&|A|B|C|D|1||ADT^A08|2|P|2.5\nPID|2\n";
+        let (result, listed) = open(log);
+        assert!(listed && result.parse_error.is_none(), "{:?}", result.parse_error);
+        assert_eq!(result.list.as_ref().map(|l| (l.count, l.mode)), Some((2, ListMode::Current)));
+        let focus = result.focus.as_ref().expect("the current message");
+        assert_eq!((focus.index, focus.line, focus.last_line, focus.col), (0, 1, 2, 0));
+        assert_eq!((result.message_type.as_str(), result.segment_count), ("ADT^A01", 2));
+        assert_eq!(result.file_size_bytes, log.len() as u64, "the size of the whole file");
+        assert!(store.get(&result.message_id).is_some());
+
+        let stray = b"a stray line\nMSH|^~\\&|A|B|C|D|1||ADT^A01|1|P|2.5\nPID|1\n";
+        let (result, listed) = open(stray);
+        assert_eq!(result.parse_error_kind.as_deref(), Some("no_header"));
+        assert!(!listed && result.list.is_none() && result.focus.is_none());
+
+        let (result, _) = open(b"MSH|^~\\&|A|B|C|D|1||ADT^A01|1|P|2.5\rPID|1\r");
+        assert!(result.list.is_none() && result.parse_error.is_none());
+        let (result, listed) = open(br#"{"resourceType":"Patient","id":"p1"}"#);
+        assert!(result.list.is_none() && !listed && result.format == "FHIR JSON");
+    }
+
+    /// Every kind of file of several messages opens with its list, as HL7
+    /// v2: an engine log whose first line is a time stamp in brackets
+    /// (`[2026/03/02 08:00:07] [Lab In] Message 0-1 (inbound):`) opened as
+    /// JSON that does not parse, with no list and nothing parsed.
+    #[test]
+    fn every_kind_of_log_opens_on_its_first_message() {
+        use super::{open_text, Opened};
+        use crate::parser::hl7::message_list::samples::{sample, Style};
+        let store = crate::message_store::MessageStore::new();
+        for style in Style::ALL {
+            let s = sample(style, 12, 7);
+            let opened = open_text(s.text.clone().into_bytes());
+            assert!(!opened.as_fhir, "{style:?}");
+            let result = match opened.parsed {
+                Opened::Hl7(parsed) => parsed.store(&store),
+                Opened::Unparsed(result, _) => panic!("{style:?}: not parsed: {:?}", result.parse_error),
+                Opened::Fhir(..) => panic!("{style:?}: opened as FHIR"),
+            };
+            assert!(result.parse_error.is_none(), "{style:?}: {:?}", result.parse_error);
+            assert_eq!(result.list.map(|l| l.count), Some(s.ids.len()), "{style:?}");
+        }
+        // Other loggers that write the time stamp first, the message on the
+        // next line or after it on the same one.
+        let msh = |id: u32| format!("MSH|^~\\&|A|B|C|D|20260302||ADT^A01|{id}|P|2.5");
+        for (first, second) in [
+            ("[2026-03-02 10:15:01] Received:", "[2026-03-02 10:15:04] Received:"),
+            ("{2026-03-02 10:15:01} Received:", "{2026-03-02 10:15:04} Received:"),
+            (r#"{"level":"info","msg":"received"}"#, r#"{"level":"info","msg":"received"}"#),
+            ("<134>Mar  2 10:15:01 engine: received", "<134>Mar  2 10:15:04 engine: received"),
+        ] {
+            for same_line in [false, true] {
+                let sep = if same_line { " " } else { "\n" };
+                let text = format!("{first}{sep}{}\nPID|1\n{second}{sep}{}\nPID|2\n", msh(1), msh(2));
+                let opened = open_text(text.into_bytes());
+                assert!(!opened.as_fhir, "{first}");
+                let Opened::Hl7(parsed) = opened.parsed else { panic!("{first}: not parsed") };
+                assert_eq!(parsed.store(&store).list.map(|l| l.count), Some(2), "{first} {same_line}");
+            }
+        }
     }
 
     #[test]
@@ -601,6 +799,64 @@ mod tests {
         assert_eq!(label, "ASCII");
         let bytes = crate::parser::hl7::charset::encode_output(ascii, &label);
         assert!(bytes.is_ascii(), "{:?}", String::from_utf8_lossy(&bytes));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Save onto a named pipe: looking for the charset of the file already
+    /// there read the pipe, which waited for a writer.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn save_charset_does_not_wait_on_a_named_pipe() {
+        let dir = std::env::temp_dir().join(format!("bl-save-fifo-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let fifo = dir.join("pipe.hl7");
+        let c = std::ffi::CString::new(fifo.to_str().unwrap()).unwrap();
+        assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+        let plain = "MSH|^~\\&|A|B|C|D|20240101||ADT^A01|1|P|2.5\rPID|1||1||Müller\r";
+        let found = tokio::time::timeout(std::time::Duration::from_secs(5), charset_for_save(plain, None, fifo.to_str().unwrap())).await;
+        if found.is_err() {
+            // A writer that closes at once ends the read that is waiting,
+            // so the test fails instead of hanging.
+            let _ = std::fs::OpenOptions::new().write(true).open(&fifo);
+        }
+        assert_eq!(found.expect("the save waited on the pipe"), "");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// The exports the frontend writes through the fs plugin are checked
+    /// first: a named pipe (also behind a symbolic link), a device or a
+    /// folder is refused at once, without opening it; a file or a new
+    /// name is not.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn an_export_onto_a_pipe_a_device_or_a_folder_is_refused() {
+        let dir = std::env::temp_dir().join(format!("bl-export-target-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let fifo = dir.join("pipe.json");
+        let c = std::ffi::CString::new(fifo.to_str().unwrap()).unwrap();
+        assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+        let link = dir.join("link.csv");
+        std::os::unix::fs::symlink(&fifo, &link).unwrap();
+        let file = dir.join("report.json");
+        std::fs::write(&file, "{}").unwrap();
+        let dangling = dir.join("dangling.json");
+        std::os::unix::fs::symlink(dir.join("gone.json"), &dangling).unwrap();
+        let check = |path: &Path| {
+            let path = path.to_str().unwrap().to_string();
+            tokio::time::timeout(std::time::Duration::from_secs(5), check_export_target(path))
+        };
+        for refused in [fifo.as_path(), link.as_path(), Path::new("/dev/null"), dir.as_path()] {
+            let err = check(refused).await.expect("the check opened the path").unwrap_err();
+            assert_eq!(err.to_string(), format!("File error: {}{}", NOT_REGULAR_ERROR, refused.display()));
+        }
+        for allowed in [file.clone(), dir.join("new.csv"), dangling] {
+            assert!(check(&allowed).await.unwrap().is_ok(), "{}", allowed.display());
+        }
+        // The pipe and the file are left as they were.
+        use std::os::unix::fs::FileTypeExt;
+        assert!(std::fs::symlink_metadata(&fifo).unwrap().file_type().is_fifo());
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "{}");
         std::fs::remove_dir_all(&dir).ok();
     }
 }

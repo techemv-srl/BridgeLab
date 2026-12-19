@@ -1,55 +1,70 @@
 <script lang="ts">
-	import { tick } from 'svelte';
-	import type { TreeNode, ParseResult } from '$lib/types/hl7';
-	import { parseMessage } from '$lib/ipc/parser';
-	import { saveTarget } from '$lib/save-target';
-	import { exportBaseName } from '$lib/paths';
-	import { reloadLosesWork, openExternal, setOpenFailedHandler } from '$lib/page-guard';
-	import { delimiterHint, headerTypoHint } from '$lib/unparsed';
-	import { hl7ToolTarget } from '$lib/tool-target';
-	import { getPreference, setPreference, takeDatabaseFallback } from '$lib/ipc/database';
-	import { validateMessage, parseFhirMessage } from '$lib/ipc/validation';
-	import { getMessageTruncatedText, exportAsJson, exportAsCsv } from '$lib/ipc/anonymization';
-	import type { ValidationIssue, ValidationReport } from '$lib/ipc/validation';
-	import { t, setLocale, subscribeLocale, type Locale } from '$lib/i18n';
-	import { messageStore, type MessageTab } from '$lib/stores/messages.svelte';
-	import { editorOptionsStore } from '$lib/stores/editor-options.svelte';
-	import { sessionStore } from '$lib/stores/session.svelte';
-	import { fileOpsStore } from '$lib/stores/file-ops.svelte';
-	import { shortcutStore, shortcutCapture, dispatchShortcut, displayKeys, isBrowserKey } from '$lib/stores/shortcuts.svelte';
-	import { isModalOpen } from '$lib/modal';
-	import { dialogStore } from '$lib/stores/dialog.svelte';
-	import { mayLoadPastedText } from '$lib/large-content';
-	import { listenerStore } from '$lib/stores/listener.svelte';
-	import { parseUpgradeError } from '$lib/ipc/licensing';
-	import { openPricing } from '$lib/licensing/pricing';
-	import AppDialog from '$lib/components/shared/AppDialog.svelte';
-	import MonacoEditor from '$lib/components/editor/MonacoEditor.svelte';
-	import MessageTree from '$lib/components/tree/MessageTree.svelte';
-	import FieldInspector from '$lib/components/tree/FieldInspector.svelte';
-	import WelcomeScreen from '$lib/components/layout/WelcomeScreen.svelte';
-	import DialogHost from '$lib/components/layout/DialogHost.svelte';
-	import EditorTabs from '$lib/components/editor/EditorTabs.svelte';
-	import MenuBar from '$lib/components/layout/MenuBar.svelte';
-	import StatusBar from '$lib/components/layout/StatusBar.svelte';
-	import ValidationPanel from '$lib/components/validation/ValidationPanel.svelte';
-	import CommunicationPanel from '$lib/components/communication/CommunicationPanel.svelte';
-	import TrialBanner from '$lib/components/licensing/TrialBanner.svelte';
-	import LicenseNoticeBanner from '$lib/components/licensing/LicenseNoticeBanner.svelte';
-	import UpdateBanner from '$lib/components/layout/UpdateBanner.svelte';
-	import InboxHeldNotice from '$lib/components/communication/InboxHeldNotice.svelte';
-	import { isNewerVersion, fetchLatestRelease } from '$lib/updates';
-	import FhirPathPanel from '$lib/components/fhirpath/FhirPathPanel.svelte';
-	import SegmentGridPanel from '$lib/components/tree/SegmentGridPanel.svelte';
-	import InterpretationPanel from '$lib/components/tree/InterpretationPanel.svelte';
-	import type { TestCase } from '$lib/ipc/testcases';
-	import { checkLicense, type LicenseStatus } from '$lib/ipc/licensing';
-	import type { MessageTemplate } from '$lib/ipc/templates';
-	import { sampleTabLabel, type Sample } from '$lib/ipc/samples';
+	import { tick, untrack } from 'svelte';
+	import type { TreeNode, ParseResult } from '#lib/types/hl7.ts';
+	import { parseMessage } from '#lib/ipc/parser.ts';
+	import { saveTarget, writeExportText } from '#lib/save-target.ts';
+	import { baseName, exportBaseName } from '#lib/paths.ts';
+	import { hasExtension } from '#lib/save-format.ts';
+	import { reloadLosesWork, openExternal, setOpenFailedHandler } from '#lib/page-guard.ts';
+	import { receiveLaunchFiles } from '#lib/launch-files.ts';
+	import { delimiterHint, fhirUnparsedReport, headerTypoHint, parseFailureReason, xmlNotFhirHint } from '#lib/unparsed.ts';
+	import { detectFhir } from '#lib/fhir-detect.ts';
+	import { hl7ToolTarget } from '#lib/tool-target.ts';
+	import { getPreference, setPreference, takeDatabaseFallback } from '#lib/ipc/database.ts';
+	import { validateMessage, parseFhirMessage } from '#lib/ipc/validation.ts';
+	import { getMessageTruncatedText, exportAsJson, exportAsCsv } from '#lib/ipc/anonymization.ts';
+	import type { ValidationIssue, ValidationReport } from '#lib/ipc/validation.ts';
+	import { t, setLocale, subscribeLocale, type Locale } from '#lib/i18n/index.ts';
+	import { messageStore, type MessageTab } from '#lib/stores/messages.svelte.ts';
+	import { editorOptionsStore } from '#lib/stores/editor-options.svelte.ts';
+	import { sessionStore } from '#lib/stores/session.svelte.ts';
+	import { fileOpsStore } from '#lib/stores/file-ops.svelte.ts';
+	import { shortcutStore, shortcutCapture, dispatchShortcut, displayKeys, isBrowserKey } from '#lib/stores/shortcuts.svelte.ts';
+	import { isModalOpen } from '#lib/modal.ts';
+	import { dialogStore } from '#lib/stores/dialog.svelte.ts';
+	import { mayLoadPastedText } from '#lib/large-content.ts';
+	import { afterHandOver, pressOutsideEditor } from '#lib/edit-handoff.ts';
+	import { listenerStore } from '#lib/stores/listener.svelte.ts';
+	import { parseUpgradeError } from '#lib/ipc/licensing.ts';
+	import { openPricing } from '#lib/licensing/pricing.ts';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
+	import MonacoEditor from '#lib/components/editor/MonacoEditor.svelte';
+	import MessageTree from '#lib/components/tree/MessageTree.svelte';
+	import FieldInspector from '#lib/components/tree/FieldInspector.svelte';
+	import WelcomeScreen from '#lib/components/layout/WelcomeScreen.svelte';
+	import DialogHost from '#lib/components/layout/DialogHost.svelte';
+	import EditorTabs from '#lib/components/editor/EditorTabs.svelte';
+	import MenuBar from '#lib/components/layout/MenuBar.svelte';
+	import StatusBar from '#lib/components/layout/StatusBar.svelte';
+	import ValidationPanel from '#lib/components/validation/ValidationPanel.svelte';
+	import CommunicationPanel from '#lib/components/communication/CommunicationPanel.svelte';
+	import TrialBanner from '#lib/components/licensing/TrialBanner.svelte';
+	import LicenseNoticeBanner from '#lib/components/licensing/LicenseNoticeBanner.svelte';
+	import UpdateBanner from '#lib/components/layout/UpdateBanner.svelte';
+	import InboxHeldNotice from '#lib/components/communication/InboxHeldNotice.svelte';
+	import { isNewerVersion, fetchLatestRelease } from '#lib/updates.ts';
+	import FhirPathPanel from '#lib/components/fhirpath/FhirPathPanel.svelte';
+	import SegmentGridPanel from '#lib/components/tree/SegmentGridPanel.svelte';
+	import InterpretationPanel from '#lib/components/tree/InterpretationPanel.svelte';
+	import MessageListPanel from '#lib/components/tree/MessageListPanel.svelte';
+	import ConversionPanel from '#lib/components/convert/ConversionPanel.svelte';
+	import { convertV2ToFhir, type ReportLocation } from '#lib/ipc/convert.ts';
+	import { convertToFhir } from '#lib/convert/run.ts';
+	import { ownFieldRange, readsOtherwise, sourceState, sourceTarget, type ConversionMeta } from '#lib/convert/flow.ts';
+	import { loadConvertSettings, DEFAULT_CONVERT_SETTINGS } from '#lib/convert/settings.ts';
+	import { reportJson, reportText, mapLine } from '#lib/convert/report.ts';
+	import { isTabFile, messageListStore, tabFileNote, tabFileRefusal } from '#lib/stores/message-list.svelte.ts';
+	import { autoParseDelay, decodedAs, messageRange, messageTabParams, readsOneAtATime } from '#lib/hl7/message-list.ts';
+	import { listLineMap, listMessageText, type ListMessageRow, type ListWritten } from '#lib/ipc/message-list.ts';
+	import type { TestCase } from '#lib/ipc/testcases.ts';
+	import { checkLicense, type LicenseStatus } from '#lib/ipc/licensing.ts';
+	import type { MessageTemplate } from '#lib/ipc/templates.ts';
+	import { sampleTabLabel, type Sample } from '#lib/ipc/samples.ts';
 	import {
-		splitLines, segmentOfLine, lineOfSegment, separatorsOf, fieldAtColumn, fieldRange,
-		segmentSkeleton, insertionLine, type FieldTarget,
-	} from '$lib/hl7/segment-lines';
+		splitLines, segmentSkeleton, wholeTextFrame, focusFrame, frameLineOfSegment, frameSegmentOfLine,
+		frameSeparators, frameFieldAt, frameFieldRange, frameInsertionLine, lineAt,
+		type FieldTarget, type MessageFrame,
+	} from '#lib/hl7/segment-lines.ts';
 
 	// UI state
 	let treeWidth = $state(350);
@@ -96,6 +111,9 @@
 	let showFhirPath = $state(false);
 	let showSegmentGrid = $state(false);
 	let showInterpretation = $state(false);
+	/** The Conversion panel: shown while the active tab holds a Bundle
+	 *  converted from an HL7 v2 message (Tools → Convert to FHIR R4). */
+	let showConversion = $state(false);
 	let segmentGridRequest = $state<{ segment: string; stamp: number } | null>(null);
 	let showTestCases = $state(false);
 	let showHelp = $state(false);
@@ -117,7 +135,7 @@
 
 	// --- Bottom panel tabs ---
 	// The open bottom panels share ONE resizable container and render as tabs.
-	type BottomPanelId = 'validation' | 'communication' | 'fhirpath' | 'segments' | 'interpretation';
+	type BottomPanelId = 'validation' | 'communication' | 'fhirpath' | 'segments' | 'interpretation' | 'messages' | 'conversion';
 	let activeBottomPanel = $state<BottomPanelId>('validation');
 	let openBottomPanels = $derived.by<BottomPanelId[]>(() => {
 		const out: BottomPanelId[] = [];
@@ -128,6 +146,9 @@
 		if (showFhirPath && activeTab?.parseResult?.format?.startsWith('FHIR')) out.push('fhirpath');
 		if (showSegmentGrid && activeTab?.parseResult?.format === 'HL7v2') out.push('segments');
 		if (showInterpretation && activeTab?.parseResult?.format === 'HL7v2') out.push('interpretation');
+		// A text of several messages has a list, parsed or not.
+		if (messageListStore.panelOpen && activeTab?.messageList) out.push('messages');
+		if (showConversion && activeTab?.conversion) out.push('conversion');
 		return out;
 	});
 	// Keep the active tab valid when its panel closes (fall back to the first
@@ -143,24 +164,70 @@
 		else if (activeBottomPanel === 'communication') showCommunication = false;
 		else if (activeBottomPanel === 'segments') showSegmentGrid = false;
 		else if (activeBottomPanel === 'interpretation') showInterpretation = false;
+		else if (activeBottomPanel === 'messages') messageListStore.panelOpen = false;
+		else if (activeBottomPanel === 'conversion') showConversion = false;
 		else showFhirPath = false;
 	}
 
 	/** Toggle a bottom panel; opening one also brings its tab to the front. */
 	function toggleBottomPanel(id: BottomPanelId) {
+		if (id === 'messages') {
+			void toggleMessageList();
+			return;
+		}
 		if (id === 'validation') showValidation = !showValidation;
 		else if (id === 'communication') showCommunication = !showCommunication;
 		else if (id === 'segments') showSegmentGrid = !showSegmentGrid;
 		else if (id === 'interpretation') showInterpretation = !showInterpretation;
+		else if (id === 'conversion') showConversion = !showConversion;
 		else showFhirPath = !showFhirPath;
 		const nowOpen =
 			(id === 'validation' && showValidation) ||
 			(id === 'communication' && showCommunication) ||
 			(id === 'segments' && showSegmentGrid) ||
 			(id === 'interpretation' && showInterpretation) ||
+			(id === 'conversion' && showConversion) ||
 			(id === 'fhirpath' && showFhirPath);
 		if (nowOpen) activeBottomPanel = id;
 	}
+
+	/** View → Messages. Opening it on a tab of one message says why
+	 *  nothing opens; closing it works anywhere. */
+	async function toggleMessageList() {
+		if (!messageListStore.panelOpen && !activeTab?.messageList) {
+			await dialogStore.info(t('list.needsSeveral'));
+			return;
+		}
+		messageListStore.panelOpen = !messageListStore.panelOpen;
+		if (messageListStore.panelOpen) activeBottomPanel = 'messages';
+	}
+
+	/** View → Conversion. On a tab that holds no converted message it says
+	 *  why nothing opens, and the panel stays as it is for the converted
+	 *  tabs (it is not on screen here to be closed). */
+	async function toggleConversionPanel() {
+		if (!activeTab?.conversion) {
+			await dialogStore.info(t('conv.panel.none'));
+			return;
+		}
+		toggleBottomPanel('conversion');
+	}
+
+	// A file of several messages just opened: its list comes to the front.
+	$effect(() => {
+		if (messageListStore.frontStamp > 0) untrack(() => { activeBottomPanel = 'messages'; });
+	});
+
+	// The list shown is the active tab's; a closed tab's search is forgotten.
+	$effect(() => {
+		const tab = activeTab;
+		void tab?.messageList;
+		untrack(() => messageListStore.show(tab));
+	});
+	$effect(() => {
+		const ids = messageStore.tabs.map((x) => x.id);
+		untrack(() => messageListStore.forget(ids));
+	});
 
 	// Each time the Communication panel opens it may fit itself again; when
 	// it closes, the other panels get back the height they had.
@@ -188,14 +255,29 @@
 		listenerStore.noteActivity();
 	}
 
+	/** A press anywhere outside the editor: a button, the menu, a tab, a
+	 *  panel. Whatever it does may need the text, so the keys of a large
+	 *  text the editor has not handed over yet go first, before the click
+	 *  acts (the menu keeps the editor focused: no blur says so). */
+	function handlePointerDown(e: PointerEvent) {
+		noteUserActivity();
+		if (pressOutsideEditor(e.target)) messageStore.flushEdits();
+	}
+
 	// Validation state. Raw: a report is only ever replaced, never edited,
 	// and a deep proxy over thousands of issues made every read of them
 	// (the panel's filter and sort) go through it.
 	let validationReport = $state.raw<ValidationReport | null>(null);
 	/** The text the report was made from: a later edit makes it stale. */
 	let validatedContent = $state<string | null>(null);
-	let validationStale = $derived(
-		validationReport !== null && validatedContent !== null && messageStore.activeTab?.content !== validatedContent,
+	/** Read one message at a time: the message the report is of. Another
+	 *  current message makes it stale too (its issues point at the
+	 *  segments of the message it was made for). */
+	let validatedFocus = $state<number | null>(null);
+	let validationStale = $derived.by(() =>
+		validationReport !== null && validatedContent !== null
+			&& (!!messageStore.activeTab?.textPending || messageStore.activeTab?.content !== validatedContent
+				|| (currentFocus?.index ?? null) !== validatedFocus),
 	);
 
 	// The report is global while tabs are per-message: switching tab would
@@ -213,6 +295,34 @@
 
 	// Reactive references to the active tab
 	let activeTab = $derived(messageStore.activeTab);
+	/** The active tab's text is read one message at a time (a log, a text
+	 *  over 16 MB): the tree, the panels, validation and the tools describe
+	 *  its current message, which `currentFocus` places in the text. */
+	let oneAtATime = $derived(readsOneAtATime(activeTab));
+	let currentFocus = $derived(oneAtATime ? (activeTab?.messageFocus ?? null) : null);
+
+	/**
+	 * The message the tree describes, laid on the editor's lines: its frame
+	 * (see MessageFrame) and a way to read a line of the editor (0-based).
+	 * Read one message at a time, the lines come from the editor's model:
+	 * a log of tens of MB is not split into lines at every click.
+	 */
+	function messageLines(tab = activeTab): { frame: MessageFrame; line: (i: number) => string; count: () => number } | null {
+		if (!tab) return null;
+		// The lines as they are now, the latest keys of a large text included.
+		messageStore.flushEdits();
+		const focus = readsOneAtATime(tab) ? tab.messageFocus : null;
+		if (focus) {
+			const content = tab.content;
+			return {
+				frame: focusFrame(focus),
+				line: (i) => editorRef?.lineText(i + 1, tab.id) ?? lineAt(content, i),
+				count: () => editorRef?.lineCount(tab.id) ?? splitLines(content).length,
+			};
+		}
+		const lines = splitLines(tab.content);
+		return { frame: wholeTextFrame(lines), line: (i) => lines[i] ?? '', count: () => lines.length };
+	}
 
 	// Initialize app (using $effect instead of onMount which is a server no-op)
 	let appInitialized = false;
@@ -266,12 +376,13 @@
 				if (savedRestore === 'false') await sessionStore.setRestoreEnabled(false);
 				await fileOpsStore.refreshRecent();
 				await editorOptionsStore.loadFromPrefs();
+				await messageListStore.loadLayout();
 
 				// On/off choices saved before 1.9.0 as plugin_enabled:<id> preferences;
 				// the backend copies them into the plugins folder's state file.
 				try {
-					const { getAllPreferences } = await import('$lib/ipc/database');
-					const { applyPluginOverrides } = await import('$lib/ipc/plugins');
+					const { getAllPreferences } = await import('#lib/ipc/database.ts');
+					const { applyPluginOverrides } = await import('#lib/ipc/plugins.ts');
 					const prefs = await getAllPreferences();
 					const overrides: Record<string, boolean> = {};
 					for (const p of prefs) {
@@ -351,22 +462,19 @@
 
 			// Files the app was launched with (double-clicked .hl7), plus
 			// files forwarded by later launches (single-instance): both open
-			// as tabs in this window.
+			// as tabs in this window. Startup goes on without waiting for
+			// them (see launch-files.ts): the close request, the licence and
+			// the shortcuts below are set up whatever an open does.
 			try {
-				// Listen first, then drain: the backend queues files until the
-				// drain and emits them afterwards, so none falls in between.
-				const { getLaunchFiles } = await import('$lib/ipc/parser');
+				const { getLaunchFiles } = await import('#lib/ipc/parser.ts');
 				const { listen } = await import('@tauri-apps/api/event');
-				await listen<string[]>('app://open-files', (e) => {
-					void (async () => {
-						for (const p of e.payload) {
-							await fileOpsStore.openPath(p, suppressAutoParse);
-						}
-					})();
-				});
-				for (const p of await getLaunchFiles()) {
-					await fileOpsStore.openPath(p, suppressAutoParse);
-				}
+				await receiveLaunchFiles(
+					{
+						listen: (handler) => listen<string[]>('app://open-files', (e) => handler(e.payload)),
+						drain: getLaunchFiles,
+					},
+					(p) => fileOpsStore.openPath(p, suppressAutoParse),
+				);
 			} catch { /* web mode */ }
 
 			// Back in the app after working elsewhere: say which open files
@@ -387,20 +495,23 @@
 			});
 
 			// Closing the window: write the session now (the autosave is
-			// debounced, and the last keystrokes were lost), and without
-			// session restore ask before unsaved work is dropped for good.
+			// debounced, and the last keystrokes were lost), and when no
+			// session will bring the tabs back (restore off, or a database
+			// in memory: a file that could not be opened, a second window)
+			// ask before unsaved work is dropped for good.
 			try {
 				const { getCurrentWindow } = await import('@tauri-apps/api/window');
 				await getCurrentWindow().onCloseRequested(async (event) => {
 					const saved = await sessionStore.flush();
-					if (sessionStore.restoreEnabled && !saved && dirtyTabs(messageStore.tabs).length > 0) {
+					const kept = await sessionStore.tabsKeptOnClose();
+					if (kept && !saved && dirtyTabs(messageStore.tabs).length > 0) {
 						// The session could not be written (disk full...): the
 						// unsaved tabs would not come back. Ask.
 						if (!(await dialogStore.confirm(t('dialog.sessionSaveFailed'), t('dialog.unsavedTitle')))) {
 							event.preventDefault();
 							return;
 						}
-					} else if (!sessionStore.restoreEnabled && !(await confirmDiscard(messageStore.tabs))) {
+					} else if (!kept && !(await confirmDiscard(messageStore.tabs))) {
 						event.preventDefault();
 						return;
 					}
@@ -418,7 +529,7 @@
 			// the unsaved tabs, which it keeps as a recovery copy.
 			try {
 				const { listen } = await import('@tauri-apps/api/event');
-				const { osEndingReady } = await import('$lib/ipc/database');
+				const { osEndingReady } = await import('#lib/ipc/database.ts');
 				await listen('app://os-ending', () => {
 					void (async () => {
 						try { await sessionStore.flush(); } finally { await osEndingReady().catch(() => {}); }
@@ -505,10 +616,8 @@
 	/**
 	 * Help → Check for updates: the same GitHub releases API request as the
 	 * daily check (compare versions, then open the release page to
-	 * download). The Tauri updater (signed artifacts, latest.json, in-app
-	 * install) is not queried until release signing is configured: until
-	 * then its request to github.com could only fail, and the privacy page
-	 * promises the one request to api.github.com.
+	 * download). The app does not download or install updates itself, and
+	 * the privacy page promises the one request to api.github.com.
 	 */
 	async function handleCheckUpdates() {
 		let current = '';
@@ -545,6 +654,10 @@
 	// the sync settles.
 	let suppressExpiry: ReturnType<typeof setTimeout> | null = null;
 	const suppressAutoParse = () => {
+		// Keys of a large text still waiting in the editor are handed over
+		// first, and parsed: the flag is for the text about to be loaded,
+		// not for them.
+		messageStore.flushEdits();
 		skipNextAutoParse = true;
 		if (suppressExpiry) clearTimeout(suppressExpiry);
 		suppressExpiry = setTimeout(() => { skipNextAutoParse = false; }, 150);
@@ -579,6 +692,9 @@
 	/** Unsaved work in these tabs. Only an untitled tab left empty has
 	 *  nothing to lose; a file emptied by the user is an unsaved change. */
 	function dirtyTabs(tabs: typeof messageStore.tabs) {
+		// An untitled tab typed into is unsaved work only if its text,
+		// the latest keys included, is not empty.
+		messageStore.flushEdits();
 		return tabs.filter((tab) => tab.isModified && (tab.filePath !== null || tab.content.trim() !== ''));
 	}
 
@@ -603,8 +719,11 @@
 	 */
 	function confirmUnload(e: BeforeUnloadEvent) {
 		if (windowClosing) return;
+		// Keys of a large text the editor had not handed over yet are in
+		// no saved session: as good as an autosave still waiting.
+		const handedOver = messageStore.flushEdits();
 		const dirty = dirtyTabs(messageStore.tabs);
-		if (!reloadLosesWork(dirty.length, sessionStore.restoreEnabled, sessionStore.autosavePending)) return;
+		if (!reloadLosesWork(dirty.length, sessionStore.restoreEnabled, sessionStore.autosavePending || handedOver)) return;
 		e.preventDefault();
 		// Engines that predate preventDefault() here ask only when this is
 		// a non-empty string; current ones show their own text instead.
@@ -655,13 +774,24 @@
 
 	async function parseIntoTab(tabId: string, content: string) {
 		const trimmed = content.trim();
+		// Typed into while it was parsed: the automatic parse takes over.
+		const current = () => messageStore.holds(tabId, content);
+		const kind = parseKind(trimmed);
+		let parsed = false;
 		try {
-			if (looksLikeHl7(trimmed)) {
-				messageStore.updateParseResult(tabId, await parseMessage(content));
-			} else if (looksLikeFhir(trimmed)) {
-				messageStore.updateParseResult(tabId, await parseFhirMessage(content));
+			if (kind === 'hl7' || kind === 'messages') {
+				const tab = messageStore.tabs.find((x) => x.id === tabId);
+				const result = await parseMessage(content, undefined, decodedAs(tab), tab && messageListStore.focusLineFor(tab));
+				parsed = true;
+				if (current()) messageStore.updateParseResult(tabId, result);
+			} else if (kind === 'fhir') {
+				const result = await parseFhirMessage(content);
+				parsed = true;
+				if (current()) messageStore.updateParseResult(tabId, result);
 			}
 		} catch { /* not parseable yet: the tab shows it unparsed */ }
+		// Unparsed, it still lists the messages in it, if it holds several.
+		if (!parsed) await messageListStore.textParsedWithoutList(tabId, content, kind === 'fhir');
 	}
 
 	// --- Editor operations ---
@@ -683,13 +813,28 @@
 		return /^(MSH|FHS|BHS)/.test(trimmed);
 	}
 
+	/** Text the FHIR parser takes, as the backend routes it when it opens
+	 *  a file: JSON (not an engine log whose lines start with "[" or "{")
+	 *  and FHIR XML. */
 	function looksLikeFhir(trimmed: string): boolean {
-		return (trimmed.startsWith('{') && trimmed.includes('"resourceType"')) || trimmed.startsWith('<');
+		return detectFhir(trimmed) !== null;
 	}
 
-	async function handleContentChange(value: string) {
-		const tabId = messageStore.activeTabId;
-		if (!tabId) return;
+	/** Which parser a text goes to: HL7 v2 (it starts with a header), FHIR,
+	 *  or HL7 v2 for a text that may hold several messages after text of
+	 *  its own (`messages`: a log, which the backend reads one message at a
+	 *  time when it holds two or more, and refuses otherwise). */
+	function parseKind(trimmed: string): 'hl7' | 'fhir' | 'messages' | null {
+		if (looksLikeHl7(trimmed)) return 'hl7';
+		if (looksLikeFhir(trimmed)) return 'fhir';
+		return trimmed.includes('MSH') ? 'messages' : null;
+	}
+
+	/** The editor's text of tab `tabId`: at every change for a small text,
+	 *  `waited` ms after the last key for a large one (see the editor's
+	 *  handoff.ts), or when asked for (flushEdits). */
+	async function handleContentChange(value: string, tabId: string, waited = 0) {
+		if (!messageStore.tabs.some((x) => x.id === tabId)) return;
 
 		// Always save the current editor text to the tab - even if autoparse should be skipped.
 		// Previously this return was above updateContent, causing user edits to be lost.
@@ -705,10 +850,24 @@
 		// off there, the message is parsed by Validate / Re-parse only.
 		cancelAutoParse(tabId);
 		if (!editorOptionsStore.autoParse) return;
+		// A text over 16 MB waits longer: each parse sends it all again.
+		// Counted from the last key: a large text comes `waited` ms after.
+		const parsedBytes = messageStore.tabs.find((x) => x.id === tabId)?.parseResult?.file_size_bytes;
+		const delay = autoParseDelay(value.length, parsedBytes, editorOptionsStore.autoParseDelay);
 		autoParseTimers.set(tabId, setTimeout(() => {
 			autoParseTimers.delete(tabId);
+			// Closed meanwhile (its last keys were handed over as it closed):
+			// no text of tens of MB sent to be parsed for nothing.
+			if (!messageStore.tabs.some((x) => x.id === tabId)) return;
 			void autoParse(value, tabId);
-		}, editorOptionsStore.autoParseDelay));
+		}, Math.max(0, delay - waited)));
+	}
+
+	/** A key in a large text, which the editor hands over after a pause:
+	 *  the tab is modified at once, and a parse of the text before waits. */
+	function handleEdit(tabId: string, changed: boolean) {
+		messageStore.markEdited(tabId, changed);
+		cancelAutoParse(tabId);
 	}
 
 	/** Parse `value` into `tabId` (default: the active tab), if it is still
@@ -717,24 +876,33 @@
 		if (!tabId) return;
 		// The parse answers for this tab and this text only: a slower,
 		// older parse (a debounced edit overtaken by a paste) or a tab
-		// switch in the meantime must not overwrite a newer result.
-		const current = () => messageStore.tabs.find((t) => t.id === tabId)?.content === value;
+		// switch in the meantime must not overwrite a newer result. Nor
+		// edits of a large text the editor has not handed over yet.
+		const current = () => messageStore.holds(tabId, value);
 		if (!value || value.length < 10) {
 			messageStore.markParseStale(tabId, t('status.parseStaleEmpty'));
+			await messageListStore.textParsedWithoutList(tabId, value);
 			return;
 		}
 		const trimmed = value.trim();
+		const kind = parseKind(trimmed);
+		let parsed = false;
 		try {
-			if (looksLikeHl7(trimmed)) {
-				const result = await parseMessage(value);
+			if (kind === 'hl7' || kind === 'messages') {
+				// Read one message at a time, the parse describes the message
+				// at the caret, and brings the list with it.
+				const tab = messageStore.tabs.find((x) => x.id === tabId);
+				const result = await parseMessage(value, undefined, decodedAs(tab), tab && messageListStore.focusLineFor(tab));
+				parsed = true;
 				// Background parse while user is typing: update parseResult only,
 				// do NOT replace editor content (would reset cursor to 1:1).
 				if (current()) {
 					messageStore.updateParseResult(tabId, result);
 					await revalidateAfterParse(tabId, value, result);
 				}
-			} else if (looksLikeFhir(trimmed)) {
+			} else if (kind === 'fhir') {
 				const result = await parseFhirMessage(value);
+				parsed = true;
 				if (current()) {
 					messageStore.updateParseResult(tabId, result);
 					await revalidateAfterParse(tabId, value);
@@ -745,30 +913,53 @@
 		} catch (e) {
 			// Not valid yet: keep the last parse, but say it is out of date
 			// (the tree, status bar and FHIRPath would describe old text).
-			if (current()) messageStore.markParseStale(tabId, String(e));
+			// Text that is no message at all says so, not the parser's words.
+			if (current()) messageStore.markParseStale(tabId, kind === 'messages' ? t('status.parseStaleUnknown') : parseFailureReason(e));
 		}
+		// A text the whole-text parse refuses can still hold several
+		// messages, or none any more: its list follows the text all the same.
+		if (!parsed) await messageListStore.textParsedWithoutList(tabId, value, kind === 'fhir');
 	}
 
 	/** A validation report on screen follows the text: re-run it when the
 	 *  tab it belongs to is parsed again (the counts and the issue list
 	 *  used to keep describing segments that had been deleted). */
 	async function revalidateAfterParse(tabId: string, value: string, hl7?: ParseResult) {
-		if (!validationReport || messageStore.activeTabId !== tabId || validatedContent === value) return;
+		// Read one message at a time, the report follows the current
+		// message too: another one, the same text, is validated again.
+		const focus = hl7?.focus?.index ?? null;
+		if (!validationReport || messageStore.activeTabId !== tabId || (validatedContent === value && validatedFocus === focus)) return;
 		const tab = messageStore.activeTab;
-		if (!tab || tab.content !== value) return;
+		if (!tab || !messageStore.holds(tab.id, value)) return;
 		if (!hl7) {
 			await runValidation(tab);
+			return;
+		}
+		const still = () => messageStore.activeTabId === tabId && messageStore.holds(tabId, value) && (tab.messageFocus?.index ?? null) === focus;
+		// The current message's header cannot be read: say why.
+		if (hl7.parse_error) {
+			validationReport = unreadableReport(hl7.parse_error);
+			validatedContent = value;
+			validatedFocus = focus;
 			return;
 		}
 		// The message was just parsed: validate that parse, not a second one.
 		try {
 			const report = await validateMessage(hl7.message_id);
-			if (messageStore.activeTabId === tabId && tab.content === value) {
+			if (still()) {
 				validationReport = report;
 				validatedContent = value;
+				validatedFocus = focus;
 			}
 		} catch { /* keep the old report, marked stale */ }
 	}
+
+	// The current message changed without a parse of the text (the caret
+	// moved to another, a row was chosen): a report on screen follows it.
+	messageListStore.onCurrentMessage = (tabId, result) => {
+		const tab = messageStore.tabs.find((x) => x.id === tabId);
+		if (tab) void revalidateAfterParse(tabId, tab.content, result);
+	};
 
 	/**
 	 * Parse Message (F5): alias for Validate. We open the validation panel which
@@ -785,24 +976,32 @@
 	 * user edited the text but the parse failed).
 	 */
 	async function handleValidate() {
+		messageStore.flushEdits();
 		if (!activeTab?.content?.trim()) {
+			if (activeTab) await messageListStore.textParsedWithoutList(activeTab.id, activeTab.content);
 			await dialogStore.warning(t('dialog.noMessageToValidate'));
 			return;
 		}
+		// Read one message at a time: the message at the caret.
+		const tab = await settleCurrentMessage();
+		if (!tab) return;
 		showValidation = true;
 		activeBottomPanel = 'validation';
-		await runValidation(activeTab);
+		await runValidation(tab);
 	}
 
-	/** Parse `tab`'s text afresh, validate it and show the report. */
+	/** Parse `tab`'s text afresh, validate it and show the report: read one
+	 *  message at a time, of the message at the caret (`focus`). */
 	async function runValidation(tab: MessageTab) {
+		messageStore.flushEdits();
 		const content = tab.content;
 		const trimmed = content.trim();
-		const done = (report: ValidationReport) => {
+		const done = (report: ValidationReport, focus: number | null = null) => {
 			// Another tab since: this report is not for the one on screen.
 			if (messageStore.activeTabId !== tab.id) return;
 			validationReport = report;
 			validatedContent = content;
+			validatedFocus = focus;
 		};
 
 		// FHIR branch (JSON or XML — the backend routes each to its parser
@@ -810,11 +1009,11 @@
 		if (looksLikeFhir(trimmed)) {
 			try {
 				const result = await parseFhirMessage(trimmed);
-				if (tab.content === content) messageStore.updateParseResult(tab.id, result);
+				if (messageStore.holds(tab.id, content)) messageStore.updateParseResult(tab.id, result);
 				// Real FHIR validation (resourceType, id, per-resource field
 				// rules) — mapped into the panel's HL7-shaped report, using
 				// the JSON path where a segment reference would go.
-				const { validateFhir } = await import('$lib/ipc/validation');
+				const { validateFhir } = await import('#lib/ipc/validation.ts');
 				const fhirReport = await validateFhir(trimmed);
 				// Say when conformance was actually checked: a clean report
 				// with no profile applied is not the same reassurance.
@@ -844,26 +1043,58 @@
 					info_count: fhirReport.info_count + profileNote.length,
 				});
 			} catch (e) {
-				done(buildSyntheticReport(content, String(e)));
+				done(fhirUnparsedReport(e));
+				await messageListStore.textParsedWithoutList(tab.id, content, true);
 			}
 			return;
 		}
 
 		// HL7 v2 branch: try to parse fresh
 		try {
-			const result = await parseMessage(content);
-			if (tab.content === content) messageStore.updateParseResult(tab.id, result);
+			const result = await parseMessage(content, undefined, decodedAs(tab), actionFocusLine(tab));
+			if (messageStore.holds(tab.id, content)) messageStore.updateParseResult(tab.id, result);
+			const focus = result.focus?.index ?? null;
+			// The current message of several, whose header cannot be read.
+			if (result.parse_error) {
+				done(unreadableReport(result.parse_error), focus);
+				return;
+			}
 			try {
-				done(await validateMessage(result.message_id));
+				done(await validateMessage(result.message_id), focus);
 			} catch (ve) {
 				console.error('Validation IPC error:', ve);
-				done(buildSyntheticReport(content, String(ve)));
+				done(buildSyntheticReport(content, parseFailureReason(ve)));
 			}
 		} catch (e) {
 			// Parse failed - produce a detailed synthetic report explaining why
 			console.error('Parse error:', e);
-			done(buildSyntheticReport(content, String(e)));
+			done(buildSyntheticReport(content, parseFailureReason(e)));
+			// The messages in it are listed all the same (see autoParse).
+			await messageListStore.textParsedWithoutList(tab.id, content);
 		}
+	}
+
+	/** The report for the current message of a text read one message at a
+	 *  time, whose header cannot be read: why, and what a usable header
+	 *  declares. */
+	function unreadableReport(parseError: string): ValidationReport {
+		const m = messageLines();
+		const focus = activeTab?.messageFocus;
+		const header = m && focus ? m.line(focus.line).slice(focus.col) : '';
+		const issues: ValidationIssue[] = [{
+			severity: 'error', rule_id: 'PARSE-001',
+			segment_idx: null, segment_type: null, field_position: null,
+			message: t('val.genericParseError', { error: parseError }),
+		}];
+		const hint = delimiterHint(header, parseError);
+		if (hint) {
+			issues.push({
+				severity: 'info', rule_id: 'HINT-001',
+				segment_idx: null, segment_type: null, field_position: null,
+				message: hint,
+			});
+		}
+		return { issues, error_count: 1, warning_count: 0, info_count: issues.length - 1 };
 	}
 
 	/** Build a synthetic validation report when parsing fails. */
@@ -873,8 +1104,17 @@
 		// lines before MSH are skipped there too.
 		const firstLine = content.replace(/^[\ufeff\s\x1c]+/, '').split(/[\r\n]/)[0] ?? '';
 		const firstSegType = firstLine.substring(0, 3);
+		// XML that is no FHIR resource (a CDA document): what the dialog
+		// says on opening it, not the checks of an HL7 header.
+		const xml = xmlNotFhirHint(content);
 
-		if (firstLine.length < 8) {
+		if (xml) {
+			issues.push({
+				severity: 'error', rule_id: 'PARSE-001',
+				segment_idx: null, segment_type: null, field_position: null,
+				message: xml,
+			});
+		} else if (firstLine.length < 8) {
 			issues.push({
 				severity: 'error', rule_id: 'STRUCT-001',
 				segment_idx: null, segment_type: null, field_position: null,
@@ -928,13 +1168,231 @@
 
 	function handleValidationIssueClick(issue: ValidationIssue) {
 		if (issue.segment_idx === null || issue.segment_idx === undefined) return;
+		// A report of another message than the current one (it follows
+		// shortly): its segment numbers are not this message's.
+		if ((currentFocus?.index ?? null) !== validatedFocus) return;
 		selectField(issue.segment_idx, { field: issue.field_position ?? 0, repetition: null, component: null });
 	}
 
 	function handleCursorChange(line: number, column: number) {
 		if (messageStore.activeTabId) {
 			messageStore.updateCursor(messageStore.activeTabId, line, column);
+			messageListStore.cursorAt(line);
 		}
+	}
+
+	// --- Message list ---
+
+	/** A list row: its message in the editor (the MSH line, centred and
+	 *  selected) and in the tree, where the whole text parsed as one
+	 *  message has its MSH as a segment. Read one message at a time, the
+	 *  row's message becomes the current one, and the tree shows its MSH. */
+	function goToMessage(row: ListMessageRow, focus: boolean) {
+		const tab = activeTab;
+		// A row of another list (another tab's, or before an edit) points
+		// at other lines.
+		if (!tab || !messageListStore.owns(row)) return;
+		const stamp = Date.now();
+		editorNavigation = { line: row.line + 1, column: row.col + 1, selectionLength: row.width, stamp, focus };
+		if (readsOneAtATime(tab)) {
+			void messageListStore.focusMessage(row.index).then((current) => {
+				if (current && messageStore.activeTabId === tab.id && tab.messageFocus?.index === row.index) {
+					treeNavigation = { tabId: tab.id, segmentIdx: 0, target: null, stamp: Date.now() };
+				}
+			});
+			return;
+		}
+		if (tab.parseResult?.format === 'HL7v2' && !tab.parseStale) {
+			treeNavigation = { tabId: tab.id, segmentIdx: row.seg_ordinal, target: null, stamp };
+		}
+	}
+
+	/**
+	 * View → Next / Previous message: the message after or before the
+	 * caret's, its MSH segment selected in the editor and the tree; read
+	 * one message at a time, it becomes the current one first. The list
+	 * says where the messages are: after an edit the text is parsed first.
+	 */
+	async function goToAdjacentMessage(step: 1 | -1) {
+		const tab = activeTab;
+		if (!tab?.messageList) {
+			await dialogStore.info(t('list.needsSeveral'));
+			return;
+		}
+		// After an edit, the text parsed and the new list's lines in first.
+		const target = await messageListStore.step(tab.id, step, () => refreshList());
+		const now = messageStore.activeTab;
+		if (!target || !now || now.id !== tab.id || !now.messageList) return;
+		const msh = { field: 0, repetition: null, component: null };
+		if (readsOneAtATime(now)) {
+			if (await messageListStore.focusMessage(target.index)) {
+				if (messageStore.activeTabId === now.id) selectField(0, msh);
+			} else if (messageStore.activeTabId === now.id) {
+				// Not made current (yet): the caret goes there, the tree follows.
+				editorNavigation = { line: target.line + 1, column: target.col + 1, selectionLength: 0, stamp: Date.now() };
+			}
+			return;
+		}
+		const m = messageLines(now);
+		const segIdx = m ? frameSegmentOfLine(m.frame, target.line) : null;
+		if (segIdx !== null) selectField(segIdx, msh);
+		else editorNavigation = { line: target.line + 1, column: target.col + 1, selectionLength: 0, stamp: Date.now() };
+	}
+
+	/** A row of text between messages: its first line in the editor. */
+	function goToListLine(line: number, focus: boolean) {
+		editorNavigation = { line: line + 1, column: 1, selectionLength: 0, stamp: Date.now(), focus };
+	}
+
+	/** A list row's message alone in a new tab ("file.hl7 · #12 ORU^R01"),
+	 *  in its file's charset, so that Save As writes it back in it. */
+	async function openListMessageInTab(row: ListMessageRow) {
+		const tab = activeTab;
+		if (!tab) return;
+		let text: string | null;
+		try {
+			text = await messageListStore.messageText(row);
+		} catch (e) {
+			await dialogStore.error(t('list.readFailed'), undefined, String(e));
+			return;
+		}
+		// Not of the list shown any more: nothing to open.
+		if (text === null || messageStore.activeTabId !== tab.id) return;
+		const type = messageListStore.cellOf(row, 'type')?.value ?? '';
+		handleOpenGenerated(text, t('list.tabLabel', messageTabParams(tab.label, row.index, type)), tab.charset);
+	}
+
+	async function copyListMessage(row: ListMessageRow) {
+		try {
+			const text = await messageListStore.messageText(row);
+			if (text !== null) await copyText(text);
+		} catch (e) {
+			await dialogStore.error(t('list.readFailed'), undefined, String(e));
+		}
+	}
+
+	/**
+	 * The panel's Export → Save the messages shown to a new file: each as
+	 * written, without log text or batch envelopes, in the tab's charset;
+	 * then an offer to open the file, the way any file is opened. The text
+	 * is parsed first when it changed since the list was made, before the
+	 * question where and again after it (see the store's writeOut). Over
+	 * the file the tab shows, the messages it does not show would be gone
+	 * from it, while the tab still holds them all: a note says so, at once
+	 * for its own path, from the backend for any other name of it (a link).
+	 */
+	async function saveListMessages() {
+		const tab = activeTab;
+		if (!tab?.messageList) return;
+		const base = exportBaseName(tab.label, tab.filePath);
+		let written: ListWritten | null;
+		try {
+			written = await messageListStore.saveShown(tab.id, async () => {
+				const { save } = await import('@tauri-apps/plugin-dialog');
+				const picked = await save({
+					title: t('list.saveShown'),
+					defaultPath: `${base}-messages.hl7`,
+					filters: [{ name: t('filter.hl7'), extensions: ['hl7'] }, { name: t('filter.all'), extensions: ['*'] }],
+				});
+				if (!picked) return null;
+				// The Linux dialog adds no extension to a name typed without one.
+				const path = hasExtension(picked) ? picked : await saveTarget(picked, 'hl7', { backendWrites: true });
+				if (path && isTabFile(tab, path)) {
+					await dialogStore.warning(tabFileNote('messages'));
+					return null;
+				}
+				return path;
+			}, () => refreshList());
+		} catch (e) {
+			const refused = tabFileRefusal('messages', e);
+			if (refused) await dialogStore.warning(refused);
+			else await dialogStore.error(t('list.saveFailed'), undefined, String(e));
+			return;
+		}
+		if (!written) return;
+		if (written.rows === 0) {
+			await dialogStore.info(t('list.nothingToSave'));
+			return;
+		}
+		const open = await dialogStore.show({
+			kind: 'success',
+			message: t(written.rows === 1 ? 'list.saved.one' : 'list.saved', { count: written.rows, file: baseName(written.path) }),
+			okLabel: t('list.openSaved'),
+			cancelLabel: t('modal.close'),
+			showCancel: true,
+		});
+		if (open) await fileOpsStore.openPath(written.path, suppressAutoParse);
+	}
+
+	/** The panel's Export → Export the list as CSV: the rows shown, with the
+	 *  columns shown, written by the backend (see saveListMessages). Never
+	 *  over the file the tab shows (a log named .csv, a link to it): its
+	 *  messages would be replaced by the CSV while the tab still shows them. */
+	async function exportListCsv() {
+		const tab = activeTab;
+		if (!tab?.messageList) return;
+		const base = exportBaseName(tab.label, tab.filePath);
+		try {
+			await messageListStore.exportCsv(tab.id, async () => {
+				const { save } = await import('@tauri-apps/plugin-dialog');
+				const picked = await save({
+					title: t('list.exportCsv'),
+					defaultPath: `${base}-list.csv`,
+					filters: [{ name: 'CSV', extensions: ['csv'] }],
+				});
+				const path = picked ? await saveTarget(picked, 'csv', { backendWrites: true }) : null;
+				if (path && isTabFile(tab, path)) {
+					await dialogStore.warning(tabFileNote('csv'));
+					return null;
+				}
+				return path;
+			}, () => refreshList());
+		} catch (e) {
+			const refused = tabFileRefusal('csv', e);
+			if (refused) await dialogStore.warning(refused);
+			else await dialogStore.error(t('dialog.exportFailed'), undefined, String(e));
+		}
+	}
+
+	/** The list describes an earlier text: parse the text now (what the
+	 *  automatic parse does, also when it is off). */
+	async function refreshList() {
+		messageStore.flushEdits();
+		const tab = activeTab;
+		if (!tab) return;
+		cancelAutoParse(tab.id);
+		await autoParse(tab.content, tab.id);
+	}
+
+	/**
+	 * Before an action on "the current message" (Copy, Send, the tools, F6,
+	 * Show in Tree, inserting a segment): for a text read one message at a
+	 * time, the message at the caret is made the current one, and waited
+	 * for (see the store's settle). The caret may have just moved into it
+	 * while the current message is still the one it left, which follows
+	 * only after a pause: the action must not run on that one. The active
+	 * tab to act on, as it is then; null, with a note while the tab is
+	 * still the active one, when the caret's message cannot be told.
+	 */
+	async function settleCurrentMessage(): Promise<MessageTab | null> {
+		// The caret's message of the text as it is now: a large text's
+		// waiting keys mark its list out of date, and it is parsed again.
+		messageStore.flushEdits();
+		const tab = activeTab;
+		if (!tab) return null;
+		if (!readsOneAtATime(tab)) return tab;
+		const at = await messageListStore.settle(tab.id, () => refreshList());
+		const now = messageStore.activeTab;
+		if (at && now?.id === tab.id) return now;
+		if (now?.id === tab.id) await dialogStore.warning(t('list.caretUnsettled'));
+		return null;
+	}
+
+	/** The line (0-based) an action's parse of `tab`'s text is asked to
+	 *  describe: once settled, the current message's (see
+	 *  settleCurrentMessage). */
+	function actionFocusLine(tab: MessageTab): number {
+		return readsOneAtATime(tab) && tab.messageFocus ? tab.messageFocus.line : messageListStore.focusLineFor(tab);
 	}
 
 	// --- Tree operations ---
@@ -981,6 +1439,9 @@
 
 	/** The editor component: folds long runs visually, expands on request. */
 	let editorRef = $state<ReturnType<typeof MonacoEditor> | undefined>(undefined);
+	// The edits of a large text the editor hands over after a pause are
+	// handed over at once whenever the app needs the text (see flushEdits).
+	messageStore.setFlusher(() => editorRef?.flushContent() ?? false);
 	/** Folded runs the editor currently shows (status-bar badge). */
 	let foldCount = $state(0);
 
@@ -990,17 +1451,24 @@
 
 	/** Show Segment in Tree: select what is under the caret (segment,
 	 *  field, repetition, component) in the tree. */
-	function handleEditorNavigateSegment(lineNumber: number, column: number) {
+	async function handleEditorNavigateSegment(lineNumber: number, column: number) {
 		showTree = true;
-		const text = activeTab?.content;
-		if (!text || !activeTab?.parseResult) return;
-		const lines = splitLines(text);
+		messageStore.flushEdits();
+		if (!activeTab?.content) return;
+		// Read one message at a time, the caret may be in another message
+		// than the tree's (the tree follows after a pause): make it the
+		// current one first.
+		const tab = await settleCurrentMessage();
+		if (!tab) return;
+		const m = messageLines(tab);
+		if (!m || !tab.parseResult) return;
 		// Segment N is not line N + 1 when there are blank lines.
-		const segIdx = segmentOfLine(lines, lineNumber - 1);
+		const segIdx = frameSegmentOfLine(m.frame, lineNumber - 1);
 		if (segIdx === null) return;
-		const target = fieldAtColumn(lines[lineNumber - 1], column, separatorsOf(lines), segIdx === 0);
+		const first = frameLineOfSegment(m.frame, 0) ?? 0;
+		const target = frameFieldAt(m.frame, segIdx, m.line(lineNumber - 1), column, frameSeparators(m.frame, m.line(first)));
 		treeNavigation = {
-			tabId: activeTab.id,
+			tabId: tab.id,
 			segmentIdx: segIdx,
 			target: target && target.field > 0 ? target : null,
 			stamp: Date.now(),  // stamp to force re-trigger even on same target
@@ -1011,7 +1479,7 @@
 	let treeNavigation = $state<{ tabId: string; segmentIdx: number; target: FieldTarget | null; stamp: number } | null>(null);
 
 	/** Editor navigation request from tree: scrolls Monaco to a specific position */
-	let editorNavigation = $state<{ line: number; column: number; selectionLength: number; stamp: number } | null>(null);
+	let editorNavigation = $state<{ line: number; column: number; selectionLength: number; stamp: number; focus?: boolean } | null>(null);
 
 	/** Handle a tree node requesting to show its position in the editor */
 	/** Open the segment grid on one segment type (tree context menu). */
@@ -1021,27 +1489,40 @@
 		activeBottomPanel = 'segments';
 	}
 
-	/** Select a segment, field, repetition or component in the editor. */
+	/** Select a segment, field, repetition or component in the editor: of
+	 *  the message the tree describes, wherever it is in the text. */
 	function handleTreeNavigateToEditor(segmentIdx: number, target: FieldTarget) {
-		if (!activeTab) return;
-		const lines = splitLines(activeTab.content);
+		const m = messageLines();
+		if (!m) return;
 		// Blank lines are no segments: count segments, not lines.
-		const lineIdx = lineOfSegment(lines, segmentIdx);
+		const lineIdx = frameLineOfSegment(m.frame, segmentIdx);
 		if (lineIdx === null) return;
 		// The separators the message declares in MSH-1/MSH-2, not the usual
 		// '|' and '^': the parser honours them, so navigation must too.
-		const { column, length } = fieldRange(lines[lineIdx], target, separatorsOf(lines), segmentIdx === 0);
+		const seps = frameSeparators(m.frame, m.line(frameLineOfSegment(m.frame, 0) ?? 0));
+		const { column, length } = frameFieldRange(m.frame, segmentIdx, m.line(lineIdx), target, seps);
 		editorNavigation = { line: lineIdx + 1, column, selectionLength: length, stamp: Date.now() };
 	}
 
 	/** Insert a skeleton for a standard segment (from a ghost row in the
 	 *  structure tree) into the editor at its standard position. */
 	async function handleInsertSegment(code: string, afterSegmentIdx: number | null) {
-		const tab = messageStore.activeTab;
+		const clicked = messageStore.activeTab;
+		if (!clicked) return;
+		// Read one message at a time, the ghost row is of the message the
+		// tree shows: if the caret's message is another (or the text was
+		// edited into another), the row is of a message no longer shown,
+		// and the segment would go into the wrong one.
+		const shown = readsOneAtATime(clicked) ? (clicked.messageFocus?.index ?? null) : null;
+		const tab = await settleCurrentMessage();
 		if (!tab) return;
+		if (readsOneAtATime(tab) && tab.messageFocus?.index !== shown) {
+			await dialogStore.warning(t('list.messageChanged'));
+			return;
+		}
 		let pipes = 1;
 		try {
-			const { getSegmentSchema } = await import('$lib/ipc/tables');
+			const { getSegmentSchema } = await import('#lib/ipc/tables.ts');
 			const schema = await getSegmentSchema(code, tab.parseResult?.version ?? '2.5');
 			if (schema) {
 				// Enough separators to reach the last required field, so the
@@ -1050,16 +1531,22 @@
 				pipes = Math.max(1, ...lastRequired);
 			}
 		} catch { /* skeleton with a single separator */ }
+		messageStore.flushEdits();
 		const content = tab.content;
-		const lines = splitLines(content);
+		const m = messageLines(tab);
+		if (!m) return;
+		const lastLine = m.count() - 1;
 		// With the message's own separators: a '#'-delimited message got '|'.
-		const skeleton = segmentSkeleton(code, pipes, separatorsOf(lines));
-		const at = insertionLine(lines, afterSegmentIdx, code);
+		const skeleton = segmentSkeleton(code, pipes, frameSeparators(m.frame, m.line(frameLineOfSegment(m.frame, 0) ?? 0)));
+		// Among the segments of the message the tree describes: read one
+		// message at a time, that is the current one, not the text's first.
+		const at = frameInsertionLine(m.frame, afterSegmentIdx, code, lastLine + 1, m.line(lastLine) === '');
 		// Through the editor, as one undoable step: replacing the text
 		// wholesale cleared the undo history, edits before it included.
 		const viaEditor = messageStore.activeTabId === tab.id && (editorRef?.insertLine(at, skeleton) ?? false);
 		if (!viaEditor) {
 			const eol = content.includes('\r\n') ? '\r\n' : content.includes('\r') ? '\r' : '\n';
+			const lines = splitLines(content);
 			lines.splice(at, 0, skeleton);
 			messageStore.updateContent(tab.id, lines.join(eol));
 		}
@@ -1068,9 +1555,13 @@
 		// the IPC returns, and the user may have switched tabs meanwhile.
 		cancelAutoParse(tab.id);
 		try {
-			const result = await parseMessage(updated);
-			if (tab.content === updated) messageStore.updateParseResult(tab.id, result);
-		} catch { /* leave unparsed */ }
+			// The new line is in the current message (a text read one at a time).
+			const result = await parseMessage(updated, undefined, decodedAs(tab), readsOneAtATime(tab) ? at : undefined);
+			if (messageStore.holds(tab.id, updated)) messageStore.updateParseResult(tab.id, result);
+		} catch {
+			// Left unparsed; its list follows the text.
+			await messageListStore.textParsedWithoutList(tab.id, updated);
+		}
 	}
 
 	// --- View operations ---
@@ -1101,19 +1592,26 @@
 	// --- Anonymization / Copy / Export ---
 
 	/** The HL7 v2 message a Tools command works on: the editor text of the
-	 *  tab the command started on, parsed now (see hl7ToolTarget). Says why
-	 *  not when there is none, and returns null. */
+	 *  tab the command started on, parsed now (see hl7ToolTarget); read one
+	 *  message at a time, its message at the caret. Says why not when there
+	 *  is none, and returns null. */
 	async function requireHl7(): Promise<{ tabId: string; result: ParseResult } | null> {
+		// The text as it is now, the latest keys of a large one included.
+		messageStore.flushEdits();
+		// Read one message at a time: the message at the caret, made the
+		// current one first.
+		if (activeTab && readsOneAtATime(activeTab) && !(await settleCurrentMessage())) return null;
 		const tab = activeTab;
 		if (tab) cancelAutoParse(tab.id);
-		const target = await hl7ToolTarget(tab ? { id: tab.id, content: tab.content } : null, {
-			parse: parseMessage,
+		const target = await hl7ToolTarget(tab ? { id: tab.id, content: tab.content, listed: readsOneAtATime(tab) } : null, {
+			parse: (content) => parseMessage(content, undefined, decodedAs(tab), tab && actionFocusLine(tab)),
 			current: () => {
 				const now = messageStore.activeTab;
-				return now ? { id: now.id, content: now.content } : null;
+				// Keys typed meanwhile, still waiting in the editor, are a
+				// change too.
+				return now ? { id: now.id, content: now.textPending ? null : now.content } : null;
 			},
 			looksLikeHl7,
-			looksLikeFhir,
 		});
 		if (target.ok) {
 			messageStore.updateParseResult(target.tabId, target.result);
@@ -1153,6 +1651,148 @@
 		showBundleVisualizer = true;
 	}
 
+	// --- HL7 v2 → FHIR R4 (Pro) ---
+
+	/** Tools → Convert to FHIR R4: the message at the caret, as the message
+	 *  list numbers it, converted into a new FHIR tab, validated, with the
+	 *  Conversion panel (see convertToFhir). Community gets the upgrade
+	 *  dialog. */
+	async function handleConvertToFhir() {
+		await convertToFhir({
+			flush: () => messageStore.flushEdits(),
+			target: requireHl7,
+			tab: (id) => {
+				const x = messageStore.tabs.find((y) => y.id === id);
+				return x && { id: x.id, content: x.content, cursorLine: x.cursorLine, textPending: x.textPending, charset: decodedAs(x) };
+			},
+			lineMap: listLineMap,
+			settings: () => loadConvertSettings(getPreference).catch(() => ({ ...DEFAULT_CONVERT_SETTINGS })),
+			convert: convertV2ToFhir,
+			upgrade: handleUpgradeError,
+			warn: async (message, details) => { await dialogStore.show({ kind: 'warning', message, details }); },
+			open: openConversion,
+			tr: t,
+		});
+	}
+
+	/** A converted Bundle in a new tab, validated (Validation panel) and
+	 *  described (Conversion panel, in front). */
+	async function openConversion(bundle: string, label: string, meta: ConversionMeta) {
+		messageStore.newTab();
+		const tab = messageStore.activeTab;
+		if (!tab) return;
+		const tabId = tab.id;
+		messageStore.updateContent(tabId, bundle);
+		messageStore.setLabel(tabId, label);
+		messageStore.setConversion(tabId, meta);
+		suppressAutoParse();
+		// The switch to the new tab clears the previous tab's report first.
+		await tick();
+		if (messageStore.activeTabId !== tabId) return;
+		showConversion = true;
+		showValidation = true;
+		activeBottomPanel = 'conversion';
+		// Parsed as FHIR and validated: the built-in R4 core, the installed
+		// packages and the FHIR rules, as F6 does.
+		const now = messageStore.tabs.find((x) => x.id === tabId);
+		if (now) await runValidation(now);
+		if (messageStore.activeTabId === tabId) activeBottomPanel = 'conversion';
+	}
+
+	/** Whether the active tab's conversion can still be shown in its source. */
+	let conversionSource = $derived(activeTab?.conversion ? sourceState(activeTab.conversion, messageStore.tabs) : 'closed');
+
+	/** The validation of the converted Bundle as the tab holds it now: errors
+	 *  and warnings. Info findings are left out: every Bundle has one (no
+	 *  `meta`), and they are in the Validation panel. */
+	let conversionValidation = $derived(
+		activeTab?.conversion && validationReport && validatedContent === activeTab.content && !activeTab.textPending
+			? { errors: validationReport.error_count, warnings: validationReport.warning_count }
+			: null,
+	);
+
+	/**
+	 * A Conversion panel row: its field in the message it came from,
+	 * selected in the editor and the tree as a click in the tree does. Only
+	 * while the source tab holds the text the message was converted from;
+	 * read one message at a time, that message is made the current one.
+	 */
+	async function showConversionSource(meta: ConversionMeta, loc: ReportLocation) {
+		messageStore.flushEdits();
+		if (sourceState(meta, messageStore.tabs) !== 'ok') return;
+		messageStore.setActiveTab(meta.sourceTabId);
+		await tick();
+		let tab = messageStore.activeTab;
+		if (!tab || tab.id !== meta.sourceTabId) return;
+		if (meta.oneAtATime && readsOneAtATime(tab) && tab.messageFocus?.index !== meta.messageIndex) {
+			let current = await messageListStore.focusMessage(meta.messageIndex);
+			// Its list made before an edit that changed nothing: made again.
+			if (!current && messageStore.activeTabId === tab.id && tab.listStale) {
+				await refreshList();
+				current = await messageListStore.focusMessage(meta.messageIndex);
+			}
+			tab = messageStore.activeTab;
+			if (!current || !tab || tab.id !== meta.sourceTabId || tab.messageFocus?.index !== meta.messageIndex) return;
+		}
+		const { segmentIdx, target } = sourceTarget(meta, loc);
+		if (readsOtherwise(meta, loc)) {
+			// The text read whole reads this segment otherwise than the
+			// message alone (a log prefix on its MSH line, delimiters of its
+			// own): the editor selects the field as the message reads alone,
+			// the tree the segment, whose fields it numbers otherwise.
+			const m = messageLines(tab);
+			const range = m ? ownFieldRange(meta, loc, m.frame, m.line) : null;
+			const stamp = Date.now();
+			if (range) editorNavigation = { line: range.line + 1, column: range.column, selectionLength: range.length, stamp };
+			if (tab.parseResult) treeNavigation = { tabId: tab.id, segmentIdx, target: null, stamp };
+			return;
+		}
+		selectField(segmentIdx, target);
+	}
+
+	/** The header lines of a copied report: map, message, resources. */
+	function conversionHeader(meta: ConversionMeta): string[] {
+		const report = meta.report.value;
+		const lines = [mapLine(report, t), `${report.message_type} · v${report.version}`];
+		if (meta.messageCount > 1) lines.push(t('conv.panel.messageOf', { number: meta.messageIndex + 1, count: meta.messageCount }));
+		lines.push(Object.entries(report.stats.resources).map(([type, n]) => `${type} ${n}`).join(' · '));
+		return lines;
+	}
+
+	/** Copy report: the report as text, every row, in the user's language. */
+	async function copyConversionReport() {
+		const meta = activeTab?.conversion;
+		if (meta) await copyText(reportText(meta.report.value, t, conversionHeader(meta)));
+	}
+
+	/** Export report JSON: the report as the converter made it (codes,
+	 *  parameters, positions and values: patient data, in a file the user
+	 *  chooses), with the options and the validation. */
+	async function exportConversionReport() {
+		const tab = activeTab;
+		const meta = tab?.conversion;
+		if (!tab || !meta) return;
+		const source = messageStore.tabs.find((x) => x.id === meta.sourceTabId);
+		const text = reportJson(meta.report.value, {
+			source: source ? (source.filePath ? baseName(source.filePath) : source.label) : '',
+			options: meta.options,
+			validation: conversionValidation ?? undefined,
+		});
+		try {
+			const { save } = await import('@tauri-apps/plugin-dialog');
+			const path = await save({
+				title: t('conv.panel.exportReport'),
+				defaultPath: `${exportBaseName(source?.label, source?.filePath)}.conversion.json`,
+				filters: [{ name: 'JSON', extensions: ['json'] }],
+			});
+			const target = path ? await saveTarget(path, 'json') : null;
+			if (!target) return;
+			await writeExportText(target, text);
+		} catch (e) {
+			await dialogStore.error(t('dialog.exportFailed'), undefined, String(e));
+		}
+	}
+
 	function handleAnonymized(text: string) {
 		showAnonymize = false;
 		// Open anonymized text in a new tab
@@ -1180,16 +1820,18 @@
 	 *  autoParse resolves the active tab after the IPC returns, and when
 	 *  opening many messages in a loop that would misattribute results to
 	 *  whichever tab ended up active. */
-	function handleOpenGenerated(content: string, label: string) {
+	function handleOpenGenerated(content: string, label: string, charset?: string | null) {
 		messageStore.newTab();
 		const tab = messageStore.activeTab;
 		if (tab) {
 			const tabId = tab.id;
 			messageStore.updateContent(tabId, content);
 			messageStore.setLabel(tabId, label);
+			// A message taken from a file keeps the file's charset.
+			if (charset !== undefined) messageStore.setCharset(tabId, charset);
 			void (async () => {
 				try {
-					const result = await parseMessage(content);
+					const result = await parseMessage(content, undefined, decodedAs({ charset }));
 					suppressAutoParse();
 					messageStore.updateParseResult(tabId, result);
 				} catch { /* leave unparsed */ }
@@ -1198,6 +1840,7 @@
 	}
 
 	async function handleCompareMessages() {
+		messageStore.flushEdits();
 		if (messageStore.tabs.length < 2) {
 			await dialogStore.warning(t('diff.needTwoTabs'));
 			return;
@@ -1211,13 +1854,59 @@
 		showCompare = true;
 	}
 
+	/** A dialog's title for a command that works on the message of a text
+	 *  read one message at a time: which message it is ("Export JSON —
+	 *  Message 3 of 120"). `result` is the parse the command works on. */
+	function titleFor(title: string, result: ParseResult): string {
+		const focus = result.focus;
+		const count = result.list?.count;
+		if (!focus || !count) return title;
+		return t('list.inTitle', { title, current: t('list.current', { index: focus.index + 1, count }) });
+	}
+
 	async function handleCopyFull() {
-		// The tab content is the full text, edits included.
+		// The tab content is the full text, edits included (the latest keys
+		// of a large text are handed over first).
+		messageStore.flushEdits();
 		if (!activeTab?.content) {
 			await dialogStore.warning(t('dialog.noMessage'));
 			return;
 		}
+		// Read one message at a time, "the message" is the current one, as
+		// for Copy Truncated: never tens of MB of log.
+		if (readsOneAtATime(activeTab)) {
+			const text = await currentMessageText();
+			if (text !== null) await copyText(text);
+			return;
+		}
 		await copyText(activeTab.content);
+	}
+
+	/**
+	 * The current message of the active tab, read one message at a time, as
+	 * written in the text (from its MSH to its last segment). After an edit
+	 * the text is parsed first: never an earlier version of a message just
+	 * changed. Null when there is none (the tab changed meanwhile).
+	 */
+	async function currentMessageText(): Promise<string | null> {
+		messageStore.flushEdits();
+		const tab = activeTab;
+		if (!tab || !readsOneAtATime(tab)) return null;
+		let text: string | null;
+		try {
+			// The message at the caret, made the current one first.
+			text = await messageListStore.currentText(tab.id, () => refreshList());
+		} catch (e) {
+			await dialogStore.error(t('list.readFailed'), undefined, String(e));
+			return null;
+		}
+		if (text !== null) return text;
+		const now = messageStore.activeTab;
+		if (now?.id !== tab.id) return null;
+		// Parsed again, the text is read whole now: it is the message.
+		if (!readsOneAtATime(now)) return now.content;
+		await dialogStore.warning(t('list.caretUnsettled'));
+		return null;
 	}
 
 	/** Put `text` on the clipboard, and say so when the system refuses:
@@ -1230,6 +1919,30 @@
 			await dialogStore.warning(t('dialog.copyFailed'));
 		}
 	}
+
+	// The Communication panel sends "the message": read one message at a
+	// time, the current one, fetched from the list (the text may be tens of
+	// MB), and named after it ("log.hl7 · #3 ADT^A01").
+	let commFetched = $state.raw<{ key: string; text: string } | null>(null);
+	let commKey = $derived(oneAtATime && currentFocus && activeTab?.messageList ? `${activeTab.messageList.id}#${currentFocus.index}` : null);
+	$effect(() => {
+		const key = commKey;
+		const list = activeTab?.messageList?.id;
+		const index = currentFocus?.index;
+		if (!key || !showCommunication || !list || index === undefined) return;
+		untrack(() => {
+			if (commFetched?.key === key) return;
+			listMessageText(list, index)
+				.then((text) => { if (commKey === key) commFetched = { key, text }; })
+				.catch(() => { /* the panel shows no message; sending reads it again */ });
+		});
+	});
+	let commMessage = $derived(commKey ? (commFetched?.key === commKey ? commFetched.text : '') : (activeTab?.content ?? ''));
+	let commLabel = $derived(
+		commKey && activeTab && currentFocus
+			? tr('list.tabLabel', messageTabParams(activeTab.label, currentFocus.index, activeTab.parseResult?.message_type ?? ''))
+			: (activeTab?.label ?? ''),
+	);
 
 	async function handleCopyTruncated() {
 		const target = await requireHl7();
@@ -1260,20 +1973,20 @@
 		const target = await requireHl7();
 		if (!target) return;
 		const messageId = target.result.message_id;
+		const parsed = target.result;
 		const tab = messageStore.tabs.find((x) => x.id === target.tabId);
 		const base = exportBaseName(tab?.label, tab?.filePath);
 		try {
 			const text = kind === 'json' ? await exportAsJson(messageId) : await exportAsCsv(messageId);
 			const { save } = await import('@tauri-apps/plugin-dialog');
 			const path = await save({
-				title: t(kind === 'json' ? 'menu.tools.exportJson' : 'menu.tools.exportCsv'),
+				title: titleFor(t(kind === 'json' ? 'menu.tools.exportJson' : 'menu.tools.exportCsv'), parsed),
 				defaultPath: `${base}.${kind}`,
 				filters: [{ name: kind.toUpperCase(), extensions: [kind] }],
 			});
 			const target = path ? await saveTarget(path, kind) : null;
 			if (!target) return;
-			const { writeTextFile } = await import('@tauri-apps/plugin-fs');
-			await writeTextFile(target, text);
+			await writeExportText(target, text);
 		} catch (e) {
 			if (!(await handleUpgradeError(e))) {
 				await dialogStore.error(t('dialog.exportFailed'), undefined, String(e));
@@ -1414,6 +2127,7 @@
 		if (!(await mayLoadPastedText(text))) return;
 		// Paste-to-start: into the empty active tab, otherwise into a NEW
 		// tab. Never over an existing message, which has no undo here.
+		messageStore.flushEdits();
 		const active = messageStore.activeTab;
 		if (!active || active.content.trim() !== '') messageStore.newTab();
 		if (!messageStore.activeTabId) return;
@@ -1427,8 +2141,10 @@
 
 	// --- Keyboard shortcuts ---
 
-	/** Action handlers mapped by shortcut id. */
-	const shortcutActions: Record<string, () => void> = {
+	/** Action handlers mapped by shortcut id. Each runs on the text as it
+	 *  is: the keys of a large text the editor has not handed over yet go
+	 *  first (Ctrl+S right after typing saves what was typed). */
+	const shortcutActions: Record<string, () => void> = afterHandOver({
 		'file.open': () => handleOpenFile(),
 		'file.save': () => handleSave(),
 		'file.saveAs': () => handleSaveAs(),
@@ -1442,9 +2158,13 @@
 		'view.toggleFhirPath': () => { void handleToggleFhirPath(); },
 		'view.toggleSegmentGrid': () => toggleBottomPanel('segments'),
 		'view.toggleInterpretation': () => toggleBottomPanel('interpretation'),
+		'view.toggleMessageList': () => toggleBottomPanel('messages'),
+		'view.nextMessage': () => { void goToAdjacentMessage(1); },
+		'view.previousMessage': () => { void goToAdjacentMessage(-1); },
 		'tools.reparse': () => handleParse(),
 		'tools.validate': () => handleValidate(),
-	};
+		'tools.convertToFhir': () => { void handleConvertToFhir(); },
+	}, () => messageStore.flushEdits());
 
 	/**
 	 * Edit menu. The menu does not take the focus, so the command goes to
@@ -1546,7 +2266,7 @@
 </script>
 
 <svelte:window
-	onpointerdowncapture={noteUserActivity}
+	onpointerdowncapture={handlePointerDown}
 	onkeyupcapture={noteUserActivity}
 	onkeydowncapture={handleKeydown}
 	onkeydown={blockBrowserKeys}
@@ -1594,9 +2314,14 @@
 		onToggleCommunication={() => toggleBottomPanel('communication')}
 		onAnonymize={handleShowAnonymize}
 		onShowBundleVisualizer={handleShowBundleVisualizer}
+		onConvertToFhir={() => { void handleConvertToFhir(); }}
 		onToggleFhirPath={() => { void handleToggleFhirPath(); }}
 		onToggleSegmentGrid={() => toggleBottomPanel('segments')}
 		onToggleInterpretation={() => toggleBottomPanel('interpretation')}
+		onToggleMessageList={() => toggleBottomPanel('messages')}
+		onToggleConversion={() => { void toggleConversionPanel(); }}
+		onNextMessage={() => { void goToAdjacentMessage(1); }}
+		onPreviousMessage={() => { void goToAdjacentMessage(-1); }}
 		onCopyFull={handleCopyFull}
 		onCopyTruncated={handleCopyTruncated}
 		onExportJson={handleExportJson}
@@ -1742,6 +2467,7 @@
 							: 'hl7v2'}
 						options={editorOptionsStore.options}
 						onContentChange={handleContentChange}
+						onEdit={handleEdit}
 						onCursorChange={handleCursorChange}
 						onNavigateToSegment={handleEditorNavigateSegment}
 						foldThreshold={editorOptionsStore.foldThreshold}
@@ -1749,6 +2475,7 @@
 						onCopyFullMessage={handleCopyFull}
 						onCopyTruncatedMessage={handleCopyTruncated}
 						navigation={editorNavigation}
+						messageRange={messageRange(currentFocus)}
 					/>
 					{#if messageStore.isLoading(activeTab.id)}
 						<!-- A large restored tab takes seconds to read and parse:
@@ -1813,11 +2540,12 @@
 					{#if showCommunication}
 						<div class="panel-body" class:hidden-panel={activeBottomPanel !== 'communication'}>
 							<CommunicationPanel
-								currentMessage={activeTab?.content ?? ''}
-								activeTabLabel={activeTab?.label ?? ''}
+								currentMessage={commMessage}
+								activeTabLabel={commLabel}
 								activeTabCharset={activeTab?.charset ?? null}
 								onOpenGenerated={handleOpenGenerated}
 								onWantsHeight={fitCommunicationPanel}
+								freshMessage={oneAtATime ? currentMessageText : undefined}
 							/>
 						</div>
 					{/if}
@@ -1830,6 +2558,7 @@
 						<div class="panel-body" class:hidden-panel={activeBottomPanel !== 'segments'}>
 							<SegmentGridPanel
 								messageId={activeTab.parseResult.message_id}
+								active={activeBottomPanel === 'segments'}
 								request={segmentGridRequest}
 								onNavigate={(segIdx, pos) => handleTreeNavigateToEditor(segIdx, { field: pos, repetition: null, component: null })}
 							/>
@@ -1840,6 +2569,40 @@
 							<InterpretationPanel
 								messageId={activeTab.parseResult.message_id}
 								onNavigate={selectField}
+							/>
+						</div>
+					{/if}
+					{#if messageListStore.panelOpen && activeTab?.messageList}
+						<div class="panel-body" class:hidden-panel={activeBottomPanel !== 'messages'}>
+							<MessageListPanel
+								info={activeTab.messageList}
+								stale={!!activeTab.listStale}
+								currentIndex={currentFocus?.index ?? null}
+								onGoTo={goToMessage}
+								onGoToLine={goToListLine}
+								onOpenInTab={(row) => { void openListMessageInTab(row); }}
+								onCopy={(row) => { void copyListMessage(row); }}
+								onCopyText={(text) => { void copyText(text); }}
+								onRefresh={() => { void refreshList(); }}
+								onFocusEditor={() => editorRef?.focus()}
+								onSaveShown={() => { void saveListMessages(); }}
+								onExportCsv={() => { void exportListCsv(); }}
+							/>
+						</div>
+					{/if}
+					{#if showConversion && activeTab?.conversion}
+						{@const meta = activeTab.conversion}
+						<div class="panel-body" class:hidden-panel={activeBottomPanel !== 'conversion'}>
+							<ConversionPanel
+								{meta}
+								source={conversionSource}
+								validation={conversionValidation}
+								onNavigate={(loc) => { void showConversionSource(meta, loc); }}
+								onShowValidation={() => { showValidation = true; activeBottomPanel = 'validation'; }}
+								onValidate={() => { void handleValidate(); }}
+								onShowBundleVisualizer={() => { void handleShowBundleVisualizer(); }}
+								onCopyReport={() => { void copyConversionReport(); }}
+								onExportReport={() => { void exportConversionReport(); }}
 							/>
 						</div>
 					{/if}
@@ -1898,6 +2661,10 @@
 		warningCount={validationReport ? validationReport.warning_count : null}
 		onShowValidation={() => { showValidation = true; activeBottomPanel = 'validation'; }}
 		onExpandAll={handleExpandAll}
+		messageCount={activeTab?.messageList?.count ?? null}
+		messageIndex={currentFocus ? currentFocus.index : activeTab?.listStale ? null : messageListStore.cursorMessage}
+		onToggleMessages={() => toggleBottomPanel('messages')}
+		{oneAtATime}
 	/>
 </div>
 

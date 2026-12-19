@@ -56,8 +56,15 @@ without your rules.
   misspelt severity or sensitivity, a pattern that does not compile or is
   slow to compile, FHIRPath that does not parse, a PHI field that cannot be
   masked, a segment name in lower case or not three letters or digits,
-  field 0 or component 0, an empty `id` or `name`) load but are listed under
-  the pack as warnings. The [CLI](../tools/bridgelab-cli/README.md) prints
+  field 0 or component 0, an empty `id` or `name`, rules under a key
+  BridgeLab does not read such as `"rules"` or `"fhir_rule"`, a FHIR rule
+  with no `expression` or `path` or a `path` with no `check`, a key in a
+  FHIR rule that looks like a misspelt one such as `expresion` or `chek`,
+  a key in a FHIR rule's `check` that its type does not read such as
+  `"Max"` in a `cardinality` check, a FHIR resource type in other capitals
+  or that no FHIR R4 or R5 resource has, a `cardinality` check with neither
+  bound) load but are
+  listed under the pack as warnings. The [CLI](../tools/bridgelab-cli/README.md) prints
   the same list on standard error.
 
 ## Tiers
@@ -228,17 +235,20 @@ a check applied to each of them. This is what the in-app builder writes:
 |---|---|
 | `rule_id` | Identifier shown in the validation panel. Required. |
 | `severity` | `error`, `warning` or `info`. Default `warning`. |
-| `resource` | Resource type the rule applies to. Omit to apply it to every resource. |
-| `expression` | Invariant form. Mutually exclusive with `path`. |
+| `resource` | Resource type the rule applies to. Omit to apply it to every resource. Matched in any case and without surrounding spaces: a rule on `"patient"` runs on a Patient, and is listed as a warning so it can be written `Patient`. A name no resource of FHIR R4 or R5 has is listed too: the rule runs on none of them. |
+| `expression` | Invariant form. Mutually exclusive with `path`: with both, only the expression is checked, and the pack lists a warning. |
 | `path` | Selector form. Requires `check`. |
-| `check` | What to assert about each selected value. |
+| `check` | What to assert about each selected value. Without `path` it is ignored, and listed as a warning. |
 | `message` | Text emitted when the rule fires. Required. |
 
 Other keys, in the pack or in a rule (`$schema`, an owner, a `comment`, a
 ticket reference), are ignored by the validator and kept when the in-app
 builder saves `user-rules.json`. The builder also refuses to save when the
 file changed on disk after it was opened, so a rule added by hand or by a
-`git pull` in the meantime is not overwritten.
+`git pull` in the meantime is not overwritten. A pack is UTF-8 text, as
+JSON is: one saved in another encoding (Latin-1 from an older Windows
+editor) does not load, and the builder neither lists nor saves it, naming
+the first line that is not UTF-8, so its characters are never replaced.
 
 ### Supported `check.type` (FHIR)
 
@@ -259,6 +269,17 @@ Things worth knowing:
 - **A rule that fails to evaluate is reported, not skipped.** A typo in a
   FHIRPath expression surfaces as a finding that says so, because a rule that
   silently never runs is worse than one that complains.
+- **So is a rule that cannot run.** A rule with neither `expression` nor
+  `path`, or a `path` with no `check` (often a misspelt key: `expresion`,
+  `chek`), checks nothing. It is listed as a warning when the pack loads,
+  with the key that looks misspelt, and every validation reports it on
+  each resource it applies to, with the rule's severity, as "cannot run".
+  Other keys are kept as the author's own and not remarked on.
+- **A check reads only its own keys.** A key inside `check` that its
+  `type` does not read is ignored, so a `cardinality` check written with
+  `"Max"` runs with its `min` alone. Every such key is listed as a warning
+  when the pack loads, as a misspelling where it looks like one; the rules
+  builder does not keep it when it saves.
 - **Dates stay between the years 1 and 9999.** A date or date-time moved
   past them (`birthDate + 100000000 days`) is empty, as an integer that
   overflows is, so a comparison with it is empty too and an invariant

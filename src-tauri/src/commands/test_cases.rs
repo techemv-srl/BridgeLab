@@ -121,13 +121,17 @@ pub async fn export_test_cases(
     Ok(PackExportResult { exported: pack.test_cases.len(), anonymized })
 }
 
-/// Read and parse a pack; also returns the file's fingerprint.
+/// Read and parse a pack; also returns the file's fingerprint. Only a
+/// regular file is read: a named pipe used to hold up the app until
+/// something wrote to it, and a device such as `/dev/zero` (whose size
+/// reads as 0) was read until memory ran out.
 fn read_pack(path: &str) -> Result<(test_packs::TestCasePack, String), String> {
-    let meta = std::fs::metadata(path).map_err(|e| format!("Could not read {}: {}", path, e))?;
-    if meta.len() > test_packs::MAX_PACK_BYTES {
-        return Err(format!("The file is larger than {} MB", test_packs::MAX_PACK_BYTES / (1024 * 1024)));
-    }
-    let bytes = std::fs::read(path).map_err(|e| format!("Could not read {}: {}", path, e))?;
+    use crate::utils::bounded_read::{read_regular_file, ReadRefusal};
+    let bytes = read_regular_file(std::path::Path::new(path), test_packs::MAX_PACK_BYTES).map_err(|refusal| match refusal {
+        ReadRefusal::NotRegular => format!("Could not read {}: not a regular file", path),
+        ReadRefusal::TooLarge { .. } => format!("The file is larger than {} MB", test_packs::MAX_PACK_BYTES / (1024 * 1024)),
+        ReadRefusal::Io(e) => format!("Could not read {}: {}", path, e),
+    })?;
     let json = String::from_utf8(bytes.clone()).map_err(|_| "The file is not UTF-8 text".to_string())?;
     Ok((test_packs::parse_pack(&json)?, test_packs::fingerprint(&bytes)))
 }
@@ -200,4 +204,53 @@ pub fn import_test_cases(
     all.extend(write.updated.iter().cloned());
     db.save_test_cases(&all)?;
     Ok(PackImportResult { added: write.added.len(), updated: write.updated.len(), skipped: write.skipped })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::read_pack;
+
+    /// A named pipe or a device chosen as the pack to import is refused at
+    /// once; reading it waited for a writer, or never ended.
+    #[cfg(unix)]
+    #[test]
+    fn a_pack_that_is_not_a_regular_file_is_refused_at_once() {
+        let dir = std::env::temp_dir().join(format!("bl-pack-fifo-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let fifo = dir.join("pack.bltests.json");
+        let c = std::ffi::CString::new(fifo.to_str().unwrap()).unwrap();
+        assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+        let zero = dir.join("zero.bltests.json");
+        std::os::unix::fs::symlink("/dev/zero", &zero).unwrap();
+        for path in [fifo.clone(), zero] {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let p = path.to_str().unwrap().to_string();
+            std::thread::spawn(move || {
+                let _ = tx.send(read_pack(&p).map(|_| ()));
+            });
+            let read = rx.recv_timeout(std::time::Duration::from_secs(5));
+            if read.is_err() {
+                // A writer that closes at once ends the read that is
+                // waiting on the pipe, so the test fails instead of hanging.
+                let _ = std::fs::OpenOptions::new().write(true).open(&fifo);
+            }
+            let err = read.expect("the import waited on the file").unwrap_err();
+            assert!(err.contains("not a regular file"), "{}: {err}", path.display());
+        }
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_pack_over_the_limit_or_missing_is_refused() {
+        let dir = std::env::temp_dir().join(format!("bl-pack-read-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let big = dir.join("big.bltests.json");
+        std::fs::File::create(&big).unwrap().set_len(crate::test_packs::MAX_PACK_BYTES + 1).unwrap();
+        assert!(read_pack(big.to_str().unwrap()).unwrap_err().contains("larger than"));
+        let missing = dir.join("missing.bltests.json");
+        assert!(read_pack(missing.to_str().unwrap()).unwrap_err().starts_with("Could not read"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }

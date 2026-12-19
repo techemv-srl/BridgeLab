@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { getLocale, subscribeLocale, t } from '$lib/i18n';
+	import { getLocale, subscribeLocale, t } from '#lib/i18n/index.ts';
 	import { generateManualHtml, manualRoute, TITLES } from './helpContent';
-	import { shortcutStore, SHORTCUTS, displayKeys, monacoKeys } from '$lib/stores/shortcuts.svelte';
-	import { installPageGuards } from '$lib/page-guard';
+	import { shortcutStore, SHORTCUTS, displayKeys, monacoKeys } from '#lib/stores/shortcuts.svelte.ts';
+	import { installPageGuards } from '#lib/page-guard.ts';
 
 	interface Props {
 		onClose: () => void;

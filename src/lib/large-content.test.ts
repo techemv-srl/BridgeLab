@@ -4,7 +4,7 @@ const { confirm, info } = vi.hoisted(() => ({
 	confirm: vi.fn(async (_message: string, _title?: string) => true),
 	info: vi.fn(async (_message: string, _title?: string) => {}),
 }));
-vi.mock('$lib/stores/dialog.svelte', () => ({ dialogStore: { confirm, info } }));
+vi.mock('#lib/stores/dialog.svelte.ts', () => ({ dialogStore: { confirm, info } }));
 
 import {
 	ASK_ABOVE_BYTES, REFUSE_ABOVE_BYTES, SEND_ASK_ABOVE_BYTES,
@@ -91,7 +91,7 @@ describe('large content', () => {
 
 describe('sizes in the interface language', () => {
 	it('writes the decimal separator of the language', async () => {
-		const { setLocale } = await import('$lib/i18n');
+		const { setLocale } = await import('#lib/i18n/index.ts');
 		const { oneDecimal, formatSize } = await import('./large-content');
 		setLocale('it');
 		expect(oneDecimal(20)).toBe('20,0');

@@ -5,8 +5,8 @@
  * told before, as when opening a large file, rather than left with a window
  * that stops answering.
  */
-import { dialogStore } from '$lib/stores/dialog.svelte';
-import { getLocale, t } from '$lib/i18n';
+import { dialogStore } from '#lib/stores/dialog.svelte.ts';
+import { getLocale, t } from '#lib/i18n/index.ts';
 
 const MiB = 1024 * 1024;
 

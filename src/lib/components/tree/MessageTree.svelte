@@ -1,16 +1,16 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
-	import type { TreeNode } from '$lib/types/hl7';
-	import { expectedSegmentsKey, placeAbsentSegments, type FieldTarget } from '$lib/hl7/segment-lines';
-	import { getTreeChildren, getFieldContent, searchMessage, type SearchHit } from '$lib/ipc/parser';
-	import { getFhirTreeChildren } from '$lib/ipc/validation';
+	import type { TreeNode } from '#lib/types/hl7.ts';
+	import { expectedSegmentsKey, placeAbsentSegments, type FieldTarget } from '#lib/hl7/segment-lines.ts';
+	import { getTreeChildren, getFieldContent, searchMessage, type SearchHit } from '#lib/ipc/parser.ts';
+	import { getFhirTreeChildren } from '#lib/ipc/validation.ts';
 	import {
 		getExpectedSegments, getSegmentSchema, getCompositeComponents,
 		type ExpectedSegment,
-	} from '$lib/ipc/tables';
+	} from '#lib/ipc/tables.ts';
 	import TreeNodeRow from './TreeNodeRow.svelte';
-	import { t, subscribeLocale } from '$lib/i18n';
-	import { matchesKeys } from '$lib/stores/shortcuts.svelte';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
+	import { matchesKeys } from '#lib/stores/shortcuts.svelte.ts';
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }
 	function tr(key: string, params?: Record<string, string | number>): string { void localeVersion; return t(key, params); }
@@ -326,7 +326,10 @@
 				}
 			}
 		}
-		if (token !== rebuildToken || selected === null) return;
+		// A node selected while the expansions were restored (a jump to
+		// another message's MSH, read one message at a time) stays selected:
+		// the inspector must not go back to the node selected before.
+		if (token !== rebuildToken || selected === null || selectedNodeId !== selected) return;
 		const node = visibleNodes.find((n) => n.id === selected);
 		if (node) {
 			onNodeSelect?.(node); // the inspector gets the new value

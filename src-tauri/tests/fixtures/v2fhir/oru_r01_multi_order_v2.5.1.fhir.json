@@ -1,0 +1,967 @@
+{
+  "resourceType": "Bundle",
+  "id": "4573f9ae-99e2-8fc0-8e34-c9063896d6d7",
+  "identifier": {
+    "value": "LAB0101"
+  },
+  "type": "message",
+  "timestamp": "2026-09-16T09:30:00+02:00",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:41f34eb1-b024-87fa-b4e1-575736a0bb8c",
+      "resource": {
+        "resourceType": "MessageHeader",
+        "id": "41f34eb1-b024-87fa-b4e1-575736a0bb8c",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0103",
+              "code": "P",
+              "display": "Production"
+            }
+          ]
+        },
+        "eventCoding": {
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0003",
+          "code": "R01",
+          "display": "ORU^R01^ORU_R01"
+        },
+        "destination": [
+          {
+            "name": "HIS",
+            "target": {
+              "reference": "urn:uuid:220fb90e-42fc-8679-a492-a6d7bf770f61"
+            },
+            "_endpoint": {
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                  "valueCode": "unknown"
+                }
+              ]
+            },
+            "receiver": {
+              "reference": "urn:uuid:3be3bb4a-80cb-80e8-a7c1-131a174b79f3"
+            }
+          }
+        ],
+        "sender": {
+          "reference": "urn:uuid:ad72fe00-2cdb-898a-8e9b-ddaca7c7524a"
+        },
+        "source": {
+          "name": "LIS",
+          "_endpoint": {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                "valueCode": "unknown"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:ad72fe00-2cdb-898a-8e9b-ddaca7c7524a",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "ad72fe00-2cdb-898a-8e9b-ddaca7c7524a",
+        "identifier": [
+          {
+            "value": "RIVERSIDE_LAB"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:220fb90e-42fc-8679-a492-a6d7bf770f61",
+      "resource": {
+        "resourceType": "Device",
+        "id": "220fb90e-42fc-8679-a492-a6d7bf770f61",
+        "identifier": [
+          {
+            "value": "HIS"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:3be3bb4a-80cb-80e8-a7c1-131a174b79f3",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "3be3bb4a-80cb-80e8-a7c1-131a174b79f3",
+        "identifier": [
+          {
+            "value": "RIVERSIDE_GH"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:fc4ea840-16c8-8585-b68a-a581050aa71e",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "fc4ea840-16c8-8585-b68a-a581050aa71e",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "LAB0101"
+            }
+          },
+          {
+            "reference": "urn:uuid:41f34eb1-b024-87fa-b4e1-575736a0bb8c"
+          }
+        ],
+        "occurredDateTime": "2026-09-16T09:30:00+02:00",
+        "recorded": "2026-09-16T09:30:00+02:00",
+        "activity": {
+          "coding": [
+            {
+              "display": "message - ORU^R01^ORU_R01"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "author"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:ad72fe00-2cdb-898a-8e9b-ddaca7c7524a"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:5301bfcf-9f6c-8579-bc55-4057f6e9df62",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "5301bfcf-9f6c-8579-bc55-4057f6e9df62",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "LAB0101"
+            }
+          }
+        ],
+        "recorded": "2026-12-17T10:00:00+01:00",
+        "policy": [
+          "http://hl7.org/fhir/uv/v2mappings/ImplementationGuide/hl7.fhir.uv.v2mappings|1.0.0"
+        ],
+        "activity": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/uv/v2mappings/CodeSystem/provenance-activity-type-v2-to-fhir",
+              "code": "v2-fhir-transformation"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "assembler"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:16c2aded-bb61-8b7c-acc8-273c2be19d57"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:16c2aded-bb61-8b7c-acc8-273c2be19d57",
+      "resource": {
+        "resourceType": "Device",
+        "id": "16c2aded-bb61-8b7c-acc8-273c2be19d57",
+        "manufacturer": "TECHEMV SRL",
+        "deviceName": [
+          {
+            "name": "BridgeLab",
+            "type": "manufacturer-name"
+          }
+        ],
+        "version": [
+          {
+            "value": "2.2.0"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:ae364544-6cff-83ac-abdc-332661540e50",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "ae364544-6cff-83ac-abdc-332661540e50",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "MR",
+                  "display": "Medical record number"
+                }
+              ]
+            },
+            "value": "MRN100245",
+            "assigner": {
+              "reference": "urn:uuid:6f2bcab5-5b77-89ad-b691-033c9b5a0db5"
+            }
+          }
+        ],
+        "name": [
+          {
+            "family": "Bianchi",
+            "given": [
+              "Laura",
+              "Maria"
+            ]
+          }
+        ],
+        "gender": "female",
+        "birthDate": "1974-03-22"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:6f2bcab5-5b77-89ad-b691-033c9b5a0db5",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "6f2bcab5-5b77-89ad-b691-033c9b5a0db5",
+        "identifier": [
+          {
+            "value": "RGH"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:869ef8fe-c5c2-8e59-8e1c-e064239588d2",
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "869ef8fe-c5c2-8e59-8e1c-e064239588d2",
+        "status": "in-progress",
+        "class": {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+          "code": "IMP",
+          "display": "inpatient encounter"
+        },
+        "subject": {
+          "reference": "urn:uuid:ae364544-6cff-83ac-abdc-332661540e50"
+        },
+        "location": [
+          {
+            "location": {
+              "reference": "urn:uuid:51ec950e-a87d-8819-b81b-956454d48534"
+            },
+            "status": "active"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:bd11858b-d10d-8b73-9bec-9e27243c204a",
+      "resource": {
+        "resourceType": "Location",
+        "id": "bd11858b-d10d-8b73-9bec-9e27243c204a",
+        "identifier": [
+          {
+            "value": "CARD"
+          }
+        ],
+        "mode": "instance",
+        "partOf": {
+          "reference": "urn:uuid:4576db2c-c4f6-85ba-aa82-5e8d4b2d6576"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:4576db2c-c4f6-85ba-aa82-5e8d4b2d6576",
+      "resource": {
+        "resourceType": "Location",
+        "id": "4576db2c-c4f6-85ba-aa82-5e8d4b2d6576",
+        "identifier": [
+          {
+            "value": "RIVERSIDE_GH"
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "si"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:bbe4fbe0-7973-84c3-a550-071987da30cc",
+      "resource": {
+        "resourceType": "Location",
+        "id": "bbe4fbe0-7973-84c3-a550-071987da30cc",
+        "identifier": [
+          {
+            "value": "204"
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "ro"
+            }
+          ]
+        },
+        "partOf": {
+          "reference": "urn:uuid:bd11858b-d10d-8b73-9bec-9e27243c204a"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:51ec950e-a87d-8819-b81b-956454d48534",
+      "resource": {
+        "resourceType": "Location",
+        "id": "51ec950e-a87d-8819-b81b-956454d48534",
+        "identifier": [
+          {
+            "value": "B"
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "bd"
+            }
+          ]
+        },
+        "partOf": {
+          "reference": "urn:uuid:bbe4fbe0-7973-84c3-a550-071987da30cc"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:c4da08c8-d845-80c9-b453-eedc40785d11",
+      "resource": {
+        "resourceType": "DiagnosticReport",
+        "id": "c4da08c8-d845-80c9-b453-eedc40785d11",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "PLAC"
+                }
+              ]
+            },
+            "value": "ORD8001"
+          },
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "FILL"
+                }
+              ]
+            },
+            "value": "FIL8001"
+          }
+        ],
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "24331-1",
+              "display": "Lipid panel"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:ae364544-6cff-83ac-abdc-332661540e50"
+        },
+        "encounter": {
+          "reference": "urn:uuid:869ef8fe-c5c2-8e59-8e1c-e064239588d2"
+        },
+        "effectiveDateTime": "2026-09-16T07:00:00+02:00",
+        "issued": "2026-09-16T09:25:00+02:00",
+        "specimen": [
+          {
+            "reference": "urn:uuid:e6c467b7-5599-8e8c-910d-a3b25d3c4815"
+          }
+        ],
+        "result": [
+          {
+            "reference": "urn:uuid:4a69b2e6-fb54-8ea7-ba5d-71b70c97c532"
+          },
+          {
+            "reference": "urn:uuid:6cf5c2b9-7c40-800c-9562-1002edf82f36"
+          },
+          {
+            "reference": "urn:uuid:ce49a88c-c500-8680-be35-ac320d1c144f"
+          },
+          {
+            "reference": "urn:uuid:0fcea4a8-7af2-89d1-ae25-1733fa5c866f"
+          },
+          {
+            "reference": "urn:uuid:e7fe52cd-0dcd-8c3e-808a-a623e69dc8af"
+          },
+          {
+            "reference": "urn:uuid:60ea8c78-540e-8406-b8dc-0c1f0ac8af22"
+          },
+          {
+            "reference": "urn:uuid:462673a0-1839-8950-993b-16f7460e0f29"
+          },
+          {
+            "reference": "urn:uuid:9837551c-cc39-86ae-b82e-1d3a3fcff731"
+          },
+          {
+            "reference": "urn:uuid:3629eea6-610c-8283-9b92-ba5fd677437e"
+          },
+          {
+            "reference": "urn:uuid:f2581809-f790-897c-b143-c583fb729205"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:e6c467b7-5599-8e8c-910d-a3b25d3c4815",
+      "resource": {
+        "resourceType": "Specimen",
+        "id": "e6c467b7-5599-8e8c-910d-a3b25d3c4815",
+        "subject": {
+          "reference": "urn:uuid:ae364544-6cff-83ac-abdc-332661540e50"
+        },
+        "collection": {
+          "collectedDateTime": "2026-09-16T07:00:00+02:00"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:4a69b2e6-fb54-8ea7-ba5d-71b70c97c532",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "4a69b2e6-fb54-8ea7-ba5d-71b70c97c532",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "2093-3",
+              "display": "Cholesterol [Mass/volume] in Serum or Plasma"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:ae364544-6cff-83ac-abdc-332661540e50"
+        },
+        "encounter": {
+          "reference": "urn:uuid:869ef8fe-c5c2-8e59-8e1c-e064239588d2"
+        },
+        "effectiveDateTime": "2026-09-16T08:00:00+02:00",
+        "valueQuantity": {
+          "value": 212,
+          "unit": "mg/dL",
+          "system": "http://unitsofmeasure.org",
+          "code": "mg/dL"
+        },
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "H",
+                "display": "High"
+              }
+            ]
+          }
+        ],
+        "note": [
+          {
+            "text": "Repeat in 3 months."
+          },
+          {
+            "text": "Diet counselling advised."
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "<200"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:6cf5c2b9-7c40-800c-9562-1002edf82f36",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "6cf5c2b9-7c40-800c-9562-1002edf82f36",
+        "status": "preliminary",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "2571-8",
+              "display": "Triglyceride [Mass/volume] in Serum or Plasma"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:ae364544-6cff-83ac-abdc-332661540e50"
+        },
+        "encounter": {
+          "reference": "urn:uuid:869ef8fe-c5c2-8e59-8e1c-e064239588d2"
+        },
+        "effectiveDateTime": "2026-09-16T08:00:00+02:00",
+        "valueQuantity": {
+          "value": 150,
+          "comparator": "<",
+          "unit": "mg/dL",
+          "system": "http://unitsofmeasure.org",
+          "code": "mg/dL"
+        },
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "N",
+                "display": "Normal"
+              }
+            ]
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "<150"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:ce49a88c-c500-8680-be35-ac320d1c144f",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "ce49a88c-c500-8680-be35-ac320d1c144f",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "5048-4",
+              "display": "Nuclear Ab titer"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:ae364544-6cff-83ac-abdc-332661540e50"
+        },
+        "encounter": {
+          "reference": "urn:uuid:869ef8fe-c5c2-8e59-8e1c-e064239588d2"
+        },
+        "valueRatio": {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/originalText",
+              "valueString": "1 : 160"
+            }
+          ],
+          "numerator": {
+            "value": 1
+          },
+          "denominator": {
+            "value": 160
+          }
+        },
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "A",
+                "display": "Abnormal"
+              }
+            ]
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "<1:80"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:0fcea4a8-7af2-89d1-ae25-1733fa5c866f",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "0fcea4a8-7af2-89d1-ae25-1733fa5c866f",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "2085-9",
+              "display": "HDL Cholesterol"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:ae364544-6cff-83ac-abdc-332661540e50"
+        },
+        "encounter": {
+          "reference": "urn:uuid:869ef8fe-c5c2-8e59-8e1c-e064239588d2"
+        },
+        "valueRange": {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/originalText",
+              "valueString": "40 - 60"
+            }
+          ],
+          "low": {
+            "value": 40,
+            "unit": "mg/dL",
+            "system": "http://unitsofmeasure.org",
+            "code": "mg/dL"
+          },
+          "high": {
+            "value": 60,
+            "unit": "mg/dL",
+            "system": "http://unitsofmeasure.org",
+            "code": "mg/dL"
+          }
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:e7fe52cd-0dcd-8c3e-808a-a623e69dc8af",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "e7fe52cd-0dcd-8c3e-808a-a623e69dc8af",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "5778-6",
+              "display": "Color of Urine"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:ae364544-6cff-83ac-abdc-332661540e50"
+        },
+        "encounter": {
+          "reference": "urn:uuid:869ef8fe-c5c2-8e59-8e1c-e064239588d2"
+        },
+        "valueCodeableConcept": {
+          "coding": [
+            {
+              "code": "YEL",
+              "display": "Yellow"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:60ea8c78-540e-8406-b8dc-0c1f0ac8af22",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "60ea8c78-540e-8406-b8dc-0c1f0ac8af22",
+        "status": "corrected",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "8251-1",
+              "display": "Service comment"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:ae364544-6cff-83ac-abdc-332661540e50"
+        },
+        "encounter": {
+          "reference": "urn:uuid:869ef8fe-c5c2-8e59-8e1c-e064239588d2"
+        },
+        "valueString": "Hemolysed sample"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:462673a0-1839-8950-993b-16f7460e0f29",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "462673a0-1839-8950-993b-16f7460e0f29",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "8665-2",
+              "display": "Last menstrual period start date"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:ae364544-6cff-83ac-abdc-332661540e50"
+        },
+        "encounter": {
+          "reference": "urn:uuid:869ef8fe-c5c2-8e59-8e1c-e064239588d2"
+        },
+        "valueDateTime": "2026-09-01"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:9837551c-cc39-86ae-b82e-1d3a3fcff731",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "9837551c-cc39-86ae-b82e-1d3a3fcff731",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "8302-2",
+              "display": "Collection time"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:ae364544-6cff-83ac-abdc-332661540e50"
+        },
+        "encounter": {
+          "reference": "urn:uuid:869ef8fe-c5c2-8e59-8e1c-e064239588d2"
+        },
+        "valueTime": "08:15:00"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:3629eea6-610c-8283-9b92-ba5fd677437e",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "3629eea6-610c-8283-9b92-ba5fd677437e",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "2345-7",
+              "display": "Glucose"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:ae364544-6cff-83ac-abdc-332661540e50"
+        },
+        "encounter": {
+          "reference": "urn:uuid:869ef8fe-c5c2-8e59-8e1c-e064239588d2"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:f2581809-f790-897c-b143-c583fb729205",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "f2581809-f790-897c-b143-c583fb729205",
+        "status": "unknown",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "2160-0",
+              "display": "Creatinine"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:ae364544-6cff-83ac-abdc-332661540e50"
+        },
+        "encounter": {
+          "reference": "urn:uuid:869ef8fe-c5c2-8e59-8e1c-e064239588d2"
+        },
+        "valueQuantity": {
+          "value": 0.90,
+          "unit": "mg/dL"
+        },
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "N",
+                "display": "Normal"
+              }
+            ]
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "0.60-1.10"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:5dc28d4a-122d-8b0a-a45d-57eac8044278",
+      "resource": {
+        "resourceType": "DiagnosticReport",
+        "id": "5dc28d4a-122d-8b0a-a45d-57eac8044278",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "PLAC"
+                }
+              ]
+            },
+            "value": "ORD8002"
+          },
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "FILL"
+                }
+              ]
+            },
+            "value": "FIL8002"
+          }
+        ],
+        "status": "preliminary",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "5794-3",
+              "display": "Hemoglobin [Presence] in Urine by Test strip"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:ae364544-6cff-83ac-abdc-332661540e50"
+        },
+        "encounter": {
+          "reference": "urn:uuid:869ef8fe-c5c2-8e59-8e1c-e064239588d2"
+        },
+        "effectiveDateTime": "2026-09-16T07:15:00+02:00",
+        "issued": "2026-09-16T09:27:00+02:00",
+        "specimen": [
+          {
+            "reference": "urn:uuid:9c795af6-e179-8cbe-a425-daec07e2b170"
+          },
+          {
+            "reference": "urn:uuid:4cc1e58b-db55-8ee4-af72-58c1df276763"
+          }
+        ],
+        "result": [
+          {
+            "reference": "urn:uuid:7925dcac-3769-8c3e-8fcf-00510a0dda70"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:9c795af6-e179-8cbe-a425-daec07e2b170",
+      "resource": {
+        "resourceType": "Specimen",
+        "id": "9c795af6-e179-8cbe-a425-daec07e2b170",
+        "subject": {
+          "reference": "urn:uuid:ae364544-6cff-83ac-abdc-332661540e50"
+        },
+        "collection": {
+          "collectedDateTime": "2026-09-16T07:15:00+02:00"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:7925dcac-3769-8c3e-8fcf-00510a0dda70",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "7925dcac-3769-8c3e-8fcf-00510a0dda70",
+        "status": "preliminary",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "5794-3",
+              "display": "Hemoglobin [Presence] in Urine by Test strip"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:ae364544-6cff-83ac-abdc-332661540e50"
+        },
+        "encounter": {
+          "reference": "urn:uuid:869ef8fe-c5c2-8e59-8e1c-e064239588d2"
+        },
+        "valueCodeableConcept": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0078",
+              "code": "NEG",
+              "display": "Negative"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:4cc1e58b-db55-8ee4-af72-58c1df276763",
+      "resource": {
+        "resourceType": "Specimen",
+        "id": "4cc1e58b-db55-8ee4-af72-58c1df276763",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "PGN"
+                }
+              ]
+            },
+            "value": "SP8002"
+          }
+        ],
+        "type": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0487",
+              "code": "UR",
+              "display": "Urine"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:ae364544-6cff-83ac-abdc-332661540e50"
+        },
+        "collection": {
+          "collectedDateTime": "2026-09-16T07:15:00+02:00"
+        }
+      }
+    }
+  ]
+}

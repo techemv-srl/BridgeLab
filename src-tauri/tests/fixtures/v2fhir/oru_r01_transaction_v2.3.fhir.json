@@ -1,0 +1,391 @@
+{
+  "resourceType": "Bundle",
+  "id": "3da18a91-8871-8322-9006-e43f8dd5612f",
+  "identifier": {
+    "value": "LAB0401"
+  },
+  "type": "transaction",
+  "timestamp": "2026-10-02T08:15:00+01:00",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:e5b8972e-dba9-8fdc-9f68-4bcfec57d50a",
+      "resource": {
+        "resourceType": "MessageHeader",
+        "id": "e5b8972e-dba9-8fdc-9f68-4bcfec57d50a",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0103",
+              "code": "P",
+              "display": "Production"
+            }
+          ]
+        },
+        "eventCoding": {
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0003",
+          "code": "R01",
+          "display": "ORU^R01"
+        },
+        "destination": [
+          {
+            "name": "HIS",
+            "target": {
+              "reference": "urn:uuid:9c4bef13-50ad-87dc-bf4a-5c71464e365a"
+            },
+            "_endpoint": {
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                  "valueCode": "unknown"
+                }
+              ]
+            },
+            "receiver": {
+              "reference": "urn:uuid:02859d57-15b3-8735-980d-7f22d896ff5e"
+            }
+          }
+        ],
+        "sender": {
+          "reference": "urn:uuid:5da5bb4b-bff2-8089-ba99-58fded17cc04"
+        },
+        "source": {
+          "name": "LIS",
+          "_endpoint": {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                "valueCode": "unknown"
+              }
+            ]
+          }
+        }
+      },
+      "request": {
+        "method": "POST",
+        "url": "MessageHeader"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:5da5bb4b-bff2-8089-ba99-58fded17cc04",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "5da5bb4b-bff2-8089-ba99-58fded17cc04",
+        "identifier": [
+          {
+            "value": "LAB"
+          }
+        ]
+      },
+      "request": {
+        "method": "POST",
+        "url": "Organization"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:9c4bef13-50ad-87dc-bf4a-5c71464e365a",
+      "resource": {
+        "resourceType": "Device",
+        "id": "9c4bef13-50ad-87dc-bf4a-5c71464e365a",
+        "identifier": [
+          {
+            "value": "HIS"
+          }
+        ]
+      },
+      "request": {
+        "method": "POST",
+        "url": "Device"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:02859d57-15b3-8735-980d-7f22d896ff5e",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "02859d57-15b3-8735-980d-7f22d896ff5e",
+        "identifier": [
+          {
+            "value": "HOSP"
+          }
+        ]
+      },
+      "request": {
+        "method": "POST",
+        "url": "Organization"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:f9bb8a54-6303-8757-a905-ab09a0d8c7c8",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "f9bb8a54-6303-8757-a905-ab09a0d8c7c8",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "LAB0401"
+            }
+          },
+          {
+            "reference": "urn:uuid:e5b8972e-dba9-8fdc-9f68-4bcfec57d50a"
+          }
+        ],
+        "occurredDateTime": "2026-10-02T08:15:00+01:00",
+        "recorded": "2026-10-02T08:15:00+01:00",
+        "activity": {
+          "coding": [
+            {
+              "display": "message - ORU^R01"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "author"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:5da5bb4b-bff2-8089-ba99-58fded17cc04"
+            }
+          }
+        ]
+      },
+      "request": {
+        "method": "POST",
+        "url": "Provenance"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:bc34bcb2-68e1-810a-9caf-9836698374fc",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "bc34bcb2-68e1-810a-9caf-9836698374fc",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "LAB0401"
+            }
+          }
+        ],
+        "recorded": "2026-12-17T10:00:00+01:00",
+        "policy": [
+          "http://hl7.org/fhir/uv/v2mappings/ImplementationGuide/hl7.fhir.uv.v2mappings|1.0.0"
+        ],
+        "activity": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/uv/v2mappings/CodeSystem/provenance-activity-type-v2-to-fhir",
+              "code": "v2-fhir-transformation"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "assembler"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:eb9dd05f-0795-8576-a640-70fa324bd328"
+            }
+          }
+        ]
+      },
+      "request": {
+        "method": "POST",
+        "url": "Provenance"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:eb9dd05f-0795-8576-a640-70fa324bd328",
+      "resource": {
+        "resourceType": "Device",
+        "id": "eb9dd05f-0795-8576-a640-70fa324bd328",
+        "manufacturer": "TECHEMV SRL",
+        "deviceName": [
+          {
+            "name": "BridgeLab",
+            "type": "manufacturer-name"
+          }
+        ],
+        "version": [
+          {
+            "value": "2.2.0"
+          }
+        ]
+      },
+      "request": {
+        "method": "POST",
+        "url": "Device"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:10091673-8457-8356-a9ad-da2a779fef92",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "10091673-8457-8356-a9ad-da2a779fef92",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "MR",
+                  "display": "Medical record number"
+                }
+              ]
+            },
+            "value": "PZ0042",
+            "assigner": {
+              "reference": "urn:uuid:02859d57-15b3-8735-980d-7f22d896ff5e"
+            }
+          }
+        ],
+        "name": [
+          {
+            "family": "Ferrari",
+            "given": [
+              "Luca"
+            ]
+          }
+        ],
+        "gender": "male",
+        "birthDate": "1977-03-04"
+      },
+      "request": {
+        "method": "POST",
+        "url": "Patient"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:1c647477-5049-8686-9be6-e142de2744dc",
+      "resource": {
+        "resourceType": "DiagnosticReport",
+        "id": "1c647477-5049-8686-9be6-e142de2744dc",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "PLAC"
+                }
+              ]
+            },
+            "value": "ORD0042"
+          },
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "FILL"
+                }
+              ]
+            },
+            "value": "FIL0042"
+          }
+        ],
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "2823-3",
+              "display": "Potassium"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:10091673-8457-8356-a9ad-da2a779fef92"
+        },
+        "effectiveDateTime": "2026-10-02T07:00:00+01:00",
+        "issued": "2026-10-02T08:10:00+01:00",
+        "specimen": [
+          {
+            "reference": "urn:uuid:b13d2970-56fc-8aad-a603-920ceb1d089b"
+          }
+        ],
+        "result": [
+          {
+            "reference": "urn:uuid:0264286f-bb43-8dba-99a2-bd36ffbc82c1"
+          }
+        ]
+      },
+      "request": {
+        "method": "POST",
+        "url": "DiagnosticReport"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:b13d2970-56fc-8aad-a603-920ceb1d089b",
+      "resource": {
+        "resourceType": "Specimen",
+        "id": "b13d2970-56fc-8aad-a603-920ceb1d089b",
+        "subject": {
+          "reference": "urn:uuid:10091673-8457-8356-a9ad-da2a779fef92"
+        },
+        "collection": {
+          "collectedDateTime": "2026-10-02T07:00:00+01:00"
+        }
+      },
+      "request": {
+        "method": "POST",
+        "url": "Specimen"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:0264286f-bb43-8dba-99a2-bd36ffbc82c1",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "0264286f-bb43-8dba-99a2-bd36ffbc82c1",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "2823-3",
+              "display": "Potassium"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:10091673-8457-8356-a9ad-da2a779fef92"
+        },
+        "valueQuantity": {
+          "value": 4.1,
+          "unit": "mmol/L"
+        },
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "N",
+                "display": "Normal"
+              }
+            ]
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "3.5-5.1"
+          }
+        ]
+      },
+      "request": {
+        "method": "POST",
+        "url": "Observation"
+      }
+    }
+  ]
+}

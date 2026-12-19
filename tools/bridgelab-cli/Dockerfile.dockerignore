@@ -2,6 +2,8 @@
 # goes in (BuildKit reads this file for tools/bridgelab-cli/Dockerfile).
 *
 !LICENSE
+!LICENSES
+!THIRD-PARTY-NOTICES.md
 !src-tauri
 !tools/bridgelab-cli
 src-tauri/target

@@ -13,6 +13,9 @@ FROM rust:1.94-slim-trixie AS build
 WORKDIR /src
 COPY src-tauri ./src-tauri
 COPY tools/bridgelab-cli ./tools/bridgelab-cli
+# `bridgelab-cli licenses` prints these texts, built into the binary.
+COPY LICENSE THIRD-PARTY-NOTICES.md ./
+COPY LICENSES ./LICENSES
 # The context has no Git checkout: the build code that --version prints
 # comes in as an argument.
 ARG BRIDGELAB_BUILD=unknown
@@ -29,7 +32,10 @@ LABEL org.opencontainers.image.title="bridgelab-cli" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.revision="${BRIDGELAB_BUILD}"
 COPY --from=build /usr/local/bin/bridgelab-cli /usr/local/bin/bridgelab-cli
-COPY LICENSE /usr/share/doc/bridgelab-cli/LICENSE
+# The licence, and the notices and licences of the third-party data built
+# into the CLI (the HL7 v2 catalogue, the v2-to-FHIR mappings, FHIR R4).
+COPY LICENSE THIRD-PARTY-NOTICES.md /usr/share/doc/bridgelab-cli/
+COPY LICENSES /usr/share/doc/bridgelab-cli/LICENSES
 RUN useradd --uid 10001 --create-home bridgelab
 # Plugin packs are read from <config>/BridgeLab/plugins: a fixed config
 # folder, so a mounted one is found whatever user the container runs as.

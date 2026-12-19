@@ -1,5 +1,5 @@
 import type * as MonacoTypes from 'monaco-editor';
-import { getSegmentInfo, getHl7Table, type FieldDef, type ValueTable } from '$lib/ipc/tables';
+import { getSegmentInfo, getHl7Table, type FieldDef, type ValueTable } from '#lib/ipc/tables.ts';
 
 /** Common HL7 segment types for quick suggestion */
 const COMMON_SEGMENTS = [

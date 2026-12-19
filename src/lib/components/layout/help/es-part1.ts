@@ -45,7 +45,8 @@ ${mockupAppShell}
 		«Unicode» del Bloc de notas) y los archivos por lotes FHS/BHS se
 		leen tal cual. Un archivo que BridgeLab no puede analizar se abre
 		igualmente, como texto para corregir, con una nota que explica por
-		qué.</li>
+		qué. Un archivo con dos mensajes o más se abre con la lista de
+		mensajes (ver <em>La lista de mensajes</em>). El registro de un motor de integración cuya primera línea no es una cabecera se abre en su primer mensaje.</li>
 	<li><strong>Tamaño:</strong> un archivo de hasta 16 MB se abre al
 		momento. Entre 16 y 64 MB BridgeLab pregunta antes: la aplicación
 		usa mucha más memoria que el archivo (un archivo de muchos mensajes
@@ -55,7 +56,7 @@ ${mockupAppShell}
 		superado un límite desde entonces vuelve vacía, con el motivo, en
 		lugar de leerse en cada inicio. El texto pegado sigue los mismos
 		límites: con más de 16 MB BridgeLab pregunta antes, con más de
-		64 MB no lo pega.</li>
+		64 MB no lo pega. Un texto con varios mensajes de más de 16 MB se lee mensaje a mensaje (ver <em>La lista de mensajes</em>).</li>
 	<li><strong>Archivo → Nuevo Mensaje desde Plantilla...</strong> (<kbd>Ctrl</kbd>+<kbd>N</kbd>) -
 		plantillas ADT, ORM, ORU, SIU y más, ya rellenadas. Campos como
 		MSH-7 y MSH-10 se completan con la fecha y hora actuales y un
@@ -76,7 +77,9 @@ la pestaña — HL7 Messages (<code>*.hl7</code>), FHIR JSON
 All Files, y a un nombre escrito sin extensión se le añade la de ese tipo
 (BridgeLab pregunta antes si ya existe un archivo con ese nombre). Cada
 guardado pasa por una copia temporal que solo tú puedes leer y conserva
-los permisos, la ACL y los atributos extendidos del archivo.</p>
+los permisos, la ACL y los atributos extendidos del archivo. Un
+dispositivo, una tubería con nombre o una carpeta nunca se sobrescriben
+al guardar ni al exportar: un mensaje explica por qué.</p>
 
 <div class="note">En el primer arranque obtienes una <strong>prueba Pro
 de 14 días</strong> con todas las funcionalidades Pro habilitadas (SOAP y
@@ -151,7 +154,8 @@ pestaña a otra.
 Con los enlaces clicables activados, <kbd>Ctrl</kbd>+clic sobre una
 dirección http, https o mailto, o <em>Follow link</em> en su hover, la abre
 en el navegador o en el cliente de correo; cualquier otro tipo de enlace no
-hace nada. Los enlaces del resto de la aplicación, en Acerca de BridgeLab o
+hace nada, ni tampoco un enlace mailto que pide algo más que destinatarios,
+asunto y texto (un archivo que adjuntar, por ejemplo). Los enlaces del resto de la aplicación, en Acerca de BridgeLab o
 en este manual, se abren igual, con un clic o un clic con el botón
 central.</p>
 
@@ -284,6 +288,208 @@ frases siguen el idioma de la interfaz y al mensaje mientras lo editas;
 los significados vienen de las tablas HL7 y quedan en inglés. Los valores
 largos (un PDF incrustado en OBX-5) se recortan; el editor los conserva
 completos.</p>
+
+<h3>La lista de mensajes</h3>
+<p>Los registros de los motores de integración, los archivos por lotes
+FHS/BHS, las exportaciones y las capturas MLLP contienen muchos mensajes
+en un solo texto. <strong>Ver → Mensajes</strong>
+(<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>) abre un panel inferior con
+una fila por mensaje: número, línea, fecha y hora (MSH-7 en forma legible,
+tal como está escrito en la información emergente), tipo (MSH-9), ID de
+control (MSH-10), remitente (MSH-3 / MSH-4), ID del paciente (PID-3) y
+paciente (PID-5, <em>APELLIDO, Nombre</em>), la línea de registro que
+acompaña al mensaje cuando el archivo las tiene, y un ⚠ para una cabecera
+que no se puede leer o para un mensaje cuyo MSH-18 indica un juego de
+caracteres distinto del que se usó para leer el archivo. Los sobres de
+lote (FHS, BHS, BTS, FTS, con su fecha, el ID del lote o el número de
+mensajes declarado) y el texto entre mensajes (<em>⋯ 3 líneas de
+texto</em>) tienen filas propias, en su lugar del archivo. Solo se dibujan
+las filas visibles: una lista de decenas de miles de mensajes se desplaza
+como una corta.</p>
+<p>El panel se abre solo al abrir un archivo con dos mensajes o más; se
+puede desactivar en <strong>Configuración → Analizador</strong>. Pegar,
+editar y restaurar la sesión nunca lo abren: la barra de estado muestra
+entonces <em>3 mensajes</em>, o <em>Mensaje 2 de 3</em> cuando el cursor
+está dentro de uno, y un clic abre o cierra el panel.</p>
+<ul>
+	<li><strong>Ir a un mensaje:</strong> un clic selecciona su línea MSH
+		en el editor, en el centro de la vista, y su MSH en el árbol.
+		<kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Inicio</kbd>/<kbd>Fin</kbd> y
+		<kbd>RePág</kbd>/<kbd>AvPág</kbd> mueven la fila activa y el editor
+		la sigue en cuanto te detienes; <kbd>Intro</kbd> va al mensaje y
+		pasa el teclado al editor. Al mover el cursor en el editor se
+		selecciona su mensaje en la lista. <strong>Ver → Mensaje
+		siguiente</strong> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>AvPág</kbd>)
+		y <strong>Mensaje anterior</strong>
+		(<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>RePág</kbd>) van al mensaje
+		siguiente o anterior al del cursor, con el panel abierto o no.</li>
+	<li><strong>Un mensaje solo:</strong> un doble clic,
+		<kbd>Alt</kbd>+<kbd>Intro</kbd> o <em>Abrir en una pestaña nueva</em>
+		en el menú contextual de la fila abre el mensaje en una pestaña
+		propia, con el nombre del archivo y del mensaje (<code>log.hl7 · #12
+		ORU^R01</code>), donde cada herramienta lo trata como a cualquier
+		mensaje. La pestaña conserva el juego de caracteres del archivo, así
+		que Guardar como lo escribe en él; sus cambios no vuelven al archivo.
+		<em>Copiar mensaje</em> lo copia al portapapeles.</li>
+	<li><strong>Buscar:</strong> escribe en <em>Buscar en los mensajes</em>
+		para quedarte con los mensajes que contienen un texto, en el mensaje
+		o en su línea de registro, sin distinguir mayúsculas. Durante la
+		búsqueda se ocultan los sobres y las filas de texto.
+		<kbd>Ctrl</kbd>+<kbd>F</kbd> en el panel lleva al cuadro de búsqueda;
+		<kbd>Esc</kbd> lo vacía y, si ya está vacío, vuelve al editor.</li>
+	<li><strong>Filtrar por campo:</strong> <em>+ Condición</em> añade una
+		condición: un campo, una comparación y un valor, como
+		<code>PID-8 = F</code> (ver <em>Condiciones</em> más abajo). Elige si
+		un mensaje debe cumplir <em>Todas las condiciones</em> o <em>Alguna
+		condición</em>; <em>Aa</em> hace que cuenten las mayúsculas en esa
+		condición. Una condición todavía sin valor espera; un campo mal escrito
+		se señala. Con el botón derecho sobre una celda, <em>Filtrar por este
+		valor</em> añade una condición sobre su campo: sobre un ID de paciente,
+		todos los mensajes de ese paciente. El filtro aparece escrito bajo las
+		condiciones, como <code>PID-8 = F and MSH-9 ^= ORU</code>;
+		<em>Copiar filtro</em> lo copia.</li>
+	<li><strong>Columnas:</strong> el menú <em>Columnas</em> oculta y muestra
+		columnas (también destinatario, versión y número de segmentos), las
+		mueve y añade una columna para cualquier campo (<code>OBR-4</code>,
+		<code>PV1-19</code>), cuyo encabezado da el nombre del campo en la
+		versión HL7 del primer mensaje. <em>+2</em> tras un valor indica que el
+		mensaje tiene dos valores más de ese campo (otras repeticiones o
+		segmentos). Arrastra el borde de un encabezado para ensanchar o
+		estrechar una columna. Las columnas, su orden y sus anchos se recuerdan
+		para todos los archivos y tras reiniciar; la búsqueda, las condiciones
+		y el orden de las filas son de cada pestaña.</li>
+	<li><strong>Ordenar:</strong> haz clic en un encabezado para ordenar las
+		filas por esa columna, otra vez para invertir; haz clic en <em>#</em>
+		para volver al orden del archivo. Las filas con el mismo valor
+		conservan su orden en el archivo y los valores vacíos van al final.
+		MSH-7 y los campos de fecha se ordenan como fechas, los números como
+		números. Mientras las filas están filtradas o en otro orden que el del
+		archivo, los sobres y las filas de texto se ocultan.</li>
+	<li><strong>Guardar y exportar:</strong> el menú <em>Exportar</em> sobre
+		las filas, y el menú contextual de una fila, ofrecen dos cosas.
+		<em>Guardar los mensajes mostrados en un archivo nuevo</em> escribe los
+		mensajes que muestra la lista, en el orden mostrado, cada uno tal como
+		está en el texto, desde su MSH hasta su último segmento, terminado con
+		el fin de línea que usan los mensajes (CR, CR LF o LF). Las líneas y
+		prefijos de log, el texto entre mensajes y los sobres de lote quedan
+		fuera: un BTS contaría mensajes que el archivo nuevo no tiene. Sin
+		búsqueda ni condiciones se guardan todos los mensajes: un log se
+		convierte en un archivo solo de mensajes. Un mensaje con la cabecera
+		ilegible se guarda tal como está escrito, porque la lista lo cuenta
+		entre los mensajes; una condición sobre un campo lee sus campos como
+		vacíos, así que <code>MSH-10 != ""</code> lo deja fuera. El archivo se
+		escribe en el juego de caracteres en que se guardaría la pestaña, y
+		después puedes abrirlo. <em>Exportar la lista a CSV</em> escribe las
+		filas mostradas con las columnas mostradas, en su orden, con los
+		encabezados del panel (una columna de campo con su ruta y su nombre).
+		Cada celda tiene el valor entero, sin cortar como en el panel: una
+		columna de campo su primer valor, MSH-7 tal como está escrito, ⚠ el
+		motivo de la marca. En el orden del archivo también están las filas de
+		sobre y de texto, tal como están escritas. Tras las filas, después de
+		una vacía, la búsqueda y el filtro (<code>Filtro, PID-8 = F and MSH-9
+		^= ORU</code>). El archivo es UTF-8 con la marca que las hojas de
+		cálculo necesitan para leer las letras acentuadas, y un valor que una
+		hoja de cálculo tomaría por una fórmula (que empieza por
+		<code>=</code>, <code>+</code>, <code>-</code> o <code>@</code>) recibe
+		un apóstrofo delante. Si el texto ha cambiado desde que se creó la
+		lista, primero se analiza: se escribe el texto tal como está ahora.
+		Las dos opciones no están disponibles mientras no se muestra ninguna
+		fila.</li>
+	<li><strong>Después de un cambio</strong> la lista avisa de que <em>el
+		texto ha cambiado después de crear la lista</em> hasta que el texto
+		se analiza de nuevo, cosa que el auto-análisis hace por sí solo. Si
+		está desactivado, pulsa <em>Actualizar</em> o <kbd>F6</kbd>.</li>
+</ul>
+<p><strong>Condiciones.</strong> Un campo se escribe como en el árbol:
+<code>PID-8</code>, <code>PID-3(2)</code> para su segunda repetición,
+<code>MSH-9.1</code> para un componente, <code>PID-5.1.1</code> para un
+subcomponente (en mayúsculas o no). Cómo lee un valor cada
+comparación:</p>
+<ul>
+	<li><em>es igual a</em> (<code>=</code>) compara el valor entero:
+		<code>MSH-9 = ORU^R01</code> no encuentra un mensaje cuyo MSH-9 es
+		<code>ORU^R01^ORU_R01</code>. Usa <code>MSH-9 ^= ORU^R01</code>
+		(<em>empieza por</em>) o <code>MSH-9.1 = ORU</code>.</li>
+	<li><em>contiene</em> (<code>~</code>), <em>empieza por</em>
+		(<code>^=</code>), <em>es uno de</em> (<code>in</code>, valores
+		separados por comas: <code>MSH-9.1 in ADT,ORU</code>), <em>está
+		vacío</em> (<code>= ""</code>).</li>
+	<li><em>es distinto de</em>, <em>no contiene</em> y <em>no está
+		vacío</em> son lo contrario de los positivos: <code>PID-8 != F</code>
+		conserva todo mensaje en el que ningún PID-8 es <code>F</code>,
+		incluidos los mensajes sin PID.</li>
+	<li>Una condición se cumple cuando cualquier segmento de ese tipo, y
+		cualquier repetición, coincide (salvo que se indique una repetición);
+		un campo ausente está vacío. Los valores se comparan tal como se leen,
+		con los escapes resueltos (<code>O\\T\\BRIEN</code> contiene
+		<code>&amp;</code>), sin distinguir mayúsculas mientras <em>Aa</em>
+		esté apagado. Escribe <code>^</code>, <code>~</code> y
+		<code>&amp;</code> entre componentes, repeticiones y subcomponentes:
+		en un mensaje que declara otros separadores, valen por los suyos.</li>
+	<li><code>&gt;</code>, <code>&gt;=</code>, <code>&lt;</code> y
+		<code>&lt;=</code> (<em>después</em>, <em>desde</em>, <em>antes</em>,
+		<em>hasta</em>) comparan según el tipo del campo en la versión del
+		mensaje. Una fecha u hora se corta a la longitud del valor buscado:
+		<code>MSH-7 &lt;= 20260302</code> abarca todo el 2 de marzo;
+		<code>2026-03-02</code> y <code>2026-03-02T10:15</code> se leen como
+		fechas HL7, y la zona horaria se ignora. Un número se compara como
+		número, sin cortarlo: <code>OBX-5 &lt; 20</code> no abarca
+		<code>100</code>. Cualquier otro valor se compara como número si ambos
+		lo son, si no como texto. Un valor vacío o ausente no está en ningún
+		intervalo.</li>
+</ul>
+<p>En el filtro escrito, <code>[Aa]</code> tras el campo indica que las
+mayúsculas cuentan (<code>PID-5.1 [Aa] = ROSSI</code>), y un valor con
+espacios al principio o al final va entre comillas.</p>
+<p><strong>Un mensaje cada vez.</strong> El registro de un motor de
+integración cuya primera línea no es una cabecera (MSH, FHS o BHS), y
+cualquier texto con varios mensajes de más de 16 MB, no se analiza de una
+vez: el análisis se detendría en la primera línea, o llevaría la
+aplicación a varios GB de memoria. El árbol, el Inspector de Campo, la
+Cuadrícula de segmentos, la Interpretación, la validación
+(<kbd>F6</kbd>), la barra de estado, el panel Comunicación y las
+herramientas que trabajan con el mensaje (Copiar mensaje completo, Copiar
+mensaje truncado, Exportar JSON y CSV, Anonimizar) toman el <em>mensaje
+actual</em>: aquel en el que está el cursor, o el elegido en la lista. Una
+barra en el margen del editor marca sus líneas, la barra de estado dice
+<em>Mensaje 2 de 3</em>, su número destaca en la lista y los diálogos de
+las herramientas lo nombran. Cuando el cursor entra en otro mensaje, lo
+siguen tras una breve pausa; en una línea entre dos mensajes el mensaje
+actual no cambia. Guardar, Guardar como, Buscar y reemplazar y Comparar
+trabajan con todo el texto. Un archivo así se abre sin la nota de archivo
+sin analizar; un mensaje cuya cabecera no se puede leer no tiene árbol, y
+su fila dice por qué. Con más de 16 MB el auto-análisis espera al menos
+dos segundos tras la última tecla, porque cada análisis vuelve a leer todo
+el texto.</p>
+<p>Dónde empieza y dónde termina un mensaje:</p>
+<ul>
+	<li>Una línea que empieza por <code>MSH</code>, tras los bytes de marco
+		MLLP y los espacios, abre un mensaje; también lo abre
+		<code>MSH|^~\\&amp;|…</code> tras una marca de tiempo de registro en
+		la misma línea, como en <code>2026-03-02 10:15:04,010 INFO Received:
+		MSH|^~\\&amp;|…</code>. El texto anterior es la línea de registro del
+		mensaje, y también lo es la línea justo antes de un mensaje que no
+		tiene ninguna. <code>MSH|</code> dentro de un campo no abre nada, ni
+		tampoco un <code>msh|</code> en minúsculas.</li>
+	<li>Un mensaje llega hasta su último segmento: las líneas intermedias
+		que no son segmentos se quedan en él (la validación las señala), las
+		posteriores son texto entre mensajes.</li>
+	<li>Cada mensaje se lee con los delimitadores que declara su propio
+		MSH. El archivo se lee con un solo juego de caracteres: un mensaje
+		cuyo MSH-18 indica otro se señala, no se vuelve a leer.</li>
+</ul>
+<p class="note">No se reconocen: fines de segmento escritos como texto
+(<code>&lt;CR&gt;</code>, <code>\\r</code>), mensajes dentro de
+exportaciones JSON o XML, segmentos sangrados, líneas de registro
+partidas por el registrador, archivos de captura binarios (guarda antes
+el flujo TCP como datos sin procesar) y una longitud de mensaje escrita
+justo antes de <code>MSH</code> (los diez dígitos de algunas
+configuraciones de Cloverleaf). Si un archivo no se divide como debería,
+pon cada mensaje en líneas propias que empiecen por <code>MSH</code>. Un texto con varios
+mensajes que empieza con una cabecera y no pasa de 16 MB se sigue leyendo
+como un solo mensaje en el árbol y la validación: cada MSH después del
+primero se señala como STRUCT-004. Abre un mensaje de la lista en una
+pestaña nueva para verlo analizado solo.</p>
 
 <h3>Comparar dos mensajes</h3>
 <p><strong>Herramientas → Comparar mensajes…</strong> abre un diff lado

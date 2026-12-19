@@ -1,7 +1,7 @@
 {
 	"$schema": "../gen/schemas/desktop-schema.json",
 	"identifier": "default",
-	"description": "Default capability for BridgeLab",
+	"description": "The main window, the only one with permissions. The manual window (bridgelab-help) has none: it shows static pages, and its links go through the app's open_external command. The file system plugin can only write, and only where a dialog let it: a file picked in a save or open dialog, and the files directly inside a folder picked in one (the dialog plugin adds them to its scope). The page writes through it only after a save dialog; the app's own commands read and write the other files.",
 	"windows": ["main"],
 	"permissions": [
 		"core:default",
@@ -16,11 +16,6 @@
 		"dialog:default",
 		"dialog:allow-open",
 		"dialog:allow-save",
-		"fs:default",
-		"fs:allow-read-text-file",
-		"fs:allow-write-text-file",
-		"updater:default",
-		"opener:default",
-		"process:allow-restart"
+		"fs:allow-write-text-file"
 	]
 }

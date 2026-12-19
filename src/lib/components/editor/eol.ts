@@ -128,3 +128,33 @@ export function withEol(text: string, eol: Eol, modelEol: string): string {
 	if (eol === modelEol) return text;
 	return eol === '\n' ? text.replace(/\r\n/g, '\n') : text.replace(/\r\n|\n/g, eol);
 }
+
+/** One change of a Monaco content event: `range` in the text as it was
+ *  before the event, replaced by `text`. */
+export interface ModelChange {
+	range: { startLineNumber: number; startColumn: number; endLineNumber: number };
+	text: string;
+}
+
+/**
+ * The lines (from 1) the changes of one edit touched, as they are after
+ * it: a span for each change, in document order, those that meet merged.
+ * What the editor marks fold chips on again, instead of the whole text:
+ * an edit costs what it touched.
+ */
+export function touchedLines(changes: readonly ModelChange[]): Array<{ from: number; to: number }> {
+	const sorted = [...changes].sort((a, b) => a.range.startLineNumber - b.range.startLineNumber || a.range.startColumn - b.range.startColumn);
+	const spans: Array<{ from: number; to: number }> = [];
+	// Lines added (or removed) above the change, by the changes before it.
+	let shift = 0;
+	for (const c of sorted) {
+		const added = c.text.includes('\n') || c.text.includes('\r') ? (c.text.match(BREAK) ?? []).length : 0;
+		const from = c.range.startLineNumber + shift;
+		const to = from + added;
+		shift += added - (c.range.endLineNumber - c.range.startLineNumber);
+		const last = spans[spans.length - 1];
+		if (last && from <= last.to + 1) last.to = Math.max(last.to, to);
+		else spans.push({ from, to });
+	}
+	return spans;
+}

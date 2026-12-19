@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { batchAnonymize, type BatchAnonFileResult } from '$lib/ipc/batch';
-	import { pluginsNotApplied } from '$lib/ipc/plugins';
-	import { parseUpgradeError } from '$lib/ipc/licensing';
-	import { t, subscribeLocale } from '$lib/i18n';
+	import { batchAnonymize, type BatchAnonFileResult } from '#lib/ipc/batch.ts';
+	import { dialogFocus } from '#lib/dialog-focus.ts';
+	import { pluginsNotApplied } from '#lib/ipc/plugins.ts';
+	import { parseUpgradeError } from '#lib/ipc/licensing.ts';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }
 	function tr(key: string, params?: Record<string, string | number>): string { void localeVersion; return t(key, params); }
@@ -84,7 +85,7 @@
 <div class="modal-overlay" onclick={onClose} role="presentation">
 	<!-- svelte-ignore a11y_interactive_supports_focus -->
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
-	<div class="modal modal-large" onclick={(e) => e.stopPropagation()} role="dialog">
+	<div class="modal modal-large" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" use:dialogFocus>
 		<div class="modal-header">
 			<span>{tr('banon.title')}</span>
 			<button class="modal-close" onclick={onClose}>&times;</button>

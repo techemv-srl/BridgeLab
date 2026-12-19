@@ -13,45 +13,77 @@
  * token inside the editor, and deletion simple: a token that is present
  * expands to its payload, a token that was deleted is gone with it.
  * Ids are global so a token copied into another tab still expands.
+ *
+ * Since a token is recognised by its text alone, nobody may be able to
+ * write one in advance: ids are random (`#k3f9a2`), never counted up from
+ * 1, and a new token is never given the text of one that the text being
+ * folded already holds. A message that carried `⟨Base64 · 5.0 KB #1⟩` in
+ * a note was saved with another tab's attachment in its place.
  */
 
 export type FoldMode = 'hl7v2' | 'json' | 'xml' | 'none';
 
-const payloads = new Map<number, string>();
+const payloads = new Map<string, string>();
 /** Identical runs share one id, so re-folding the same field (tab switch,
  *  fold/expand cycles) never stores its content twice. */
-const idOf = new Map<string, number>();
+const idOf = new Map<string, string>();
 /** The exact text of each id's token. Only that text is a token: a message
  *  can hold token-shaped text of its own (`⟨scan #1⟩` in a note), which
- *  has the shape and a registered id but not the label, and must stay as
- *  written rather than become another field's content on save. */
-const tokenTexts = new Map<number, string>();
-let nextId = 1;
+ *  has the shape but not the label or the id, and must stay as written
+ *  rather than become another field's content on save. */
+const tokenTexts = new Map<string, string>();
 
 /** A token: ⟨label #id⟩. The brackets are U+27E8/U+27E9, never used by HL7. */
-export const TOKEN_RE = /⟨[^⟩\r\n]* #(\d+)⟩/g;
+export const TOKEN_RE = /⟨[^⟩\r\n]* #([0-9a-z]+)⟩/g;
 
-/** Register a payload and return its token. */
-export function tokenFor(payload: string): string {
-	let id = idOf.get(payload);
-	if (id === undefined) {
-		id = nextId++;
-		payloads.set(id, payload);
-		idOf.set(payload, id);
-		tokenTexts.set(id, `⟨${describe(payload)} #${id}⟩`);
+/** Characters of an id: six in base 36, about two billion ids. */
+const ID_LENGTH = 6;
+const ID_SPACE = 36 ** ID_LENGTH;
+
+/** A new id, drawn at random and not in use. */
+function newId(): string {
+	const draw = new Uint32Array(1);
+	for (;;) {
+		globalThis.crypto.getRandomValues(draw);
+		const id = (draw[0] % ID_SPACE).toString(36).padStart(ID_LENGTH, '0');
+		if (!payloads.has(id)) return id;
 	}
+}
+
+/** The token-shaped texts in `text`, registered or not. */
+function tokenShapesIn(text: string): Set<string> {
+	const out = new Set<string>();
+	if (text.includes('⟨')) for (const m of text.matchAll(TOKEN_RE)) out.add(m[0]);
+	return out;
+}
+
+/**
+ * Register a payload and return its token. `taken`: token-shaped texts the
+ * text being folded holds already, which the token must not be: written
+ * in the message itself, they are its own text, not a fold.
+ */
+export function tokenFor(payload: string, taken?: ReadonlySet<string>): string {
+	const known = idOf.get(payload);
+	if (known !== undefined && !taken?.has(tokenTexts.get(known)!)) return tokenTexts.get(known)!;
+	const label = describe(payload);
+	let id: string;
+	do id = newId(); while (taken?.has(`⟨${label} #${id}⟩`));
+	payloads.set(id, payload);
+	idOf.set(payload, id);
+	tokenTexts.set(id, `⟨${label} #${id}⟩`);
 	return tokenTexts.get(id)!;
 }
 
 /** The payload `match` (a TOKEN_RE match with id `id`) stands for: only
  *  when it is exactly that id's token. */
-function payloadFor(match: string, id: number): string | undefined {
+function payloadFor(match: string, id: string): string | undefined {
 	return tokenTexts.get(id) === match ? payloads.get(id) : undefined;
 }
 
-function forget(id: number, payload: string): void {
+function forget(id: string, payload: string): void {
 	payloads.delete(id);
-	idOf.delete(payload);
+	// The payload may have a newer id (see tokenFor's `taken`).
+	if (idOf.get(payload) === id) idOf.delete(payload);
 	tokenTexts.delete(id);
 }
 
@@ -69,7 +101,7 @@ export function retainOnly(text: string): void {
 
 /** Keep only the payloads whose ids are in `live`: the tokens some open
  *  document shows or may bring back through its undo history. */
-export function retainIds(live: Set<number>): void {
+export function retainIds(live: Set<string>): void {
 	for (const [id, payload] of payloads) {
 		if (!live.has(id)) forget(id, payload);
 	}
@@ -81,7 +113,7 @@ export function registrySize(): number {
 }
 
 /** The payload a token id stands for, if this session created it. */
-export function payloadOf(id: number): string | undefined {
+export function payloadOf(id: string): string | undefined {
 	return payloads.get(id);
 }
 
@@ -106,16 +138,16 @@ export function formatSize(n: number): string {
 /** Rebuild the full text: every known token becomes its payload. */
 export function expandText(display: string): string {
 	if (!display.includes('⟨')) return display;
-	return display.replace(TOKEN_RE, (tok, id) => payloadFor(tok, Number(id)) ?? tok);
+	return display.replace(TOKEN_RE, (tok, id) => payloadFor(tok, id) ?? tok);
 }
 
 /** The known tokens in a text, with their offsets. */
-export function tokensIn(text: string): Array<{ index: number; length: number; id: number; payload: string }> {
-	const out: Array<{ index: number; length: number; id: number; payload: string }> = [];
+export function tokensIn(text: string): Array<{ index: number; length: number; id: string; payload: string }> {
+	const out: Array<{ index: number; length: number; id: string; payload: string }> = [];
 	if (!text.includes('⟨')) return out;
 	for (const m of text.matchAll(TOKEN_RE)) {
-		const payload = payloadFor(m[0], Number(m[1]));
-		if (payload !== undefined) out.push({ index: m.index!, length: m[0].length, id: Number(m[1]), payload });
+		const payload = payloadFor(m[0], m[1]);
+		if (payload !== undefined) out.push({ index: m.index!, length: m[0].length, id: m[1], payload });
 	}
 	return out;
 }
@@ -137,54 +169,66 @@ export function tokenNearCaret(tokens: ReadonlyArray<{ index: number; length: nu
 	return best;
 }
 
-/** Replace every run longer than `threshold` with a token. */
+/** Replace every run longer than `threshold` with a token. A token-shaped
+ *  text `full` holds already stays as written: no new token takes its text. */
 export function collapseText(full: string, mode: FoldMode, threshold: number): string {
 	if (mode === 'none' || threshold <= 0 || full.length <= threshold) return full;
-	if (mode === 'json') return collapseJson(full, threshold);
-	if (mode === 'xml') return collapseXml(full, threshold);
-	return collapseHl7(full, threshold);
+	const taken = tokenShapesIn(full);
+	if (mode === 'json') return collapseJson(full, threshold, taken);
+	if (mode === 'xml') return collapseXml(full, threshold, taken);
+	return collapseHl7(full, threshold, taken);
 }
 
-function collapseHl7(full: string, threshold: number): string {
+/** Fold `run`, a run of `text` (a line the user folds by hand): its token
+ *  is none of the token-shaped texts of `text`. */
+export function tokenForRunOf(text: string, run: string): string {
+	return tokenFor(run, tokenShapesIn(text));
+}
+
+function collapseHl7(full: string, threshold: number, taken: ReadonlySet<string>): string {
 	// Delimiters from the first MSH (or FHS/BHS) header, standard otherwise.
 	const header = /(?:^|[\r\n])(MSH|FHS|BHS)(.)(.)(.)(.)(.)/.exec(full);
-	const fs = header?.[2] ?? '|';
-	const seps = new Set([fs, header?.[3] ?? '^', header?.[4] ?? '~', header?.[6] ?? '&']);
-	return full.replace(/[^\r\n]+/g, (line) => {
-		if (line.length <= threshold) return line;
-		// MSH-1/MSH-2 are the delimiters themselves: never fold them.
-		const keep = /^(MSH|FHS|BHS)/.test(line) ? 8 : 0;
-		let out = line.slice(0, keep);
-		let run = '';
-		const flush = () => {
-			out += run.length > threshold ? tokenFor(run) : run;
-			run = '';
-		};
-		for (let i = keep; i < line.length; i++) {
-			const c = line[i];
-			if (seps.has(c)) {
-				flush();
-				out += c;
-			} else {
-				run += c;
-			}
+	const [fs, cs, rs, ss] = [header?.[2] ?? '|', header?.[3] ?? '^', header?.[4] ?? '~', header?.[6] ?? '&'].map((c) => c.charCodeAt(0));
+	// MSH-1/MSH-2 are the delimiters themselves: the first 8 characters of
+	// a header line are never folded, nor split into runs.
+	const keepAt = (at: number) => (full.startsWith('MSH', at) || full.startsWith('FHS', at) || full.startsWith('BHS', at) ? at + 8 : at);
+	// One pass over the character codes, the text copied only around the
+	// runs it folds: splitting it into lines and runs of strings took over a
+	// second on a log of 64 MB, at every load.
+	const n = full.length;
+	let out = '';
+	let copied = 0;
+	let keepUntil = keepAt(0);
+	let start = keepUntil;
+	for (let i = 0; i <= n; i++) {
+		const c = i < n ? full.charCodeAt(i) : 10;
+		const lineBreak = c === 13 || c === 10;
+		if (!lineBreak && (i < keepUntil || (c !== fs && c !== cs && c !== rs && c !== ss))) continue;
+		// `i` ends a run: a delimiter, a line break or the end.
+		if (i - start > threshold) {
+			out += full.slice(copied, start) + tokenFor(full.slice(start, i), taken);
+			copied = i;
 		}
-		flush();
-		return out;
-	});
+		start = i + 1;
+		if (lineBreak) {
+			keepUntil = keepAt(i + 1);
+			start = keepUntil;
+		}
+	}
+	return copied === 0 ? full : out + full.slice(copied);
 }
 
-function collapseJson(full: string, threshold: number): string {
+function collapseJson(full: string, threshold: number, taken: ReadonlySet<string>): string {
 	return full.replace(/"((?:[^"\\]|\\.)*)"/g, (whole, inner: string) =>
-		inner.length > threshold ? `"${tokenFor(inner)}"` : whole);
+		inner.length > threshold ? `"${tokenFor(inner, taken)}"` : whole);
 }
 
-function collapseXml(full: string, threshold: number): string {
+function collapseXml(full: string, threshold: number, taken: ReadonlySet<string>): string {
 	return full
 		.replace(/(=\s*")([^"]*)(")/g, (whole, a, inner: string, b) =>
-			inner.length > threshold ? `${a}${tokenFor(inner)}${b}` : whole)
+			inner.length > threshold ? `${a}${tokenFor(inner, taken)}${b}` : whole)
 		.replace(/(>)([^<]+)(<)/g, (whole, a, inner: string, b) =>
-			inner.trim().length > threshold ? `${a}${tokenFor(inner)}${b}` : whole);
+			inner.trim().length > threshold ? `${a}${tokenFor(inner, taken)}${b}` : whole);
 }
 
 /**

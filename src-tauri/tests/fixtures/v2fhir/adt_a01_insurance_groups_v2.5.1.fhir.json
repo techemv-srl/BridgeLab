@@ -1,0 +1,567 @@
+{
+  "resourceType": "Bundle",
+  "id": "ec207ee0-d14f-8105-8091-c6551003510e",
+  "identifier": {
+    "value": "CH70001"
+  },
+  "type": "message",
+  "timestamp": "2026-10-12T09:00:00+02:00",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:4ab5b95a-4cbc-8f3d-89ed-520ecd52284c",
+      "resource": {
+        "resourceType": "MessageHeader",
+        "id": "4ab5b95a-4cbc-8f3d-89ed-520ecd52284c",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0103",
+              "code": "P",
+              "display": "Production"
+            }
+          ]
+        },
+        "eventCoding": {
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0003",
+          "code": "A01",
+          "display": "ADT^A01^ADT_A01"
+        },
+        "destination": [
+          {
+            "name": "BILL",
+            "target": {
+              "reference": "urn:uuid:96a0c023-d94c-8532-8fd0-a78627e940c8"
+            },
+            "_endpoint": {
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                  "valueCode": "unknown"
+                }
+              ]
+            },
+            "receiver": {
+              "reference": "urn:uuid:eaf9039b-de76-856d-8c08-c8d712b12f06"
+            }
+          }
+        ],
+        "sender": {
+          "reference": "urn:uuid:eaf9039b-de76-856d-8c08-c8d712b12f06"
+        },
+        "source": {
+          "name": "ADM",
+          "_endpoint": {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                "valueCode": "unknown"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:eaf9039b-de76-856d-8c08-c8d712b12f06",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "eaf9039b-de76-856d-8c08-c8d712b12f06",
+        "identifier": [
+          {
+            "value": "CITYHOSP"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:96a0c023-d94c-8532-8fd0-a78627e940c8",
+      "resource": {
+        "resourceType": "Device",
+        "id": "96a0c023-d94c-8532-8fd0-a78627e940c8",
+        "identifier": [
+          {
+            "value": "BILL"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:58bd2c10-7269-8fd8-9694-278c81177bec",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "58bd2c10-7269-8fd8-9694-278c81177bec",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "CH70001"
+            }
+          },
+          {
+            "reference": "urn:uuid:4ab5b95a-4cbc-8f3d-89ed-520ecd52284c"
+          }
+        ],
+        "occurredDateTime": "2026-10-12T09:00:00+02:00",
+        "recorded": "2026-10-12T09:00:00+02:00",
+        "activity": {
+          "coding": [
+            {
+              "display": "message - ADT^A01^ADT_A01"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "author"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:eaf9039b-de76-856d-8c08-c8d712b12f06"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:f31772a3-eb12-8506-a747-981a95c6c6c1",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "f31772a3-eb12-8506-a747-981a95c6c6c1",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "CH70001"
+            }
+          }
+        ],
+        "recorded": "2026-12-17T10:00:00+01:00",
+        "policy": [
+          "http://hl7.org/fhir/uv/v2mappings/ImplementationGuide/hl7.fhir.uv.v2mappings|1.0.0"
+        ],
+        "activity": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/uv/v2mappings/CodeSystem/provenance-activity-type-v2-to-fhir",
+              "code": "v2-fhir-transformation"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "assembler"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:6d47c219-bbca-82ac-a6e3-0d2bb54c3431"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:6d47c219-bbca-82ac-a6e3-0d2bb54c3431",
+      "resource": {
+        "resourceType": "Device",
+        "id": "6d47c219-bbca-82ac-a6e3-0d2bb54c3431",
+        "manufacturer": "TECHEMV SRL",
+        "deviceName": [
+          {
+            "name": "BridgeLab",
+            "type": "manufacturer-name"
+          }
+        ],
+        "version": [
+          {
+            "value": "2.2.0"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:2e21339f-c54a-81d1-aa39-5d79a5ee1384",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "2e21339f-c54a-81d1-aa39-5d79a5ee1384",
+        "target": [
+          {
+            "reference": "urn:uuid:4ab5b95a-4cbc-8f3d-89ed-520ecd52284c"
+          }
+        ],
+        "recorded": "2026-10-12T09:00:00+02:00",
+        "activity": {
+          "coding": [
+            {
+              "display": "event - :ADT^A01"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "who": {
+              "reference": "urn:uuid:eaf9039b-de76-856d-8c08-c8d712b12f06"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:10b82fc1-0cbc-8924-ad5f-9baa6cec287b",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "10b82fc1-0cbc-8924-ad5f-9baa6cec287b",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "MR",
+                  "display": "Medical record number"
+                }
+              ]
+            },
+            "value": "555900",
+            "assigner": {
+              "reference": "urn:uuid:eaf9039b-de76-856d-8c08-c8d712b12f06"
+            }
+          }
+        ],
+        "name": [
+          {
+            "family": "Fontana",
+            "given": [
+              "Elisa"
+            ]
+          }
+        ],
+        "gender": "female",
+        "birthDate": "1969-04-12"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:a4765b57-fc2e-813d-b5a7-67381ac0e8e2",
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "a4765b57-fc2e-813d-b5a7-67381ac0e8e2",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "VN"
+                }
+              ],
+              "text": "visit number"
+            },
+            "value": "INP90001"
+          }
+        ],
+        "status": "in-progress",
+        "class": {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+          "code": "IMP",
+          "display": "inpatient encounter"
+        },
+        "subject": {
+          "reference": "urn:uuid:10b82fc1-0cbc-8924-ad5f-9baa6cec287b"
+        },
+        "period": {
+          "start": "2026-10-12T08:30:00+02:00"
+        },
+        "location": [
+          {
+            "location": {
+              "reference": "urn:uuid:2891fd96-1122-8f51-a6e1-0b84ad970c4d"
+            },
+            "status": "active"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:53e5b63b-f380-864f-8d6e-7c1c43b42042",
+      "resource": {
+        "resourceType": "Location",
+        "id": "53e5b63b-f380-864f-8d6e-7c1c43b42042",
+        "identifier": [
+          {
+            "value": "MED"
+          }
+        ],
+        "mode": "instance",
+        "partOf": {
+          "reference": "urn:uuid:c22c4e67-0be9-8271-b000-2afe7f637952"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:c22c4e67-0be9-8271-b000-2afe7f637952",
+      "resource": {
+        "resourceType": "Location",
+        "id": "c22c4e67-0be9-8271-b000-2afe7f637952",
+        "identifier": [
+          {
+            "value": "CITYHOSP"
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "si"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:f1a5d8ee-8ea6-8b46-8e48-ffcf6d76260d",
+      "resource": {
+        "resourceType": "Location",
+        "id": "f1a5d8ee-8ea6-8b46-8e48-ffcf6d76260d",
+        "identifier": [
+          {
+            "value": "14"
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "ro"
+            }
+          ]
+        },
+        "partOf": {
+          "reference": "urn:uuid:53e5b63b-f380-864f-8d6e-7c1c43b42042"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:2891fd96-1122-8f51-a6e1-0b84ad970c4d",
+      "resource": {
+        "resourceType": "Location",
+        "id": "2891fd96-1122-8f51-a6e1-0b84ad970c4d",
+        "identifier": [
+          {
+            "value": "1"
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "bd"
+            }
+          ]
+        },
+        "partOf": {
+          "reference": "urn:uuid:f1a5d8ee-8ea6-8b46-8e48-ffcf6d76260d"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:10b4ba5b-1335-8aed-b1e0-fad21c1f56d5",
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "10b4ba5b-1335-8aed-b1e0-fad21c1f56d5",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/5.0/StructureDefinition/extension-subscriberId",
+            "valueIdentifier": {
+              "type": {
+                "coding": [
+                  {
+                    "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                    "code": "SN",
+                    "display": "Subscriber Number"
+                  }
+                ]
+              },
+              "system": "urn:oid:2.16.840.1.113883.2.9.4.3.2",
+              "value": "POL-111"
+            }
+          }
+        ],
+        "identifier": [
+          {
+            "value": "PLAN-A"
+          }
+        ],
+        "status": "active",
+        "type": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0086",
+              "code": "PPO",
+              "display": "Preferred provider"
+            }
+          ]
+        },
+        "beneficiary": {
+          "reference": "urn:uuid:10b82fc1-0cbc-8924-ad5f-9baa6cec287b"
+        },
+        "relationship": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-RoleCode",
+              "code": "ONESELF",
+              "display": "self"
+            }
+          ]
+        },
+        "period": {
+          "start": "2026-01-01",
+          "end": "2026-12-31"
+        },
+        "payor": [
+          {
+            "reference": "urn:uuid:9b972f68-5735-811d-a8c5-0b158ce26c13"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:9b972f68-5735-811d-a8c5-0b158ce26c13",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "9b972f68-5735-811d-a8c5-0b158ce26c13",
+        "name": "Assicura Uno SpA"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:53323a80-8ea2-8077-89eb-76d4059c6f4c",
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "53323a80-8ea2-8077-89eb-76d4059c6f4c",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/5.0/StructureDefinition/extension-subscriberId",
+            "valueIdentifier": {
+              "type": {
+                "coding": [
+                  {
+                    "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                    "code": "SN",
+                    "display": "Subscriber Number"
+                  }
+                ]
+              },
+              "system": "urn:oid:2.16.840.1.113883.2.9.4.3.3",
+              "value": "POL-222"
+            }
+          }
+        ],
+        "identifier": [
+          {
+            "value": "PLAN-B"
+          }
+        ],
+        "status": "active",
+        "beneficiary": {
+          "reference": "urn:uuid:10b82fc1-0cbc-8924-ad5f-9baa6cec287b"
+        },
+        "relationship": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-RoleCode",
+              "code": "ONESELF",
+              "display": "self"
+            }
+          ]
+        },
+        "period": {
+          "start": "2025-07-01",
+          "end": "2027-06-30"
+        },
+        "payor": [
+          {
+            "reference": "urn:uuid:990e0eed-cce1-8418-b35c-ef0c6347544d"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:990e0eed-cce1-8418-b35c-ef0c6347544d",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "990e0eed-cce1-8418-b35c-ef0c6347544d",
+        "name": "Dentalia Mutua"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:12aef431-1e1b-82c1-97d6-4cf861405233",
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "12aef431-1e1b-82c1-97d6-4cf861405233",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/5.0/StructureDefinition/extension-subscriberId",
+            "valueIdentifier": {
+              "type": {
+                "coding": [
+                  {
+                    "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                    "code": "SN",
+                    "display": "Subscriber Number"
+                  }
+                ]
+              },
+              "system": "urn:oid:2.16.840.1.113883.2.9.4.3.4",
+              "value": "POL-333"
+            }
+          }
+        ],
+        "identifier": [
+          {
+            "value": "PLAN-C"
+          }
+        ],
+        "status": "active",
+        "beneficiary": {
+          "reference": "urn:uuid:10b82fc1-0cbc-8924-ad5f-9baa6cec287b"
+        },
+        "relationship": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-RoleCode",
+              "code": "SPS",
+              "display": "spouse"
+            }
+          ]
+        },
+        "period": {
+          "start": "2026-10-01"
+        },
+        "payor": [
+          {
+            "reference": "urn:uuid:0fb1dc63-06da-8cfe-82d2-2b80b77a01cd"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:0fb1dc63-06da-8cfe-82d2-2b80b77a01cd",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "0fb1dc63-06da-8cfe-82d2-2b80b77a01cd",
+        "name": "Cassa Assistenza Aziendale"
+      }
+    }
+  ]
+}

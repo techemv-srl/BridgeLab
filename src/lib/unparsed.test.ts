@@ -1,5 +1,113 @@
-import { describe, it, expect } from 'vitest';
-import { delimiterHint, firstLineStart, headerTypoHint, unparsedMessage } from './unparsed';
+import { describe, it, expect, afterEach } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { setLocale, getLocales, t } from '#lib/i18n/index.ts';
+import {
+	delimiterHint, fhirUnparsedReport, firstLineStart, headerTypoHint, jsonErrorDetail, parseFailureReason, unparsedMessage,
+	xmlNotFhirHint,
+} from './unparsed';
+
+afterEach(() => setLocale('en'));
+
+describe('jsonErrorDetail', () => {
+	/** The reasons the FHIR parser's test pins, as the parser gives them. */
+	function pinnedReasons(): string[] {
+		const rs = fs.readFileSync(path.resolve(__dirname, '../../src-tauri/src/parser/fhir/mod.rs'), 'utf8');
+		const table = rs.slice(rs.indexOf('fn invalid_json_reasons_keep_the_wording_the_app_translates'));
+		return [...table.matchAll(/, "(.+? at line \d+ column \d+)"\),/g)].map((m) => `Invalid JSON: ${m[1].replaceAll('\\\\', '\\')}`);
+	}
+
+	it('has words for every reason the parser gives, in every language', () => {
+		const reasons = pinnedReasons();
+		expect(reasons.length).toBeGreaterThan(10);
+		for (const { code } of getLocales()) {
+			setLocale(code);
+			for (const reason of reasons) {
+				const detail = jsonErrorDetail(reason);
+				expect(detail, `${code}: ${reason}`).not.toBeNull();
+				expect(detail, `${code}: ${reason}`).not.toMatch(/file\.json\.|Invalid JSON|\{/);
+				expect(detail, `${code}: ${reason}`).toMatch(/\d+\D+\d+/);
+			}
+		}
+	});
+
+	it('reads a reason without a place, and nothing else', () => {
+		expect(jsonErrorDetail('Invalid JSON: trailing comma')).toBe(`${t('file.json.trailing_comma').replace(/^./, (c) => c.toUpperCase())}.`);
+		expect(jsonErrorDetail('Not a FHIR resource: the JSON document has no "resourceType"')).toBeNull();
+	});
+});
+
+describe('a FHIR text being edited that does not parse', () => {
+	const eof = 'Parse error: Invalid JSON: EOF while parsing an object at line 3 column 1';
+
+	it('says what is wrong with the JSON in the FHIRPath notice and the status bar, in the user\'s language', () => {
+		setLocale('de');
+		expect(parseFailureReason(eof)).toBe('Der Text endet, bevor das JSON vollständig ist, in Zeile 3, Spalte 1');
+		expect(t('fp.stale', { reason: parseFailureReason(eof) })).toBe(
+			'Der Text im Editor lässt sich nicht parsen (Der Text endet, bevor das JSON vollständig ist, in Zeile 3, Spalte 1). '
+			+ 'Die Ergebnisse stammen aus der letzten gültigen Fassung.',
+		);
+		for (const { code } of getLocales()) {
+			setLocale(code);
+			const notice = t('fp.stale', { reason: parseFailureReason(eof) });
+			expect(notice, code).not.toMatch(/Parse error|Invalid JSON|EOF|\.\)/);
+			expect(notice, code).toMatch(/\b3\D+1\b/);
+		}
+	});
+
+	it('keeps the words of any other reason, without the "Parse error:" before them', () => {
+		expect(parseFailureReason('Parse error: Content is not a valid FHIR resource'))
+			.toBe('Content is not a valid FHIR resource');
+		expect(parseFailureReason('Parse error: Invalid JSON: something new at line 2 column 1')).toBe('Invalid JSON: something new at line 2 column 1');
+		expect(parseFailureReason('Message not found: 42')).toBe('Message not found: 42');
+	});
+
+	it('gives F6 the JSON error, not the findings of an HL7 header', () => {
+		setLocale('de');
+		for (const text of [eof, 'Parse error: Invalid JSON: expected `:` at line 1 column 6']) {
+			const report = fhirUnparsedReport(text);
+			expect(report).toMatchObject({ error_count: 1, warning_count: 0, info_count: 0 });
+			expect(report.issues).toHaveLength(1);
+			expect(report.issues[0]).toMatchObject({ severity: 'error', rule_id: 'PARSE-001' });
+			expect(report.issues[0].message).toMatch(/^Analysefehler: [^P]/);
+			expect(report.issues[0].message).not.toMatch(/MSH|Parse error|Invalid JSON/);
+		}
+		expect(fhirUnparsedReport(eof).issues[0].message).toBe('Analysefehler: Der Text endet, bevor das JSON vollständig ist, in Zeile 3, Spalte 1');
+	});
+
+	it('says that JSON is no FHIR resource, in the user\'s language, where it reported the checks of an HL7 header', () => {
+		// The FHIR parser's reason, as its test pins it (parse_fhir_json).
+		const rs = fs.readFileSync(path.resolve(__dirname, '../../src-tauri/src/parser/fhir/mod.rs'), 'utf8');
+		const pinned = /fn json_that_is_not_fhir_says_so[\s\S]*?assert_eq!\(err, "(Not a FHIR resource: [^"]*?\\"resourceType\\")"\)/.exec(rs);
+		expect(pinned, 'the reason pinned in src-tauri/src/parser/fhir/mod.rs').not.toBeNull();
+		const error = `Parse error: ${pinned![1].replaceAll('\\"', '"')}`;
+		expect(fhirUnparsedReport(error).issues[0].message).toBe('Parse error: The JSON is not a FHIR resource: it has no "resourceType"');
+		for (const { code } of getLocales()) {
+			setLocale(code);
+			const report = fhirUnparsedReport(error);
+			expect(report).toMatchObject({ error_count: 1, warning_count: 0, info_count: 0 });
+			expect(report.issues).toHaveLength(1);
+			expect(report.issues[0]).toMatchObject({ severity: 'error', rule_id: 'PARSE-001' });
+			const message = report.issues[0].message;
+			expect(message, code).toContain('"resourceType"');
+			expect(message, code).toMatch(/FHIR/);
+			expect(message, code).not.toMatch(/Not a FHIR resource|MSH|8 bytes|file\.json\./);
+			if (code !== 'en') expect(message, code).not.toMatch(/the JSON document/);
+		}
+	});
+
+	it('is how the editor, F6 and the test cases say it', () => {
+		const read = (f: string) => fs.readFileSync(path.resolve(__dirname, 'components', f), 'utf8');
+		const shell = read('layout/AppShell.svelte');
+		const calls = [...shell.matchAll(/(markParseStale|buildSyntheticReport)\([^;]*\);/g)].map((m) => m[0]);
+		expect(calls.length).toBeGreaterThan(4);
+		for (const call of calls) expect(call).not.toMatch(/String\(/);
+		const fhirBranch = shell.slice(shell.indexOf('if (looksLikeFhir(trimmed)) {'), shell.indexOf('// HL7 v2 branch'));
+		expect(fhirBranch).toContain('done(fhirUnparsedReport(e))');
+		expect(fhirBranch).not.toContain('buildSyntheticReport(');
+		expect(read('testcases/TestCaseLibrary.svelte')).toMatch(/'tc\.checkParseFailed', \{ error: parseFailureReason\(/);
+	});
+});
 
 describe('firstLineStart', () => {
 	it('skips what the lexer skips and cuts long lines', () => {
@@ -22,10 +130,20 @@ describe('unparsedMessage', () => {
 		expect(m).toContain('press F6');
 	});
 
-	it('keeps the parser detail where it says where the problem is', () => {
-		const m = unparsedMessage('b.json', '{"a":', 'Invalid JSON: EOF while parsing an object at line 1 column 5', 'invalid_json');
-		expect(m).toContain('the file is not valid JSON:');
-		expect(m).toContain('line 1 column 5');
+	it('says what is wrong with the JSON and where, in the user\'s language', () => {
+		const reason = 'Invalid JSON: EOF while parsing an object at line 1 column 5';
+		const m = unparsedMessage('b.json', '{"a":', reason, 'invalid_json');
+		expect(m).toContain('the file is not valid JSON:\nThe text ends before the JSON is complete, at line 1, column 5.');
+		expect(m).not.toContain('EOF');
+		setLocale('de');
+		const de = unparsedMessage('b.json', '{"a" 1}', 'Invalid JSON: expected `:` at line 1 column 6', 'invalid_json');
+		expect(de).toContain('Nach einem Eigenschaftsnamen fehlt ein Doppelpunkt (:), in Zeile 1, Spalte 6.');
+		setLocale('en');
+	});
+
+	it('keeps the parser detail it has no words for', () => {
+		const m = unparsedMessage('b.json', '{', 'Invalid JSON: something new at line 2 column 1', 'invalid_json');
+		expect(m).toContain('Invalid JSON: something new at line 2 column 1');
 	});
 
 	it('names the header the file has, a batch header included', () => {
@@ -72,6 +190,29 @@ describe('headerTypoHint', () => {
 		expect(headerTypoHint('PID|1||123')).toBeNull();
 		expect(headerTypoHint('SHOW|1')).toBeNull();
 		expect(headerTypoHint('MSH|^~\\&|APP')).toBeNull();
+	});
+});
+
+describe('xmlNotFhirHint', () => {
+	it('explains XML that is no FHIR resource, as the dialog on opening it does', () => {
+		for (const text of ['<ClinicalDocument xmlns="urn:hl7-org:v3"/>', '\uFEFF\r\n  <?xml version="1.0"?>\n<note>hi</note>', '<a/>']) {
+			expect(xmlNotFhirHint(text), text).toMatch(/^The file is XML but not a FHIR resource: /);
+		}
+		setLocale('it');
+		expect(xmlNotFhirHint('<a/>')).toMatch(/^Il file è XML ma non è una risorsa FHIR/);
+	});
+
+	it('leaves alone a log whose lines start with "<", and anything else', () => {
+		expect(xmlNotFhirHint('<134>Mar  2 08:00:07 engine: received\nMSH|^~\\&|A|B|C|D|1||ADT^A01|1|P|2.5\n')).toBeNull();
+		expect(xmlNotFhirHint('MSH|^~\\&|A')).toBeNull();
+		expect(xmlNotFhirHint('{"a":1}')).toBeNull();
+	});
+
+	it('is what F6 says instead of the checks of an HL7 header', () => {
+		const shell = fs.readFileSync(path.resolve(__dirname, 'components/layout/AppShell.svelte'), 'utf8');
+		const synthetic = shell.slice(shell.indexOf('function buildSyntheticReport('));
+		expect(synthetic.indexOf('xmlNotFhirHint(content)')).toBeGreaterThan(0);
+		expect(synthetic.indexOf('xmlNotFhirHint(content)')).toBeLessThan(synthetic.indexOf("t('val.tooShort')"));
 	});
 });
 

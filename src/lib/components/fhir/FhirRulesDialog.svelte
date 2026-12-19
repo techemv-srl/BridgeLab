@@ -2,10 +2,11 @@
 	import {
 		listFhirRules, saveFhirRules, checkFhirRule, testFhirRule, blankRule, describeRuleError,
 		type FhirRule, type FhirCheck, type FhirRuleTest, type FhirRuleSet, type Severity,
-	} from '$lib/ipc/fhirRules';
-	import { parseUpgradeError } from '$lib/ipc/licensing';
-	import { t } from '$lib/i18n';
-	import { dialogStore } from '$lib/stores/dialog.svelte';
+	} from '#lib/ipc/fhirRules.ts';
+	import { dialogFocus } from '#lib/dialog-focus.ts';
+	import { parseUpgradeError } from '#lib/ipc/licensing.ts';
+	import { t } from '#lib/i18n/index.ts';
+	import { dialogStore } from '#lib/stores/dialog.svelte.ts';
 
 	interface Props {
 		/** Message to test rules against; null when no FHIR resource is open. */
@@ -224,7 +225,7 @@
 
 <div class="modal-backdrop" role="presentation" onclick={requestClose}>
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-	<div class="modal rules-modal" onclick={(e) => e.stopPropagation()}>
+	<div class="modal rules-modal" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" tabindex="-1" use:dialogFocus={{ onEscape: () => { void requestClose(); } }}>
 		<div class="modal-header">
 			<h2>{t('fhirRules.title')}</h2>
 			<button class="close-btn" onclick={requestClose} aria-label={t('modal.close')}>×</button>

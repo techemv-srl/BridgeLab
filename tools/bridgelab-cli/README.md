@@ -6,11 +6,12 @@ screening and scripts.
 It is a thin front-end over the desktop app's library: the **same** HL7 v2
 parser and validator (version-aware, from MSH-12), the **same** FHIR checks
 and profile engine (the built-in FHIR R4 core, plus any package you install),
-the **same** plugin packs and PHI anonymiser. What the app reports, the CLI
-reports.
+the **same** plugin packs, PHI anonymiser and HL7 v2 to FHIR R4 converter.
+What the app reports, the CLI reports.
 
 **Licence.** The CLI is free and reads no licence: batch validation, PHI
-masking, FHIRPath and installed FHIR packages all work without one. Two
+masking, FHIRPath, installed FHIR packages and HL7 v2 to FHIR R4 conversion
+(`convert`) all work without one. Two
 limits mirror the Community edition: the cap on active plugin packs, and
 the XSD export, which offers the four common v2.5 messages — the full
 catalogue is part of BridgeLab Pro. It is built without the `pro` feature.
@@ -36,8 +37,8 @@ each pack runs as its own `"enabled"` says.
 file name: `cat message.hl7 | bridgelab-cli validate -` (once per command:
 standard input can be read only once).
 
-**Paths and patterns.** `validate`, `info` and `test` take files and glob
-patterns. A path that exists is read as it is, even when its name holds
+**Paths and patterns.** `validate`, `info`, `test` and `convert` take files
+and glob patterns. A path that exists is read as it is, even when its name holds
 glob characters (`msg[1].hl7`), and so is a named pipe or a process
 substitution (`validate <(zcat msg.hl7.gz)`); a file matched by two
 patterns is read once. Patterns ignore case on every OS, folder names
@@ -58,7 +59,8 @@ pattern runs through that cannot be read (`INPUT ERROR`).
 single quotes as part of the argument, so `'*.hl7'` matches nothing there.
 
 **Reports and output files.** Write reports and messages to a file with
-`--output` (`validate`, `test`, `batch`, `anonymize`, `to-json`, `xsd`)
+`--output` (`validate`, `test`, `batch`, `anonymize`, `to-json`, `xsd`,
+`convert`)
 rather than with `>`. Windows PowerShell 5.1 re-encodes what a program
 writes: `>` saves it as UTF-16, so a JUnit report that declares UTF-8 or a
 JSON report cannot be read by CI tools, and a message piped into the CLI
@@ -75,7 +77,15 @@ as `\xNN` (an escape sequence in a field could otherwise clear the screen
 or draw a fake result). JSON output escapes them as `\uNNNN`, DEL and
 U+0080 to U+009F included, and JUnit output writes DEL and U+0080 to
 U+009F as character references (`&#155;`); the other control characters,
-which XML cannot hold, become U+FFFD.
+which XML cannot hold, become U+FFFD. Text output also shows as
+`\u{NNNN}` the characters that show nothing but reorder or hide the text
+around them: the bidirectional overrides and isolates, the zero-width
+space, the word joiner, the byte-order mark and the line and paragraph
+separators. A line break inside a value (a FHIR string quoted in a
+finding, a file name, a FHIRPath result) is shown as `\x0A`, so every line
+of a report is one line of the CLI's own and the input cannot add one at
+the left edge; only a message or an acknowledgement the command prints
+(`anonymize`, `send`) keeps its lines.
 
 ## Installation
 
@@ -130,6 +140,10 @@ docker run --rm -v "$PWD:/work" ghcr.io/techemv-srl/bridgelab-cli validate "**/*
 docker run --rm -i ghcr.io/techemv-srl/bridgelab-cli anonymize - < message.hl7 > message-safe.hl7
 ```
 
+The image keeps the licence, the third-party notices and the licence texts
+they refer to in `/usr/share/doc/bridgelab-cli/` (`LICENSE`,
+`THIRD-PARTY-NOTICES.md`, `LICENSES/`); `licenses` prints the same texts.
+
 The CLI runs as an unprivileged user (uid 10001). Results written to
 standard output, as above, land on the host as usual; to write a file
 inside the mount with `--output`, run as your own user:
@@ -171,11 +185,21 @@ ISO 8859 parts (`8859/1` … `8859/9`, `8859/15`), `UNICODE UTF-8`, `BIG-5`,
 `GB 18030-2000` and `KS X 1001` (as EUC-KR). A message that declares one
 BridgeLab cannot decode (`CNS 11643-1992`, `ISO IR14`, `ISO IR87`,
 `ISO IR159`, or UTF-16/UTF-32 without a byte-order mark) is refused with
-the reason by `validate`, `info`, `batch`, `to-json`, `anonymize` and
-`send` (exit 1): in a multi-byte charset a byte of a character can equal a
+the reason by `validate`, `info`, `batch`, `to-json`, `anonymize`,
+`convert` and `send` (exit 1): in a multi-byte charset a byte of a character can equal a
 delimiter, so its fields cannot be trusted. A message that declares UTF-8
 but is not valid UTF-8 is read as Windows-1252 with a `CHARSET` warning
 (`validate`) or a note on standard error.
+
+An HL7 v2 file is read from its first header, found as the app's message
+list finds it: the text before it (the first lines of an engine log, or
+the log prefix on the line of its first MSH, `… Received: MSH|^~\&|…`)
+belongs to no message. `validate`, `info`, `batch` and `to-json` read the
+file from there. `anonymize` keeps that text ahead of the masked messages
+and masks the PHI of any segment in it: a log rotated, or a capture
+started, in the middle of a message starts with the end of one whose MSH
+is not in the file. `send` puts the file on the wire as it is, so it still
+refuses text before the first MSH (exit 1, nothing sent).
 
 ### `validate` — HL7 v2 or FHIR, detected per file
 
@@ -204,16 +228,25 @@ bridgelab-cli validate "**/*.hl7" --format junit --output results.xml
   defines is reported as *not checked* (info, `PROFILE-NOT-CHECKED`), a
   declared profile that is not installed as `PROFILE-NOT-INSTALLED`
   (warning) — never as clean. JSON input that is not a FHIR resource
-  (`package.json`) or does not parse is reported as such ("Not a FHIR
-  resource…", "Invalid JSON … at line 3"), not as a broken HL7 message.
+  (`package.json`, a JSON array) or does not parse is reported as such
+  ("Not a FHIR resource…", "Invalid JSON … at line 3"), not as a broken
+  HL7 message. A text that starts with `{` or `[` is read as HL7 v2 only
+  when it holds a message header outside JSON's quoted strings: an engine
+  log whose lines start with a time stamp in brackets
+  (`[2026/03/02 08:00:07] …`) or in braces is; a resource that holds a
+  message pasted into a string, its backslash or its line breaks not
+  escaped, is not, and is reported as "Invalid JSON".
 
 Options: `--fhir-packages DIR` reads distilled packages (`.json`, in any
 case) from `DIR` instead of the app's config directory (the R4 core is
 always included). A `DIR` that cannot be read, or holds no readable
 package, is named on standard error and added to every FHIR result as a
 `FHIR-PACKAGES` warning; each other file in it (a `.tgz` package as
-downloaded, which the app installs and distils, or any file that is not a
-distilled package) is named on standard error. `--no-plugins`
+downloaded, which the app installs and distils, any file that is not a
+distilled package, or one past the limits the app keeps a package to:
+32 MB, 50,000 definitions, 500,000 items, no URL, name, path or code
+over 4 KB, no fixed value or pattern over 64 KB) is named on standard
+error. `--no-plugins`
 ignores plugin packs; `--format text|json|junit` (any other value is a usage
 error); `--output FILE` writes the report to `FILE` instead of standard
 output; `--strict` (default) exits 1 on errors, `--no-strict` (or
@@ -257,7 +290,11 @@ bridgelab-cli anonymize patient.hl7 --output patient-safe.hl7
 
 The app's 89 built-in PHI fields across PID/PV1/MRG/NK1/GT1/IN1/IN2, NTE
 comments and free-text (TX/FT) OBX results, plus the extra
-fields of active plugin packs (`--no-plugins` to ignore them). Structure is
+fields of active plugin packs (`--no-plugins` to ignore them). A file of
+several messages (a log, a batch file) is masked message by message, each
+read with the delimiters its own MSH declares; log text before and between
+messages is kept as it is, and the PHI of a segment in it is masked too.
+Structure is
 preserved, so the output still parses and validates. Every segment ends
 with CR, the last one included. `--output` and a pipe get the message in
 the input's own charset, so MSH-18 stays true; on a terminal the text is
@@ -267,8 +304,9 @@ BridgeLab cannot decode is not anonymized (exit 1): its fields could be
 split wrongly and leave a value such as the birth date in clear. A FHIR
 resource is refused with a message that names it (exit 1).
 
-`--output` (also for `to-json`, `xsd`, and the reports of `validate`,
-`test` and `batch`) is written atomically: the new
+`--output` (also for `to-json`, `xsd`, `convert` and its `--output-dir` and
+`--report` files, and the reports of `validate`, `test` and `batch`) is
+written atomically: the new
 content goes to a temporary file that replaces the target only once it is
 complete, so a failed write (a full disk) leaves an existing file — even
 the input itself — untouched, and the error names the path. A read-only
@@ -286,6 +324,127 @@ A file that holds several messages (each MSH starts one) becomes a JSON
 array with one document per message, each with the type and version of
 its own MSH, and a note on standard error; a single message is one
 document. A FHIR resource is refused with a message that names it.
+
+### `convert` — HL7 v2 to FHIR R4
+
+```bash
+bridgelab-cli convert message.hl7 --output message.fhir.json
+bridgelab-cli convert "inbox/*.hl7" --output-dir fhir --report report.json
+bridgelab-cli convert batch.hl7 --ndjson --output bundles.ndjson
+cat message.hl7 | bridgelab-cli convert - --timezone +01:00
+bridgelab-cli convert --list
+```
+
+Each HL7 v2 message becomes one FHIR R4 (4.0.1) `Bundle`, made by the
+desktop app's converter with the mappings of the HL7 Version 2 to FHIR
+implementation guide (`hl7.fhir.uv.v2mappings` 1.0.0), which are built into
+the binary. It covers ADT — the structures A01, A02, A05, A06, A09, A11 and
+A17 and the events that use them (A04, A08, A13, A14, A28, A31, A07, A10),
+and A03, which the guide has no map for, converted with the A01 map and a
+note — and ORU^R01; `--list` names them. Any other message is not converted
+(exit 1, naming its type). The output is base R4 as the guide maps it, not
+a national profile. Free, like every command.
+
+**Messages.** A file may hold several messages, found as the app's message
+list finds them: each MSH starts one, and batch envelopes (FHS, BHS, BTS,
+FTS), log text before or between messages and MLLP frame bytes belong to
+none. Message *n* here is message *n* in the app's list. A message whose
+header cannot be read is reported and fails the run; the others are still
+converted. A FHIR resource, a CDA or other XML document, or text with no
+MSH is refused with the reason (exit 1).
+
+**Output.** One Bundle goes to standard output, indented (`--compact` for
+one line), or to `--output FILE`. Several Bundles need `--ndjson` (one
+Bundle per line, to standard output or `--output`) or `--output-dir DIR`
+(one file per message: `<name>.fhir.json`, or `<name>-<n>.fhir.json` for
+message *n* of a file that holds several; standard input is `stdin`; the
+folder is created if missing). Without one of them, more than one Bundle is
+a usage error (exit 2) and nothing is written; so are two inputs that would
+write the same file (`a/x.hl7` and `b/x.hl7`), and two of the files a run
+writes that are one file — `--output` and `--report`, or `--report` and a
+Bundle's file (`-d out --report out/x.fhir.json`) — however the paths are
+spelled: relative or absolute, with `.` or `..`, with a separator after the
+folder, through a symbolic link or a hard link (on Windows a symbolic link
+only), and on Windows and macOS in another letter case. An input that a Bundle's file would replace (an
+earlier run's Bundle that a pattern matches) is refused the same way.
+`--output` and `--report` files that an input pattern matches are not read
+as inputs. A run that converts nothing leaves an existing `--output` file
+as it was.
+
+**Options.**
+
+| Option | Effect |
+|---|---|
+| `--bundle-type message\|collection\|transaction` | `Bundle.type`. `message` (default) starts with the MessageHeader; in a `transaction` every entry is a `POST`. |
+| `--timezone ZONE` | The time zone of a v2 time that has none, when MSH-7 has none either: `local` (default, this computer's), or an offset such as `+01:00`, `-0500`, `Z`. A time's own offset, then MSH-7's, always come first. When the local zone was used, standard error says so: set `--timezone` in CI, so the Bundles do not depend on the machine. |
+| `--random-ids` | Random resource ids (UUID v4). By default the ids are derived from the message: the same message gives the same Bundle, alone, in a batch or in a log, so results can be compared and stored. |
+| `--option KEY=VALUE` | A conversion policy; repeat it or separate them with commas (`--option service-request=on,dg1-context=encounter`). `provenance=on\|off` (default on): the Provenance resources the guide maps MSH and EVN to. `service-request=on\|off` (default off): for ORU, a ServiceRequest carrying the ordering provider (ORC-12, OBR-16). `dg1-context=patient\|encounter\|episode-of-care` (default patient): what a DG1 diagnosis belongs to. `sft-is-source=on\|off` (default off): SFT describes the sending system. `embed-source=on\|off` (default off): the original message, base64, in the Provenance — all of its personal data, and twice the size. |
+| `--no-validate`, `--strict` / `--no-strict` | Each Bundle is validated as `validate` validates a FHIR file (the built-in R4 core, `--fhir-packages DIR`, plugin FHIR rules unless `--no-plugins`); validation errors exit 1 unless `--no-strict` (or `--strict=false`); `--no-validate` skips it. The validator checks structure, not terminology. |
+| `--fail-on-unmapped` | Exit 1 when a message has values its Bundle does not hold (the *fields not converted* below). |
+
+**Standard error** has one line per message, its text made safe for the
+terminal:
+
+```text
+adt.hl7: Converted ADT^A04 (ADT_A01): 12 resources, 3 fields not converted, 0 errors
+batch.hl7 #2: Converted ORU^R01 (ORU_R01): 11 resources, 1 field not converted, 0 errors
+Error: batch.hl7 #3: not converted: the HL7 v2-to-FHIR mappings have no map for DFT^P03 (…)
+```
+
+*Fields not converted* counts each valued field, component or repetition
+of the message that its Bundle does not hold, the delimiters (MSH-1, MSH-2)
+and Set IDs aside: a Z segment, a field the guide does not map, a code with
+no translation, a date that does not exist, an HL7 null (`""`).
+
+**Report.** `--report FILE` writes JSON: the CLI version; the mappings
+(`package`, `version`, `commit`, `license`, `modified_by`); the options; a
+`summary` (messages, converted, failed, resources, values not converted,
+validation errors and warnings, exit code); and for each input and message
+the Bundle's file, the message type, the map used, the v2 version, the
+error if there is no Bundle, the resources by type, the conversion `notes`
+(a code such as `timezone_assumed`, `map_fallback`, `required_fallback`,
+`resource_dropped`, a severity and a position), the values `not_converted`
+(each with its position — `"at": "PID-18"` and the segment, field,
+repetition, component and subcomponent — the field's name, whether it is
+technical, and a `reason`: `segment_not_in_map`, `field_not_mapped_by_ig`,
+`ig_extension_undefined`, `dropped_by_quality`, `condition_false`,
+`narrative_policy_off`, `vocab_miss`, `invalid_value`, `required_missing`,
+`hl7_null` or `single_value_taken`), and the validation findings (severity,
+path in the Bundle, rule id, message).
+
+**The report holds no value from the messages unless you pass
+`--report-values`**, so it can go into CI logs and artifacts: a value not
+converted is given by its position, name and reason, without the value or
+the detail text (which can quote it); a note that may quote the message (a
+code, a coding system, an escape sequence) keeps its code and position
+only; a validation finding keeps its message only when what it quotes is a
+FHIR name. With `--report-values` the report holds the values and their
+details: personal data, to be handled like the messages. The Bundles hold
+the patients' data in any case.
+
+Exit codes: 0 = every message converted, with no validation errors (or
+`--no-strict`, `--no-validate`); 1 = a file could not be read or is not HL7
+v2, its charset cannot be decoded, a message is not covered or its header
+cannot be read, a path matched no file, a Bundle has validation errors,
+values were not converted with `--fail-on-unmapped`, or a file could not be
+written; 2 = usage (more than one Bundle for one JSON document, `--output`
+with `--output-dir`, `--ndjson` with `--output-dir`, two inputs for the
+same file, two of `--output`, `--report` and the Bundles' files naming one
+file, an input a Bundle's file would replace, `-` given twice,
+`--report-values` without `--report`, an unknown option or value). A usage
+error writes nothing.
+
+The mappings come from the HL7 Version 2 to FHIR implementation guide
+(`hl7.fhir.uv.v2mappings` 1.0.0), HL7 International,
+<https://github.com/HL7/v2-to-fhir>, commit `873b331`: the guide's content
+is CC0-1.0, the repository Apache-2.0. TECHEMV SRL converted them to JSON,
+normalised and corrected them; every change is listed in
+[`tools/v2-fhir-importer/REPORT.md`](../v2-fhir-importer/REPORT.md) and
+[`tools/v2-fhir-importer/overrides/`](../v2-fhir-importer/overrides/).
+`convert --help` cites them and `convert --list` prints the full notice;
+see also [`THIRD-PARTY-NOTICES.md`](../../THIRD-PARTY-NOTICES.md) and
+[`LICENSES/Apache-2.0.txt`](../../LICENSES/Apache-2.0.txt), which
+`bridgelab-cli licenses` prints.
 
 ### `batch` — a directory of messages
 
@@ -348,7 +507,8 @@ bridgelab-cli fhirpath "Observation.value.ofType(Quantity)" obs.xml --json
 ```
 
 The app's FHIRPath 2.0 engine, on a FHIR resource in JSON or XML (the
-input defaults to standard input). Prints one value per line, or with
+input defaults to standard input). Prints one value per line (a line
+break inside a value shown as `\x0A`), or with
 `--json` the whole result (values, count, `trace()` output). Exit 1 on a
 syntax or evaluation error. One evaluation nests at most 64 levels, builds
 at most 16 MB per string and about 512 MB in all, and does at most 50
@@ -386,7 +546,17 @@ wire charset cannot hold is not sent: the characters are named and the
 command exits 1 before anything goes out (as in the app). An unknown
 `--encoding` is refused (exit 2). Exit 0 only when the ACK code is `AA` or
 `CA`; an `AE`/`AR`, no ACK or a connection error exits 1 — so a script can
-tell "delivered and accepted" from everything else.
+tell "delivered and accepted" from everything else. The line after a send
+shows the ACK code as it is only when it is one of `AA`, `AE`, `AR`, `CA`,
+`CE` and `CR`; any other MSA-1 is shown in quotes, with every character
+outside printable ASCII escaped, as `"\u{410}\u{410}" (not an HL7
+acknowledgment code)`, so lookalike letters cannot read as `ACK AA`, and
+a `Not accepted:` line (the `error` field with `--json`) names it as no
+acknowledgement code, as the app does. That line goes to standard error
+and the acknowledgement to standard output, one segment per line. On a terminal each line of the
+acknowledgement starts with `< `, so a peer cannot add a line that reads
+like the CLI's own (a second `Sent to … — ACK AA`); piped or redirected,
+standard output is the acknowledgement alone.
 
 ### `xsd` — schema of a message structure
 
@@ -401,6 +571,26 @@ The Community set: `ADT_A01`, `ADT_A40`, `ORM_O01`, `ORU_R01` in v2.5.
 Other messages and versions of the catalogue exit 1 with a note — the full
 catalogue (every structure of v2.1 to v2.7.1) is exported from the app with
 Pro. A message structure or version that does not exist exits 2.
+
+### `licenses` — licence and third-party notices
+
+```bash
+bridgelab-cli licenses
+```
+
+Prints BridgeLab's `LICENSE`, then
+[`THIRD-PARTY-NOTICES.md`](../../THIRD-PARTY-NOTICES.md) and the licence
+texts it refers to ([`LICENSES/`](../../LICENSES/)), each under a
+`==> name <==` line. The CLI carries data from other projects, built in:
+the HL7 v2 catalogue and value tables (hl7-dictionary, MIT), the HL7 v2 to
+FHIR mappings (the HL7 Version 2 to FHIR implementation guide; content
+CC0-1.0, repository Apache-2.0, modified by TECHEMV SRL) and the FHIR R4
+core (CC0-1.0). The notices are the same file as the desktop app's, so
+they also cover what only the app builds in (the Monaco Editor and its
+Codicons, Mozilla's root certificates), with those licence texts too. The
+texts are built into the binary, so a copy of it on
+its own still carries them; the container image also has them as files in
+`/usr/share/doc/bridgelab-cli/`.
 
 ## CI/CD integration
 

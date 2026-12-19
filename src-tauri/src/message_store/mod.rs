@@ -3,6 +3,7 @@ use std::sync::{Arc, RwLock};
 
 use crate::parser::fhir::FhirResource;
 use crate::parser::hl7::message::Hl7Message;
+use crate::parser::hl7::message_list::MessageList;
 
 /// Field `field_idx` of segment `segment_idx` in `msg`, or the whole
 /// segment for field 0.
@@ -21,9 +22,14 @@ fn field_text(msg: &Hl7Message, segment_idx: usize, field_idx: usize) -> Option<
 /// validation or inspector lookup used to clone a whole message, megabytes
 /// for a large one. A message stays until the frontend releases it (a
 /// re-parse replaces it, closing the tab drops it).
+///
+/// The message lists of texts that hold many messages live here too, with
+/// IDs of their own that the frontend releases the same way: a list keeps
+/// a copy of its text, up to 64 MB.
 pub struct MessageStore {
     messages: Arc<RwLock<HashMap<String, Arc<Hl7Message>>>>,
     fhir_resources: Arc<RwLock<HashMap<String, Arc<FhirResource>>>>,
+    lists: Arc<RwLock<HashMap<String, Arc<MessageList>>>>,
 }
 
 impl MessageStore {
@@ -31,6 +37,7 @@ impl MessageStore {
         Self {
             messages: Arc::new(RwLock::new(HashMap::new())),
             fhir_resources: Arc::new(RwLock::new(HashMap::new())),
+            lists: Arc::new(RwLock::new(HashMap::new())),
         }
     }
 
@@ -102,17 +109,35 @@ impl MessageStore {
         store.get(id).cloned()
     }
 
-    /// Drop messages the frontend no longer shows (HL7 or FHIR).
+    // --- Message lists ---
+
+    /// Store the message list of a text.
+    pub fn insert_list(&self, id: String, list: MessageList) {
+        let mut store = self.lists.write().unwrap();
+        store.insert(id, Arc::new(list));
+    }
+
+    /// A shared handle to a message list by ID: a query running on it keeps
+    /// it alive even if it is released meanwhile.
+    pub fn get_list(&self, id: &str) -> Option<Arc<MessageList>> {
+        let store = self.lists.read().unwrap();
+        store.get(id).cloned()
+    }
+
+    /// Drop messages and message lists the frontend no longer shows.
     pub fn release(&self, ids: &[String]) {
         let mut hl7 = self.messages.write().unwrap();
         let mut fhir = self.fhir_resources.write().unwrap();
+        let mut lists = self.lists.write().unwrap();
         let mut freed = false;
         for id in ids {
             freed |= hl7.remove(id).is_some();
             freed |= fhir.remove(id).is_some();
+            freed |= lists.remove(id).is_some();
         }
         drop(hl7);
         drop(fhir);
+        drop(lists);
         // glibc keeps freed memory for reuse; a large message just dropped
         // would otherwise stay in the process size for good.
         #[cfg(all(target_os = "linux", target_env = "gnu"))]
@@ -150,5 +175,28 @@ mod tests {
         assert_eq!(store.get_field_length("m", 1, 0), Some(segment.chars().count()));
         assert_eq!(store.get_field_length("m", 7, 0), None);
         assert_eq!(store.get_field_length("other", 1, 1), None);
+    }
+
+    /// A list is released with the IDs the frontend lets go of, like a
+    /// message; a query still holding it finishes on its own handle.
+    #[test]
+    fn a_message_list_is_kept_until_released() {
+        use crate::parser::hl7::message_list::{build, Query};
+        let text = "MSH|^~\\&|A|B|C|D|1||ADT^A01|1|P|2.5\rPID|1\rMSH|^~\\&|A|B|C|D|1||ADT^A08|2|P|2.5\rPID|2";
+        let store = MessageStore::new();
+        store.insert("m".into(), Hl7Lexer::new().parse(text.as_bytes().to_vec()).unwrap());
+        store.insert_list("list".into(), build(text.as_bytes()));
+        let held = store.get_list("list").expect("stored");
+        assert_eq!(held.len(), 2);
+        store.release(&["list".to_string()]);
+        assert!(store.get_list("list").is_none());
+        assert!(store.get("m").is_some(), "only what was released goes");
+        assert_eq!(held.view(&Query::default()).unwrap().len(), 2);
+        // A new text makes a new list under a new ID; the old one goes.
+        store.insert_list("old".into(), build(text.as_bytes()));
+        store.insert_list("new".into(), build(text.split("\rMSH").next().unwrap().as_bytes()));
+        store.release(&["old".to_string(), "m".to_string()]);
+        assert!(store.get_list("old").is_none() && store.get("m").is_none());
+        assert_eq!(store.get_list("new").map(|l| l.len()), Some(1));
     }
 }

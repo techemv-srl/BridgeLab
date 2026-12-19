@@ -5,7 +5,8 @@ use crate::licensing::feature_gate;
 use crate::message_store::MessageStore;
 use crate::parser::fhir;
 use crate::parser::hl7::lexer::Hl7Lexer;
-use crate::parser::hl7::message::{TreeNode, TreeNodeType};
+use crate::parser::hl7::message::{Hl7Message, TreeNode, TreeNodeType};
+use crate::parser::hl7::message_list::{starts_with_header, MessageList};
 use crate::parser::hl7::schema;
 use crate::parser::truncation;
 use crate::utils::error::BridgeLabError;
@@ -46,6 +47,54 @@ pub struct ParseResult {
     /// declared for bytes that are not): the frontend warns.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub charset_warning: Option<crate::parser::hl7::charset::CharsetWarning>,
+    /// Set when the text holds two messages or more: the list of them,
+    /// kept in the store (see commands::message_list).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub list: Option<super::message_list::ListInfo>,
+    /// Set when the text is read one message at a time (the list's mode is
+    /// `current`): which message the rest of the result describes, and
+    /// where it is in the text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub focus: Option<Focus>,
+}
+
+/// The message of a text of several that a result describes, when the text
+/// is read one message at a time, and where it is in the editor: the
+/// frontend maps the parser's segments to the editor's lines with it,
+/// without splitting tens of MB of text into lines.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Focus {
+    /// The message, from 0, in file order.
+    pub index: usize,
+    /// 0-based lines of its MSH and of its last segment.
+    pub line: u32,
+    pub last_line: u32,
+    /// Column of the `M` of its MSH on that line, in UTF-16 units: past a
+    /// log prefix or an MLLP start byte.
+    pub col: u32,
+    /// The line of each segment, counted from `line`: blank lines are no
+    /// segment, so segment N is not always line N.
+    pub segment_lines: Vec<u32>,
+}
+
+/// Above this size, a text of several messages is read one message at a
+/// time: parsed as a whole it takes the app to GB of memory. The same
+/// threshold as the question before opening a large file, so that there is
+/// one in the product.
+const CURRENT_MODE_ABOVE: u64 = super::fileio::OPEN_CONFIRM_BYTES;
+
+/// How the rest of the app reads a text of several messages: one message at
+/// a time when it is too large to parse as a whole, or when it does not
+/// start with a header (an engine log that starts with a line of its own,
+/// which the parser refuses as a whole); otherwise as one message, as a
+/// text without a list.
+pub(crate) fn mode_for(text: &[u8]) -> super::message_list::ListMode {
+    use super::message_list::ListMode;
+    if text.len() as u64 > CURRENT_MODE_ABOVE || !starts_with_header(text) {
+        ListMode::Current
+    } else {
+        ListMode::Whole
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -54,57 +103,154 @@ pub struct FieldContent {
     pub byte_length: u64,
 }
 
-/// Parse an HL7 message from raw text content.
-#[tauri::command]
-pub fn parse_message(
-    content: String,
-    _source: Option<String>,
-    store: State<'_, MessageStore>,
-    tel: State<'_, crate::licensing::telemetry::UsageCounters>,
-) -> Result<ParseResult, BridgeLabError> {
-    tel.bump_mem("messages_parsed");
-    // A UTF-8 BOM (and blank lines before MSH) are skipped by the lexer,
-    // without copying a message that may be megabytes long.
-    let data = content.into_bytes();
-    let file_size = data.len() as u64;
+/// HL7 v2 text parsed, before it goes into the store: the message (none
+/// when the current message of a text read one at a time cannot be
+/// parsed), and the list of its messages when the text holds several, with
+/// how the text is read.
+pub(crate) struct ParsedHl7 {
+    result: ParseResult,
+    message: Option<Hl7Message>,
+    list: Option<(MessageList, super::message_list::ListMode)>,
+}
 
-    let lexer = Hl7Lexer::new().with_truncation_threshold(100);
-    let msg = lexer
-        .parse(data)
-        .map_err(|e| BridgeLabError::ParseError(e))?;
+impl ParsedHl7 {
+    /// Puts the message, and its list, in the store.
+    pub(crate) fn store(self, store: &MessageStore) -> ParseResult {
+        let mut result = self.result;
+        if let Some(message) = self.message {
+            store.insert(result.message_id.clone(), message);
+        }
+        result.list = self.list.map(|(l, mode)| super::message_list::store_list(store, l, mode));
+        result
+    }
+}
 
-    let message_id = uuid::Uuid::new_v4().to_string();
+/// The result for a parsed HL7 v2 message, without list or focus.
+fn hl7_result(msg: &Hl7Message, file_size: u64) -> ParseResult {
     let truncation_count = msg
         .segments
         .iter()
         .flat_map(|s| &s.fields)
         .filter(|f| f.is_truncated)
         .count() as u32;
-
-    let truncated_text = truncation::build_truncated_text(&msg, 50);
-    let tree_roots = build_segment_tree_nodes(&msg);
-    let segment_count = msg.segments.len();
-    let version = msg.version.clone();
-    let message_type = msg.message_type.clone();
-
-    store.insert(message_id.clone(), msg);
-
-    Ok(ParseResult {
-        message_id,
-        message_type,
+    ParseResult {
+        message_id: uuid::Uuid::new_v4().to_string(),
+        message_type: msg.message_type.clone(),
         format: "HL7v2".to_string(),
-        version,
-        truncated_text,
-        tree_roots,
+        version: msg.version.clone(),
+        truncated_text: truncation::build_truncated_text(msg, 50),
+        tree_roots: build_segment_tree_nodes(msg),
         truncation_count,
         file_size_bytes: file_size,
-        segment_count,
+        segment_count: msg.segments.len(),
         source_charset: None,
         full_text: None,
         parse_error: None,
         parse_error_kind: None,
         charset_warning: None,
-    })
+        list: None,
+        focus: None,
+    }
+}
+
+/// Parses HL7 v2 text and lists the messages in it when there are several.
+/// `decoded_as` is the charset a file was decoded with, when known (see
+/// `build_decoded`). The work of parse_message without the store, for a
+/// blocking-task thread.
+///
+/// A text the list reads one message at a time (see [`mode_for`]) is not
+/// parsed as a whole: only the message at `focus_line` (0-based, the
+/// editor's caret; the first message without one) is, which takes a few
+/// ms whatever the size of the text. Anything else is parsed as one
+/// message, each MSH after the first a segment of it, as without a list.
+pub(crate) fn parse_hl7(data: Vec<u8>, decoded_as: Option<&str>, focus_line: Option<u32>) -> Result<ParsedHl7, BridgeLabError> {
+    use super::message_list::ListMode;
+    // A UTF-8 BOM (and blank lines before MSH) are skipped by the lexer,
+    // without copying a message that may be megabytes long.
+    let file_size = data.len() as u64;
+    // From the text in hand: the list adds no transfer of its own.
+    match super::message_list::list_for(&data, decoded_as) {
+        Some(list) if mode_for(&data) == ListMode::Current => {
+            // The list keeps its own copy of the text.
+            drop(data);
+            let index = focus_line.and_then(|line| list.message_for_line(line)).unwrap_or(0);
+            let (result, message) = parse_current(&list, index);
+            Ok(ParsedHl7 { result, message, list: Some((list, ListMode::Current)) })
+        }
+        list => {
+            let lexer = Hl7Lexer::new().with_truncation_threshold(100);
+            let msg = lexer
+                .parse(data)
+                .map_err(|e| BridgeLabError::ParseError(e))?;
+            Ok(ParsedHl7 {
+                result: hl7_result(&msg, file_size),
+                message: Some(msg),
+                list: list.map(|l| (l, ListMode::Whole)),
+            })
+        }
+    }
+}
+
+/// Message `index` of `list` parsed alone, as the current message of a text
+/// read one message at a time: the result describes it, with where it is
+/// in the text (`focus`); its file size is the list's text. When the
+/// message cannot be parsed (a header whose delimiters the parser refuses)
+/// the result says why, without a message, as open_file does for a file.
+pub(crate) fn parse_current(list: &MessageList, index: usize) -> (ParseResult, Option<Hl7Message>) {
+    let entry = &list.entries()[index];
+    let focus = Focus {
+        index,
+        line: entry.line,
+        last_line: entry.last_line,
+        col: entry.col,
+        segment_lines: list.segment_lines(index),
+    };
+    let bytes = list.message_bytes(index);
+    let file_size = list.text().len() as u64;
+    let lexer = Hl7Lexer::new().with_truncation_threshold(100);
+    match lexer.parse(bytes.to_vec()) {
+        Ok(msg) => {
+            let mut result = hl7_result(&msg, file_size);
+            result.focus = Some(focus);
+            (result, Some(msg))
+        }
+        Err(reason) => {
+            let text = String::from_utf8_lossy(bytes);
+            let kind = super::fileio::unparsed_kind(&text, false, &reason);
+            let mut result = super::fileio::unparsed(&text, reason, kind);
+            result.file_size_bytes = file_size;
+            result.focus = Some(focus);
+            (result, None)
+        }
+    }
+}
+
+/// Parse an HL7 message from raw text content. A text of several messages
+/// is still parsed as one (each MSH after the first is a segment of it),
+/// and comes with the list of its messages.
+///
+/// On a blocking-task thread: a command that is not async runs on the
+/// main thread, and a large paste held the window for as long as it took
+/// to parse. Responses can therefore arrive out of order; the frontend
+/// keeps only the one for the text the tab still holds.
+///
+/// `focus_line` is the editor's caret (0-based line): for a text read one
+/// message at a time (see [`mode_for`]) the result describes the message
+/// there, and the list comes in the same answer as the message.
+#[tauri::command]
+pub async fn parse_message(
+    content: String,
+    _source: Option<String>,
+    charset: Option<String>,
+    focus_line: Option<u32>,
+    store: State<'_, MessageStore>,
+    tel: State<'_, crate::licensing::telemetry::UsageCounters>,
+) -> Result<ParseResult, BridgeLabError> {
+    tel.bump_mem("messages_parsed");
+    let parsed = tauri::async_runtime::spawn_blocking(move || parse_hl7(content.into_bytes(), charset.as_deref(), focus_line))
+        .await
+        .map_err(|e| BridgeLabError::ParseError(format!("Parse failed: {}", e)))??;
+    Ok(parsed.store(&store))
 }
 
 /// How many times each segment type occurs in a parsed HL7 v2 message, for
@@ -728,6 +874,14 @@ pub fn parse_fhir_message(
     tel: State<'_, crate::licensing::telemetry::UsageCounters>,
 ) -> Result<ParseResult, BridgeLabError> {
     tel.bump_mem("fhir_parsed");
+    let (result, resource) = parse_fhir(content)?;
+    store.insert_fhir(result.message_id.clone(), resource);
+    Ok(result)
+}
+
+/// The work of parse_fhir_message without the store: the result, and the
+/// resource to store under its ID.
+pub(crate) fn parse_fhir(content: String) -> Result<(ParseResult, fhir::FhirResource), BridgeLabError> {
     let file_size = content.len() as u64;
     // BOM-prefixed files (common from Windows editors) must parse like any
     // other: serde_json/quick-xml reject a leading U+FEFF.
@@ -757,9 +911,7 @@ pub fn parse_fhir_message(
         fhir::FhirFormat::Xml => "FHIR XML",
     };
 
-    store.insert_fhir(message_id.clone(), resource);
-
-    Ok(ParseResult {
+    let result = ParseResult {
         message_id,
         message_type: resource_type,
         format: format_str.to_string(),
@@ -777,7 +929,10 @@ pub fn parse_fhir_message(
         parse_error: None,
         parse_error_kind: None,
         charset_warning: None,
-    })
+        list: None,
+        focus: None,
+    };
+    Ok((result, resource))
 }
 
 /// Get child tree nodes for a FHIR resource.
@@ -820,7 +975,7 @@ pub async fn evaluate_fhirpath(
     expression: String,
     store: State<'_, MessageStore>,
     tel: State<'_, crate::licensing::telemetry::UsageCounters>,
-) -> Result<fhir::fhirpath::FhirPathResult, BridgeLabError> {
+) -> Result<fhir::fhirpath::ShownResult, BridgeLabError> {
     tel.bump_mem("fhirpath_evals");
     feature_gate::require("fhirpath")
         .map_err(|e| BridgeLabError::ParseError(e))?;
@@ -835,7 +990,8 @@ pub async fn evaluate_fhirpath(
     // The shared resource moves into the worker: no copy of the JSON.
     tauri::async_runtime::spawn_blocking(move || {
         let json = resource.json_value.as_ref().expect("checked above");
-        fhir::fhirpath::evaluate(&expression, json)
+        // With each value as text: the page reads numbers as doubles.
+        fhir::fhirpath::ShownResult::from(fhir::fhirpath::evaluate(&expression, json))
     })
     .await
     .map_err(|e| BridgeLabError::ParseError(format!("FHIRPath evaluation failed: {}", e)))
@@ -1063,3 +1219,281 @@ pub fn release_messages(ids: Vec<String>, store: State<'_, MessageStore>) {
     store.release(&ids);
 }
 
+
+/// A text of several messages read one message at a time (the list's
+/// `current` mode): which texts are, which message the result describes,
+/// and where its segments are in the editor.
+#[cfg(test)]
+mod current_message_tests {
+    use super::*;
+    use crate::commands::message_list::ListMode;
+    use crate::parser::hl7::message_list::build;
+    use crate::parser::hl7::message_list::samples::{sample, Style};
+
+    const LOG: &str = "2026-03-02 10:15:01,224 INFO  [ADT_IN] Received:\n\
+MSH|^~\\&|PAS|OSP|LIS|LAB|20260302101501||ADT^A01|9001|P|2.5\n\
+PID|1||12345^^^OSP^MR||ROSSI^MARIO||19800101|M\n\
+2026-03-02 10:15:01,301 INFO  [ADT_IN] ACK sent AA\n\
+2026-03-02 10:15:04,010 INFO  [ADT_IN] Received: MSH|^~\\&|PAS|OSP|LIS|LAB|20260302101504||ORU^R01|9002|P|2.5\n\
+PID|1||67890^^^OSP^MR||BIANCHI^ANNA||19750505|F\n\
+\n\
+OBX|1|NM|718-7^Hemoglobin^LN||13.2|g/dL\n\
+2026-03-02 10:15:09,000 INFO  [ADT_IN] done\n";
+
+    fn parse(text: &str, focus_line: Option<u32>) -> ParsedHl7 {
+        parse_hl7(text.as_bytes().to_vec(), None, focus_line).unwrap()
+    }
+
+    fn mode(parsed: &ParsedHl7) -> Option<ListMode> {
+        parsed.list.as_ref().map(|(_, mode)| *mode)
+    }
+
+    /// A log that starts with a line of its own is refused by the parser
+    /// as a whole: it is read one message at a time, the first one when no
+    /// line is given, and the result describes that message alone.
+    #[test]
+    fn a_log_is_read_one_message_at_a_time() {
+        let parsed = parse(LOG, None);
+        assert_eq!(mode(&parsed), Some(ListMode::Current));
+        let r = &parsed.result;
+        assert!(r.parse_error.is_none());
+        assert_eq!((r.message_type.as_str(), r.version.as_str(), r.segment_count), ("ADT^A01", "2.5", 2));
+        assert_eq!(r.tree_roots.len(), 2);
+        assert_eq!(r.file_size_bytes, LOG.len() as u64, "the size of the whole text");
+        let focus = r.focus.as_ref().unwrap();
+        assert_eq!((focus.index, focus.line, focus.last_line, focus.col), (0, 1, 2, 0));
+        assert_eq!(focus.segment_lines, [0, 1]);
+
+        let store = MessageStore::new();
+        let result = parsed.store(&store);
+        let info = result.list.as_ref().unwrap();
+        assert_eq!((info.count, info.mode), (2, ListMode::Current));
+        assert_eq!(store.get(&result.message_id).unwrap().segments.len(), 2);
+        let json = serde_json::to_value(&result).unwrap();
+        assert_eq!(json["list"]["mode"], "current");
+        assert_eq!(json["focus"]["segment_lines"], serde_json::json!([0, 1]));
+        assert_eq!(json["focus"]["last_line"], 2);
+    }
+
+    /// The caret's line picks the message: the one it is in; on a line
+    /// between two, the next (the line is its log line, or text before
+    /// it); past the last message, the last.
+    #[test]
+    fn the_caret_line_picks_the_message() {
+        let index = |line| parse(LOG, Some(line)).result.focus.unwrap().index;
+        assert_eq!(index(0), 0, "the log line before the first message");
+        assert_eq!(index(2), 0);
+        assert_eq!(index(3), 1, "text between messages: the next one");
+        assert_eq!(index(4), 1);
+        assert_eq!(index(6), 1, "a blank line inside the second message");
+        assert_eq!(index(8), 1, "text after the last message: the last");
+        assert_eq!(index(500), 1);
+        let second = parse(LOG, Some(5)).result;
+        let focus = second.focus.unwrap();
+        // After the log prefix on its line; segments skip the blank line.
+        assert_eq!((focus.line, focus.last_line), (4, 7));
+        assert_eq!(focus.col as usize, "2026-03-02 10:15:04,010 INFO  [ADT_IN] Received: ".len());
+        assert_eq!(focus.segment_lines, [0, 1, 3]);
+        assert_eq!((second.message_type.as_str(), second.segment_count), ("ORU^R01", 3));
+    }
+
+    /// Below the threshold a text that starts with a header is parsed as a
+    /// whole, as before the list: every MSH after the first is a segment.
+    /// One message after a stray line is not listed and still refused.
+    #[test]
+    fn a_text_that_starts_with_a_header_is_read_whole() {
+        let text = "MSH|^~\\&|A|B|C|D|1||ADT^A01|1|P|2.5\rPID|1\rMSH|^~\\&|A|B|C|D|1||ADT^A08|2|P|2.5\rPID|2\r";
+        let parsed = parse(text, Some(2));
+        assert_eq!(mode(&parsed), Some(ListMode::Whole));
+        assert!(parsed.result.focus.is_none());
+        assert_eq!(parsed.result.segment_count, 4);
+        for lead in ["\u{FEFF}", "\r\n \r\n", "\u{0B}", "  "] {
+            assert_eq!(mode(&parse(&format!("{lead}{text}"), None)), Some(ListMode::Whole), "{lead:?}");
+        }
+        // An FHS/BHS batch file starts with a header too.
+        let batch = format!("FHS|^~\\&|LAB\rBHS|^~\\&|LAB\r{text}BTS|2\rFTS|1\r");
+        assert_eq!(mode(&parse(&batch, None)), Some(ListMode::Whole));
+        // A lower-case header is no header: a log, read one at a time.
+        assert_eq!(mode(&parse(&format!("msh|x\r{text}"), None)), Some(ListMode::Current));
+        // One message: no list, the whole parse refuses the stray line.
+        assert!(parse_hl7(b"stray\nMSH|^~\\&|A|B|C|D|1||ADT^A01|1|P|2.5\nPID|1\n".to_vec(), None, None).is_err());
+        // A single message is never read as one of several, whatever its size.
+        let one = parse("MSH|^~\\&|A|B|C|D|1||ADT^A01|1|P|2.5\rPID|1\r", Some(1));
+        assert!(one.list.is_none() && one.result.focus.is_none());
+    }
+
+    /// Above 16 MB a text of several messages is read one message at a
+    /// time even when it starts with a header: parsed whole it takes GB.
+    #[test]
+    fn a_text_over_the_threshold_is_read_one_message_at_a_time() {
+        let filler = "A".repeat(1 << 20);
+        let text: String = (1..=17).map(|i| format!("MSH|^~\\&|A|B|C|D|1||ORU^R01|{i}|P|2.5\rOBX|1|ED|||{filler}\r")).collect();
+        assert!(text.len() as u64 > crate::commands::fileio::OPEN_CONFIRM_BYTES);
+        assert_eq!(mode_for(&text.as_bytes()[..(16 << 20)]), ListMode::Whole, "16 MB and less: whole");
+        let parsed = parse(&text, Some(5));
+        assert_eq!(mode(&parsed), Some(ListMode::Current));
+        let focus = parsed.result.focus.as_ref().unwrap();
+        assert_eq!((focus.index, focus.line, focus.last_line), (2, 4, 5));
+        assert_eq!(parsed.result.segment_count, 2);
+        assert_eq!(parsed.result.file_size_bytes, text.len() as u64);
+    }
+
+    /// Navigating a text read one message at a time rests on this: segment
+    /// K of the current message parsed alone is on line
+    /// `line + segment_lines[K]` of the whole text (the first one from
+    /// `col`), in every shape engines write.
+    #[test]
+    fn the_current_message_maps_onto_the_lines_of_the_text() {
+        for style in Style::ALL {
+            let s = sample(style, 30, 5);
+            let lines: Vec<&str> = s.text.split("\r\n").flat_map(|l| l.split(['\r', '\n'])).collect();
+            let list = build(s.text.as_bytes());
+            for index in 0..list.len() {
+                let (result, message) = parse_current(&list, index);
+                let msg = message.unwrap_or_else(|| panic!("{style:?} {index}: {:?}", result.parse_error));
+                let focus = result.focus.unwrap();
+                assert_eq!(focus.index, index);
+                assert_eq!(focus.segment_lines.len(), msg.segments.len(), "{style:?} {index}");
+                assert_eq!(focus.line + focus.segment_lines.last().unwrap(), focus.last_line, "{style:?} {index}");
+                for (k, seg) in msg.segments.iter().enumerate() {
+                    let line = lines[(focus.line + focus.segment_lines[k]) as usize];
+                    let from: usize = if k == 0 {
+                        // The column counts UTF-16 units, as the editor does.
+                        let mut units = 0;
+                        line.char_indices().find(|(_, c)| {
+                            let past = units >= focus.col as usize;
+                            units += c.len_utf16();
+                            past
+                        }).map_or(line.len(), |(at, _)| at)
+                    } else {
+                        line.len() - line.trim_start_matches(['\u{0B}', '\u{1C}']).len()
+                    };
+                    assert!(line[from..].starts_with(&seg.segment_type), "{style:?} {index} segment {k}: {line:?}");
+                }
+            }
+        }
+    }
+
+    /// A message whose header cannot be read is still the current message:
+    /// the result says why, with where it is, and no message.
+    #[test]
+    fn an_unreadable_current_message_says_why() {
+        let text = format!("{LOG}MSH|^~\rPID|3\r");
+        let parsed = parse(&text, Some(9));
+        assert_eq!(mode(&parsed), Some(ListMode::Current));
+        let r = &parsed.result;
+        assert_eq!(r.focus.as_ref().map(|f| f.index), Some(2));
+        assert!(r.parse_error.is_some() && parsed.message.is_none());
+        assert_eq!(r.parse_error_kind.as_deref(), Some("short_header"));
+        assert_eq!((r.message_id.as_str(), r.segment_count), ("", 0));
+        let store = MessageStore::new();
+        let result = parsed.store(&store);
+        assert_eq!(result.list.map(|l| l.count), Some(3), "the list still comes");
+    }
+
+    /// Resident memory of this process, from /proc (Linux), in KiB.
+    fn proc_status(field: &str) -> u64 {
+        let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+        status.lines().find(|l| l.starts_with(field)).and_then(|l| l.split_whitespace().nth(1)?.parse().ok()).unwrap_or(0)
+    }
+
+    /// Times, answer sizes and memory for about 64 MB / 50,000 messages read
+    /// one message at a time, as parse_message and open_file read them,
+    /// beside the whole-text parse such a text got before. Run alone, in
+    /// release: `cargo test --release --lib current_message_benchmark --
+    /// --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn current_message_benchmark() {
+        let mib = |b: u64| b as f64 / 1024.0;
+        for style in [Style::Cr, Style::Mirth] {
+            let text = sample(style, 50_000, 64).text.into_bytes();
+            let len = text.len();
+            let _ = std::fs::write("/proc/self/clear_refs", "5");
+            let before = proc_status("VmRSS:");
+            let start = std::time::Instant::now();
+            let parsed = parse_hl7(text.clone(), Some("UTF-8"), None).unwrap();
+            let open_ms = start.elapsed().as_secs_f64() * 1000.0;
+            let peak = proc_status("VmHWM:").saturating_sub(before);
+            let json = serde_json::to_string(&parsed.result).unwrap().len();
+            let (list, mode) = parsed.list.as_ref().unwrap();
+            assert_eq!((*mode, list.len()), (ListMode::Current, 50_000));
+            let start = std::time::Instant::now();
+            let (middle, _) = parse_current(list, 25_000);
+            let message_ms = start.elapsed().as_secs_f64() * 1000.0;
+            let middle_json = serde_json::to_string(&middle).unwrap().len();
+            let line = list.entries()[40_000].line;
+            let start = std::time::Instant::now();
+            let at_caret = parse_hl7(text.clone(), Some("UTF-8"), Some(line)).unwrap();
+            let caret_ms = start.elapsed().as_secs_f64() * 1000.0;
+            assert_eq!(at_caret.result.focus.as_ref().map(|f| f.index), Some(40_000));
+            drop((parsed, at_caret));
+            println!(
+                "{style:?}: {:.1} MiB | one at a time: open {open_ms:.0} ms, answer {:.1} KiB, peak +{:.0} MiB | another message {message_ms:.1} ms, answer {:.1} KiB | parse at a caret line {caret_ms:.0} ms",
+                len as f64 / 1_048_576.0,
+                json as f64 / 1024.0,
+                mib(peak),
+                middle_json as f64 / 1024.0,
+            );
+            if style == Style::Cr {
+                let _ = std::fs::write("/proc/self/clear_refs", "5");
+                let before = proc_status("VmRSS:");
+                let start = std::time::Instant::now();
+                let msg = Hl7Lexer::new().with_truncation_threshold(100).parse(text).unwrap();
+                let result = hl7_result(&msg, len as u64);
+                let whole_ms = start.elapsed().as_secs_f64() * 1000.0;
+                let whole_json = serde_json::to_string(&result).unwrap().len();
+                let peak = proc_status("VmHWM:").saturating_sub(before);
+                println!(
+                    "    the whole text as one message (before): {whole_ms:.0} ms, {} segments, answer {:.1} MiB, peak +{:.0} MiB",
+                    msg.segments.len(),
+                    whole_json as f64 / 1_048_576.0,
+                    mib(peak),
+                );
+            }
+        }
+    }
+
+    /// An engine log read one message at a time lists its messages and the
+    /// log text between and after them, each in its place: a time stamp
+    /// line after the last message is a text row of its own, as one
+    /// between two messages is.
+    #[test]
+    fn a_log_read_one_message_at_a_time_lists_the_text_after_its_last_message() {
+        use crate::parser::hl7::message_list::{Column, Query};
+        let log = "2026-03-02 10:15:01,224 INFO  [ADT_IN] Received:\n\
+MSH|^~\\&|PAS|OSP|LIS|LAB|20260302101501||ADT^A01|9001|P|2.5\n\
+PID|1||12345^^^OSP^MR||ROSSI^MARIO||19800101|M\n\
+2026-03-02 10:15:01,301 INFO  [ADT_IN] ACK sent AA\n\
+2026-03-02 10:15:04,010 INFO  [ADT_IN] Received: MSH|^~\\&|PAS|OSP|LIS|LAB|20260302101504||ADT^A08|9002|P|2.5\n\
+PID|1||67890^^^OSP^MR||BIANCHI^ANNA||19750505|F\n\
+2026-03-02 10:15:05,000 INFO  [ADT_IN] ACK sent AA\n";
+        let parsed = parse(log, None);
+        assert_eq!(mode(&parsed), Some(ListMode::Current));
+        let store = MessageStore::new();
+        let result = parsed.store(&store);
+        let info = result.list.unwrap();
+        assert_eq!((info.count, info.text_rows, info.has_log), (2, 2, true));
+        let list = store.get_list(&info.id).unwrap();
+        let page = list.page(&Query::default(), &[Column::Number, Column::ControlId], 0, 10).unwrap();
+        let json = serde_json::to_value(&page).unwrap();
+        let rows: Vec<String> = json["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| format!("{} {}", r["kind"].as_str().unwrap(), r["line"]))
+            .collect();
+        assert_eq!(rows, ["message 1", "text 3", "message 4", "text 6"]);
+    }
+
+    /// list_parse_message's work: any message of a stored list, parsed alone.
+    #[test]
+    fn any_message_of_the_list_parses_alone() {
+        let list = build(LOG.as_bytes());
+        let (second, msg) = parse_current(&list, 1);
+        assert_eq!(second.message_type, "ORU^R01");
+        assert_eq!(msg.unwrap().raw, list.message_bytes(1));
+        assert_eq!(second.file_size_bytes, LOG.len() as u64);
+        assert!(second.list.is_none(), "the list stays as it is");
+    }
+}

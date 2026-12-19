@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { t, subscribeLocale, getLocale } from '$lib/i18n';
-	import { openPricing } from '$lib/licensing/pricing';
-	import type { RecentFile } from '$lib/ipc/database';
-	import { shortcutStore, displayKeys, isMacPlatform } from '$lib/stores/shortcuts.svelte';
+	import { t, subscribeLocale, getLocale } from '#lib/i18n/index.ts';
+	import { openPricing } from '#lib/licensing/pricing.ts';
+	import type { RecentFile } from '#lib/ipc/database.ts';
+	import { shortcutStore, displayKeys, isMacPlatform } from '#lib/stores/shortcuts.svelte.ts';
 
 	/** Get current key combination for a shortcut id. */
 	function sc(id: string): string {
@@ -45,9 +45,15 @@
 		onToggleCommunication: () => void;
 		onAnonymize: () => void;
 		onShowBundleVisualizer: () => void;
+		/** Tools → Convert to FHIR R4 (Pro: Community gets the upgrade dialog). */
+		onConvertToFhir: () => void;
 		onToggleFhirPath: () => void;
 		onToggleSegmentGrid: () => void;
 		onToggleInterpretation: () => void;
+		onToggleMessageList: () => void;
+		onToggleConversion: () => void;
+		onNextMessage: () => void;
+		onPreviousMessage: () => void;
 		onCopyFull: () => void;
 		onCopyTruncated: () => void;
 		onExportJson: () => void;
@@ -96,9 +102,14 @@
 		onToggleCommunication,
 		onAnonymize,
 		onShowBundleVisualizer,
+		onConvertToFhir,
 		onToggleFhirPath,
 		onToggleSegmentGrid,
 		onToggleInterpretation,
+		onToggleMessageList,
+		onToggleConversion,
+		onNextMessage,
+		onPreviousMessage,
 		onCopyFull,
 		onCopyTruncated,
 		onExportJson,
@@ -306,6 +317,21 @@
 					<span>{tr('panel.interpretation')}</span>
 					<span class="shortcut">{sc('view.toggleInterpretation')}</span>
 				</button>
+				<button class="menu-item" onclick={() => menuAction(onToggleMessageList)}>
+					<span>{tr('panel.messages')}</span>
+					<span class="shortcut">{sc('view.toggleMessageList')}</span>
+				</button>
+				<button class="menu-item" onclick={() => menuAction(onToggleConversion)}>
+					<span>{tr('panel.conversion')}</span>
+				</button>
+				<button class="menu-item" onclick={() => menuAction(onNextMessage)}>
+					<span>{tr('menu.view.nextMessage')}</span>
+					<span class="shortcut">{sc('view.nextMessage')}</span>
+				</button>
+				<button class="menu-item" onclick={() => menuAction(onPreviousMessage)}>
+					<span>{tr('menu.view.previousMessage')}</span>
+					<span class="shortcut">{sc('view.previousMessage')}</span>
+				</button>
 				<div class="menu-separator"></div>
 				<div class="menu-label">{tr('menu.view.theme')}</div>
 				<button class="menu-item" class:checked={theme === 'dark'} onclick={() => menuAction(() => onSetTheme('dark'))}>
@@ -349,6 +375,10 @@
 					<span class="shortcut">{sc('view.toggleCommunication')}</span>
 				</button>
 				<div class="menu-separator"></div>
+				<button class="menu-item" onclick={() => menuAction(onConvertToFhir)}>
+					<span>{tr('menu.tools.convertFhir')}</span>
+					<span class="shortcut">{sc('tools.convertToFhir')}</span>
+				</button>
 				<button class="menu-item" onclick={() => menuAction(onShowBundleVisualizer)}>
 					<span>{tr('bundle.title')}</span>
 				</button>

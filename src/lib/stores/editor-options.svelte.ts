@@ -1,6 +1,6 @@
-import { getPreference } from '$lib/ipc/database';
-import { clampSetting } from '$lib/settings-limits';
-import type { EditorOptions } from '$lib/components/editor/monaco-options';
+import { getPreference } from '#lib/ipc/database.ts';
+import { clampSetting } from '#lib/settings-limits.ts';
+import type { EditorOptions } from '#lib/components/editor/monaco-options.ts';
 
 /**
  * Monaco editor options loaded from preferences. Until v0.2.5 these prefs
@@ -15,6 +15,9 @@ class EditorOptionsStore {
 	autoParse = $state(true);
 	/** How long after the last keystroke the background parse runs, in ms. */
 	autoParseDelay = $state(500);
+	/** Show the message list when a file of several messages is opened
+	 *  (Settings → Parser). */
+	listAutoOpen = $state(true);
 
 	async loadFromPrefs(): Promise<void> {
 		try {
@@ -35,15 +38,17 @@ class EditorOptionsStore {
 				getPreference('editor_links'),
 				getPreference('editor_sticky_scroll'),
 			]);
-			const [tt, ap, apd] = await Promise.all([
+			const [tt, ap, apd, lao] = await Promise.all([
 				getPreference('truncation_threshold'),
 				getPreference('auto_parse'),
 				getPreference('auto_parse_delay'),
+				getPreference('message_list_auto_open'),
 			]);
 			// 0 means "never fold": keep it, fall back only on garbage.
 			if (tt !== null) this.foldThreshold = clampSetting('foldThreshold', tt);
 			this.autoParse = ap !== 'false';
 			this.autoParseDelay = clampSetting('autoParseDelay', apd);
+			this.listAutoOpen = lao !== 'false';
 			this.options = {
 				...(fs && { fontSize: clampSetting('fontSize', fs) }),
 				...(ff && { fontFamily: ff }),

@@ -2,11 +2,11 @@
 	import {
 		activateLicense, activateLicenseOnline, deactivateLicense, getHardwareIdInfo,
 		isActivationCode, looksLikeActivationCode, type LicenseStatus, type HardwareIdInfo,
-	} from '$lib/ipc/licensing';
-	import { t, subscribeLocale, getLocale } from '$lib/i18n';
-	import { openPricing } from '$lib/licensing/pricing';
-	import { featureName } from '$lib/licensing/feature-names';
-	import { activationNetworkError } from '$lib/licensing/activation-errors';
+	} from '#lib/ipc/licensing.ts';
+	import { t, subscribeLocale, getLocale } from '#lib/i18n/index.ts';
+	import { openPricing } from '#lib/licensing/pricing.ts';
+	import { featureName } from '#lib/licensing/feature-names.ts';
+	import { activationNetworkError } from '#lib/licensing/activation-errors.ts';
 
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }
@@ -287,14 +287,14 @@
 							<input type="text" value={keyPreview.licensee} readonly class="input-full readonly" />
 						</div>
 						<div class="preview-row">
-							<label>Email</label>
+							<label>{tr('act.email')}</label>
 							<input type="text" value={keyPreview.email} readonly class="input-full readonly" />
 						</div>
 						<div class="preview-row">
 							<label>{tr('act.features')}</label>
 							<div class="preview-features">
 								{#each keyPreview.features as feat}
-									<span class="feature-tag">{feat}</span>
+									<span class="feature-tag" title={feat}>{feature(feat)}</span>
 								{/each}
 							</div>
 						</div>

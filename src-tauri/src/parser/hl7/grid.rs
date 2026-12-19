@@ -9,7 +9,7 @@
 
 use serde::Serialize;
 
-use super::message::Hl7Message;
+use super::message::{FieldIndex, Hl7Message, SegmentIndex};
 use super::schema;
 use super::value_tables::coded;
 
@@ -97,31 +97,12 @@ pub fn segment_grid(msg: &Hl7Message, segment_type: &str) -> SegmentGrid {
             }
         })
         .collect();
+    // Each column's value table, looked up once rather than for every cell.
+    let tables: Vec<Option<&str>> = positions.iter().map(|&p| catalogue.table_for_field(segment_type, p)).collect();
 
     let rows = occurrences
         .iter()
-        .map(|(idx, seg)| GridRow {
-            segment_idx: *idx,
-            cells: positions
-                .iter()
-                .map(|&p| match seg.fields.iter().find(|f| f.position == p) {
-                    None => GridCell::default(),
-                    Some(f) => {
-                        let value = f.span.as_str(&msg.raw);
-                        let (_, code_desc) =
-                            coded(catalogue.table_for_field(segment_type, p), value, &msg.delimiters);
-                        let cut = value.chars().count() > MAX_CELL_CHARS;
-                        GridCell {
-                            value: if cut { value.chars().take(MAX_CELL_CHARS).collect() } else { value.to_string() },
-                            // Only a value actually cut here: the lexer's
-                            // 100-byte fold flag put "…" after values shown whole.
-                            truncated: cut,
-                            code_desc,
-                        }
-                    }
-                })
-                .collect(),
-        })
+        .map(|(idx, seg)| GridRow { segment_idx: *idx, cells: row_cells(msg, seg, &positions, &tables) })
         .collect();
 
     SegmentGrid {
@@ -131,6 +112,37 @@ pub fn segment_grid(msg: &Hl7Message, segment_type: &str) -> SegmentGrid {
         columns,
         rows,
     }
+}
+
+/// The cells of one occurrence, one per column. The fields are put in
+/// position order once and each column found by a binary search: a scan of
+/// the fields for every column took minutes on a segment of 100,000 fields.
+fn row_cells(msg: &Hl7Message, seg: &SegmentIndex, positions: &[usize], tables: &[Option<&str>]) -> Vec<GridCell> {
+    let mut by_position: Vec<&FieldIndex> = seg.fields.iter().collect();
+    by_position.sort_by_key(|f| f.position);
+    positions
+        .iter()
+        .zip(tables)
+        .map(|(&p, &table)| {
+            // The first field at `p`, as a scan from the start would find.
+            let at = by_position.partition_point(|f| f.position < p);
+            match by_position.get(at).filter(|f| f.position == p) {
+                None => GridCell::default(),
+                Some(f) => {
+                    let value = f.span.as_str(&msg.raw);
+                    let (_, code_desc) = coded(table, value, &msg.delimiters);
+                    let cut = value.chars().count() > MAX_CELL_CHARS;
+                    GridCell {
+                        value: if cut { value.chars().take(MAX_CELL_CHARS).collect() } else { value.to_string() },
+                        // Only a value actually cut here: the lexer's
+                        // 100-byte fold flag put "…" after values shown whole.
+                        truncated: cut,
+                        code_desc,
+                    }
+                }
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -201,5 +213,35 @@ mod tests {
     fn an_absent_segment_gives_an_empty_grid() {
         let g = segment_grid(&parse(ORU), "ZZZ");
         assert!(g.rows.is_empty() && g.columns.is_empty());
+    }
+
+    #[test]
+    fn a_segment_of_a_hundred_thousand_fields_gives_its_grid_at_once() {
+        // Every column used to scan the row's fields for its own: on this
+        // PID, 100,000 columns times 100,000 fields, minutes of work.
+        let fields: Vec<String> = (1..=100_000).map(|i| format!("v{i}")).collect();
+        let msg = parse(&format!("MSH|^~\\&|A|B|C|D|20260101||ADT^A01|1|P|2.5\rPID|{}\r", fields.join("|")));
+        let started = std::time::Instant::now();
+        let g = segment_grid(&msg, "PID");
+        let took = started.elapsed();
+        assert_eq!(g.columns.len(), 100_000);
+        assert_eq!(g.rows[0].cells.len(), 100_000);
+        assert_eq!(g.rows[0].cells[0].value, "v1");
+        assert_eq!(g.rows[0].cells[99_999].value, "v100000");
+        assert_eq!(g.columns[99_999].position, 100_000);
+        assert!(took < std::time::Duration::from_secs(3), "took {took:?}");
+    }
+
+    #[test]
+    fn each_cell_holds_its_own_field_in_a_sparse_row() {
+        // Positions found by search, not by scanning: empty fields between
+        // the populated ones, and a column only another row uses.
+        let msg = parse("MSH|^~\\&|A|B|C|D|20260101||ORU^R01|1|P|2.5\rOBX|1||||||||||F\rOBX|2|NM|X||7\r");
+        let g = segment_grid(&msg, "OBX");
+        let cols: Vec<_> = g.columns.iter().map(|c| c.position).collect();
+        assert_eq!(cols, vec![1, 2, 3, 5, 11]);
+        let values = |r: usize| g.rows[r].cells.iter().map(|c| c.value.as_str()).collect::<Vec<_>>();
+        assert_eq!(values(0), vec!["1", "", "", "", "F"]);
+        assert_eq!(values(1), vec!["2", "NM", "X", "7", ""]);
     }
 }

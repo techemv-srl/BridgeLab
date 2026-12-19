@@ -25,6 +25,7 @@
 //! | fhir_rules_builder | ✗ (4)     | ✓   | ✓          |
 //! | fhir_profile_validation | ✗ (5) | ✓   | ✓          |
 //! | bundle_visualizer  | ✗         | ✓   | ✓          |
+//! | v2_to_fhir         | ✗ (6)     | ✓   | ✓          |
 //! | plugins_unlimited  | ✗ (3)     | ✓   | ✓          |
 //! | test_cases_unlimited| ✗ (3)    | ✓   | ✓          |
 //! | xsd_export_community| ✓ (2)    | ✓   | ✓          |
@@ -49,6 +50,10 @@
 //!     trial that lapses never turns previously clean resources red. The
 //!     FHIR R4 core is built into the binary and validates in every tier;
 //!     what Pro buys is installing implementation guides on top of it.
+//! (6) `v2_to_fhir` gates the app's HL7 v2 to FHIR R4 conversion. The
+//!     converter is part of the core: `bridgelab-cli convert` reads no
+//!     licence. A Bundle converted during a trial stays an ordinary FHIR
+//!     tab, which validates in every tier.
 
 use crate::licensing::{self, LicenseStatus, LicenseType};
 
@@ -76,6 +81,7 @@ const PRO_FEATURES: &[&str] = &[
     "fhir_rules_builder",
     "fhir_profile_validation",
     "bundle_visualizer",
+    "v2_to_fhir",
     "plugins_unlimited",
     "test_cases_unlimited",
     "xsd_export_full",
@@ -136,7 +142,7 @@ pub fn require(feature: &str) -> Result<(), String> {
 
 /// Pure tier check against a given license status (separated from `require`
 /// so tests can exercise every tier without touching on-disk license state).
-fn check_feature(feature: &str, status: &LicenseStatus) -> Result<(), String> {
+pub(crate) fn check_feature(feature: &str, status: &LicenseStatus) -> Result<(), String> {
     if COMMUNITY_FEATURES.contains(&feature) {
         return Ok(());
     }

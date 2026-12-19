@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { featureName } from './feature-names';
-import { setLocale, getLocales } from '$lib/i18n';
+import { setLocale, getLocales } from '#lib/i18n/index.ts';
 
 /** The feature tags the backend grants (feature_gate.rs). */
 function backendTags(): string[] {
@@ -32,5 +32,19 @@ describe('featureName', () => {
 		setLocale('de');
 		expect(featureName('core')).toBe('Editor und Baum');
 		expect(featureName('quantum_mode')).toBe('quantum_mode');
+	});
+
+	it('names the features in every list of them, the preview of a pasted key included', () => {
+		const dir = path.resolve(__dirname, '../components');
+		const files = fs.readdirSync(dir, { recursive: true }).map(String).filter((f) => f.endsWith('.svelte'));
+		let shown = 0;
+		for (const f of files) {
+			const text = fs.readFileSync(path.join(dir, f), 'utf8');
+			for (const m of text.matchAll(/<span class="feature-tag"[^>]*>([^<]*)<\/span>/g)) {
+				shown++;
+				expect(m[1], `${f}: ${m[0]}`).toMatch(/^\{feature\(\w+\)\}$/);
+			}
+		}
+		expect(shown).toBeGreaterThan(1);
 	});
 });

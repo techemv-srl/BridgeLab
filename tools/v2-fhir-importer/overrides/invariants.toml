@@ -1,0 +1,25 @@
+# R4 invariants between elements of one data type, which BridgeLab's
+# validator does not evaluate: cpt-2 (a ContactPoint with a value has a
+# system), qty-3 (a Quantity with a unit code has its system) and att-1 (an
+# Attachment with data has its content type). The
+# importer refuses rows that can write the first without a row writing the
+# second, and compiles once without this file to list in REPORT.md what the
+# entries here resolve. See messages.toml for the format.
+
+[[add_row]]
+map = "datatype:XTN[ContactPoint]"
+after_line = 7
+cells = { sort = "3", identifier = "XTN.3", condition = "IF XTN.3 NOT VALUED AND (XTN.1 VALUED OR XTN.7 VALUED OR XTN.12 VALUED)", attribute = "system", fhir_type = "code", assignment = "\"phone\"" }
+reason = "Without an equipment type (XTN.3) the telephone rows still write a number into value (from XTN.1, XTN.7 or XTN.12), and R4's cpt-2 requires a system with a value. A telephone number's system is phone, as the email row before gives email to an address. The guide's only default for an empty XTN.3 is data-absent-reason, which belongs where there is no value at all (its rows now say so)."
+
+[[add_row]]
+map = "segment:MSH[Provenance-Source]"
+after_line = 5
+cells = { sort = "0", identifier = "MSH", narrative = "when you do not hold on to/persist the v2 message in a data store", attribute = "entity[1].what(DocumentReference.content.attachment.contentType)", fhir_type = "code", assignment = "\"x-application/hl7-v2+er7; charset=utf-8\"" }
+reason = "The row before puts the original message in the attachment's data, and R4's att-1 requires a content type with data. The message is HL7 v2 in its ER7 encoding, x-application/hl7-v2+er7, in UTF-8: the converter reads the message as text and encodes that, whatever character set MSH-18 names, so the charset parameter says how to read it back."
+
+[[add_row]]
+map = "segment:MSH[Provenance-Transformation]"
+after_line = 12
+cells = { sort = "0", identifier = "MSH", narrative = "when you do not hold on to/persist the v2 message in a data store", attribute = "entity[1].what(DocumentReference.content.attachment.contentType)", fhir_type = "code", assignment = "\"x-application/hl7-v2+er7; charset=utf-8\"" }
+reason = "As in MSH[Provenance-Source]: the original message in the attachment's data needs its content type (att-1)."

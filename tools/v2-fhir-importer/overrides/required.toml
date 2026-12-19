@@ -1,0 +1,102 @@
+# Elements R4 requires inside what the converter creates.
+#
+# An element a row creates (one it writes into, or one it applies a data
+# type map to: a SampledData, a backbone element, an Extension) must get
+# every child R4 requires in it (min 1) whenever it is created. The importer
+# refuses rows that can create one without, and compiles once without this
+# file to list in REPORT.md what the entries here resolve. Where the guide
+# gives no source for the child, the rows are dropped: the reason is shipped
+# with the dropped row, and the converter gives it for the value it leaves
+# unconverted. See messages.toml for the format.
+
+# --- OBX-5 NA: no SampledData ---------------------------------------------------
+
+[[drop]]
+map = "segment:OBX[Observation]"
+match = { identifier = "OBX-5", condition = "IF OBX-2 EQUALS \"NA\"", attribute = "valueSampledData" }
+reason = "NA: SampledData needs period and dimensions, which HL7 v2 NA does not carry"
+
+# --- ORC-1: one businessEvent extension ----------------------------------------
+
+[[patch]]
+map = "segment:ORC[ServiceRequest]"
+match = { identifier = "ORC-1", attribute = "extension.url" }
+set = { attribute = "extension[1].url" }
+reason = "The URL of the businessEvent extension whose nested extension the next rows write as extension[1]: without the instance number it named another Extension, and extension[1] had no url."
+
+# --- PV1-3: a location's status only with the location --------------------------
+
+[[patch]]
+map = "segment:PV1[Encounter]"
+match = { identifier = "PV1-3", condition = "IF PV1-2.1 NOT EQUALS \"P\"", attribute = "location[1].status" }
+set = { condition = "IF PV1-2.1 NOT EQUALS \"P\" AND PV1-3 VALUED" }
+reason = "Encounter.location requires its location, which PV1-3 gives: without PV1-3 the status (a constant) would make a location entry with no location."
+
+[[patch]]
+map = "segment:PV1[Encounter]"
+match = { identifier = "PV1-3", condition = "IF PV1-2.1 EQUALS \"P\"", attribute = "location[1].status" }
+set = { condition = "IF PV1-2.1 EQUALS \"P\" AND PV1-3 VALUED" }
+reason = "As for the active status: a planned location entry needs PV1-3's location."
+
+# --- PV2-12: no Narrative ---------------------------------------------------------
+
+[[drop]]
+map = "segment:PV2[Encounter]"
+match = { identifier = "PV2-12", attribute = "text.div" }
+reason = "Encounter.text is a Narrative, which needs a status and an XHTML div: the guide gives no status, and a visit description is plain text, not the resource's XHTML summary"
+
+# --- AL1-4: a reaction needs its manifestation -------------------------------------
+
+[[patch]]
+map = "segment:AL1[AllergyIntolerance]"
+match = { identifier = "AL1-4", attribute = "reaction.severity" }
+set = { condition = "IF AL1-5 VALUED" }
+reason = "AllergyIntolerance.reaction requires a manifestation, which AL1-5 gives: without it the severity would make a reaction with no manifestation."
+
+# --- NTE-5, NTE-6: an Annotation needs its text ------------------------------------
+
+[[patch]]
+map = "segment:NTE[Observation]"
+match = { identifier = "NTE-5", attribute = "note.authorReference(Practitioner)" }
+set = { condition = "IF NTE-3 VALUED" }
+reason = "Annotation.text is required, and NTE-3 gives it: without a comment, its author would make a note with no text."
+
+[[patch]]
+map = "segment:NTE[Observation]"
+match = { identifier = "NTE-6", attribute = "note.time" }
+set = { condition = "IF NTE-3 VALUED" }
+reason = "As for NTE-5: a note's time needs the note's text."
+
+# --- MSH[Provenance-Source]: agent and entity complete -------------------------------
+
+[[patch]]
+map = "segment:MSH[Provenance-Source]"
+match = { identifier = "MSH-4", attribute = "agent[1].type.coding.code" }
+set = { condition = "IF MSH-22 NOT VALUED AND MSH-4 VALUED" }
+reason = "Provenance.agent requires who, which MSH-4 gives (the row before): without MSH-4 the agent's type (a constant) would make an agent with no one."
+
+[[patch]]
+map = "segment:MSH[Provenance-Source]"
+match = { identifier = "MSH-4", attribute = "agent[1].type.coding.system" }
+set = { condition = "IF MSH-22 NOT VALUED AND MSH-4 VALUED" }
+reason = "The system of the agent type above, under the same condition."
+
+[[patch]]
+map = "segment:MSH[Provenance-Source]"
+match = { identifier = "MSH", attribute = "entity[1].role" }
+set = { narrative = "when you do not hold on to/persist the v2 message in a data store" }
+reason = "Provenance.entity requires what, which only the two rows before write (the original message as a DocumentReference), and only under this policy: the entity's role applies with them."
+
+# --- HD[MessageHeader.destination-endpoint]: an endpoint whenever HD is sent -------
+
+[[patch]]
+map = "datatype:HD[MessageHeader.destination-endpoint]"
+match = { identifier = "HD.3", attribute = "endpoint.extension.url" }
+set = { condition = "IF HD.2 NOT VALUED" }
+reason = "MessageHeader.destination requires its endpoint. The rows before write it from HD.2 whatever HD.3 holds, so the data-absent-reason belongs where HD.2 is empty (an HD with only a namespace ID); keyed on HD.3 being empty, it left no endpoint for an HD.3 without HD.2, and gave a value and a reason for its absence to an HD.2 without HD.3."
+
+[[patch]]
+map = "datatype:HD[MessageHeader.destination-endpoint]"
+match = { identifier = "HD.3", attribute = "endpoint.extension.valueCode" }
+set = { condition = "IF HD.2 NOT VALUED" }
+reason = "The data-absent-reason's value, under the same condition as its URL."

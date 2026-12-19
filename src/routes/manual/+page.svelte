@@ -5,8 +5,8 @@
 	// A blob: URL created in the main window, as used before, is not
 	// loadable from a second webview on every platform (WebKitGTK showed an
 	// empty window).
-	import { generateManualParts, parseManualQuery } from '$lib/components/layout/helpContent';
-	import { getLocales, setLocale } from '$lib/i18n';
+	import { generateManualParts, parseManualQuery } from '#lib/components/layout/helpContent.ts';
+	import { getLocales, setLocale } from '#lib/i18n/index.ts';
 
 	const { locale, liveShortcuts } = parseManualQuery(
 		typeof location !== 'undefined' ? location.search : '',

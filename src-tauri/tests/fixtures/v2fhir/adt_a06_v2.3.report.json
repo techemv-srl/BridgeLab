@@ -1,0 +1,175 @@
+{
+  "map": "ADT_A06",
+  "message_type": "ADT^A06",
+  "not_converted": [
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Field Separator",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "|"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 2,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Encoding Characters",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "^~\\&"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 12,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Version ID",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "2.3"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "EVN",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "name": "Event Type Code",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "A06"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 2,
+        "subcomponent": 0
+      },
+      "name": "Set ID - Patient ID",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "1"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "MRG",
+        "segment_index": 3,
+        "subcomponent": 0
+      },
+      "name": "Prior Patient ID - Internal",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "777001^^^CITYHOSP^MR"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 4,
+        "repetition": 1,
+        "segment": "MRG",
+        "segment_index": 3,
+        "subcomponent": 0
+      },
+      "name": "Prior Patient ID - External",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "OUT88812"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "PV1",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Set ID - Patient Visit",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "1"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 18,
+        "repetition": 1,
+        "segment": "PV1",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Patient Type",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "IN"
+    }
+  ],
+  "notes": [
+    {
+      "code": "timezone_assumed",
+      "location": {
+        "component": 0,
+        "field": 7,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "message": "Times without a time zone (MSH-7 has none either) were read in UTC+01:00",
+      "params": {
+        "zone": "UTC+01:00"
+      },
+      "severity": "info"
+    }
+  ],
+  "stats": {
+    "deduplicated": 5,
+    "entries": 14,
+    "resources": {
+      "Device": 2,
+      "Encounter": 1,
+      "Location": 4,
+      "MessageHeader": 1,
+      "Organization": 1,
+      "Patient": 1,
+      "Practitioner": 1,
+      "Provenance": 3
+    },
+    "segments": 5
+  },
+  "version": "2.3"
+}

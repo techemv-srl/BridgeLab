@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import { trackMessage } from '$lib/stores/message-gc';
+import { trackMessage } from '#lib/stores/message-gc.ts';
 
 export interface ValidationIssue {
 	severity: 'error' | 'warning' | 'info';
@@ -46,8 +46,8 @@ export async function validateFhir(content: string): Promise<FhirValidationRepor
 	return invoke('validate_fhir', { content });
 }
 
-export async function parseFhirMessage(content: string): Promise<import('$lib/types/hl7').ParseResult> {
-	const result = await invoke<import('$lib/types/hl7').ParseResult>('parse_fhir_message', { content });
+export async function parseFhirMessage(content: string): Promise<import('#lib/types/hl7.ts').ParseResult> {
+	const result = await invoke<import('#lib/types/hl7.ts').ParseResult>('parse_fhir_message', { content });
 	trackMessage(result.message_id);
 	return result;
 }
@@ -55,6 +55,6 @@ export async function parseFhirMessage(content: string): Promise<import('$lib/ty
 export async function getFhirTreeChildren(
 	messageId: string,
 	nodeId: string,
-): Promise<import('$lib/types/hl7').TreeNode[]> {
+): Promise<import('#lib/types/hl7.ts').TreeNode[]> {
 	return invoke('get_fhir_tree_children', { messageId, nodeId });
 }

@@ -1,0 +1,169 @@
+# Corrections to constants: extension URLs, code and identifier systems,
+# codes. The importer checks every constant of the shipped data (an
+# Extension's url is a constant absolute URL and every Extension given a
+# value has one; a uri, url or canonical is an absolute URI, not a page of
+# the specification, and a system no ValueSet; a code has R4's lexical
+# form; a system is spelled one way everywhere) and fails on any finding.
+# It also compiles once without this file, and REPORT.md lists what the
+# entries here resolve. See messages.toml for the format.
+
+[[patch]]
+map = "segment:MSH[MessageHeader]"
+match = { identifier = "MSH-24", attribute = "source.endpoint.extension.url", assignment = "\"http://hl7.org/fhir/R4/extension-data-absent-reason.html\"" }
+set = { assignment = "\"http://hl7.org/fhir/StructureDefinition/data-absent-reason\"" }
+reason = "The extension URL is the address of the specification page, not the extension's canonical URL."
+
+[[patch]]
+map = "segment:MSH[MessageHeader]"
+match = { identifier = "MSH-25", attribute = "destination[1].endpoint.extension.url", assignment = "\"http://hl7.org/fhir/R4/extension-data-absent-reason.html\"" }
+set = { assignment = "\"http://hl7.org/fhir/StructureDefinition/data-absent-reason\"" }
+reason = "The extension URL is the address of the specification page, not the extension's canonical URL."
+
+[[patch]]
+map = "segment:OBX[Observation]"
+match = { identifier = "OBX-19", comments = "\"http://hl7.org/fhir/StructureDefinition/observation-analysis-date-time\"" }
+set = { assignment = "\"http://hl7.org/fhir/StructureDefinition/observation-analysis-date-time\"" }
+reason = "The extension URL is in the Comments column; without it in the Assignment, the row would write the OBX-19 time into the URL."
+
+[[patch]]
+map = "segment:OBX[Observation-Component]"
+match = { identifier = "OBX-19", attribute = "extension[1].url", comments = "\"http://hl7.org/fhir/StructureDefinition/observation-analysis-date-time\"" }
+set = { assignment = "\"http://hl7.org/fhir/StructureDefinition/observation-analysis-date-time\"" }
+reason = "The extension URL is in the Comments column; without it in the Assignment, the row would write the OBX-19 time into the URL."
+
+[[patch]]
+map = "segment:PV2[Encounter]"
+match = { identifier = "PV2-9", attribute = "extension[2].url", assignment = "\"http://hl7.org/fhir/v\\5.0/StructureDefinition/extension-Encounter.plannedEndDate\"" }
+set = { assignment = "\"http://hl7.org/fhir/5.0/StructureDefinition/extension-Encounter.plannedEndDate\"" }
+reason = "A stray backslash in the URL (v\\5.0); PV2-8's row beside it has the same extension family at 5.0."
+
+[[patch]]
+map = "datatype:CX[RelatedPerson-Mother]"
+match = { attribute = "relationship[1].coding[1].system", assignment = "\"https://hl7.org/fhir/R4/v3/RoleCode/cs.html#v3-RoleCode-_PersonalRelationshipRoleType\"" }
+set = { assignment = "\"http://terminology.hl7.org/CodeSystem/v3-RoleCode\"" }
+reason = "The system is the address of a specification page; MTH is a code of the v3 RoleCode code system, whose canonical URL this is."
+
+# --- DLN ---------------------------------------------------------------------
+
+[[patch]]
+map = "datatype:HD[MessageHeader.source-endpoint]"
+match = { identifier = "HD.3", attribute = "endpoint.extension[1].url", assignment = "\"http://hl7.org/fhir/R4/extension-data-absent-reason.html\"" }
+set = { assignment = "\"http://hl7.org/fhir/StructureDefinition/data-absent-reason\"" }
+reason = "The extension URL is the address of the specification page, not the extension's canonical URL."
+
+# --- NM ----------------------------------------------------------------------
+
+[[patch]]
+map = "datatype:XCN[PractitionerRole]"
+match = { identifier = "XCN.18", assignment = "\"http://hl7.org/fhir/R4/extension-humanname-assembly-order.html\"" }
+set = { assignment = "\"http://hl7.org/fhir/StructureDefinition/humanname-assembly-order\"" }
+reason = "The extension URL is the address of the specification page, not the extension's canonical URL."
+
+[[patch]]
+map = "datatype:XCN[Practitioner]"
+match = { identifier = "XCN.18", assignment = "\"http://hl7.org/fhir/R4/extension-humanname-assembly-order.html\"" }
+set = { assignment = "\"http://hl7.org/fhir/StructureDefinition/humanname-assembly-order\"" }
+reason = "The extension URL is the address of the specification page, not the extension's canonical URL."
+
+# --- XTN ---------------------------------------------------------------------
+
+# --- Found by the checks ------------------------------------------------------
+
+[[patch]]
+map = "segment:OBR[ServiceRequest]"
+match = { identifier = "OBR-17", attribute = "requester.extension[1].url", comments = "\"http://hl7.org/fhir/StructureDefinition/servicerequest-order-callback-phone-number\"" }
+set = { assignment = "\"http://hl7.org/fhir/StructureDefinition/servicerequest-order-callback-phone-number\"" }
+reason = "The extension URL is in the Comments column; without it in the Assignment, the row would write the callback phone number into the URL. It is the URL the guide gives the same callback number in ORC-14 (whose rows apply only when OBR-17 is empty)."
+
+[[patch]]
+map = "datatype:XCN[Patient]"
+match = { identifier = "XCN.18", assignment = "\"http://hl7.org/fhir/R4/extension-humanname-assembly-order.html\"" }
+set = { assignment = "\"http://hl7.org/fhir/StructureDefinition/humanname-assembly-order\"" }
+reason = "The extension URL is the address of the specification page, not the extension's canonical URL."
+
+[[patch]]
+map = "datatype:XCN[RelatedPerson]"
+match = { identifier = "XCN.18", assignment = "\"http://hl7.org/fhir/R4/extension-humanname-assembly-order.html\"" }
+set = { assignment = "\"http://hl7.org/fhir/StructureDefinition/humanname-assembly-order\"" }
+reason = "The extension URL is the address of the specification page, not the extension's canonical URL."
+
+[[patch]]
+map = "segment:ORC[ServiceRequest]"
+match = { identifier = "ORC-1", assignment = "\"http://terminology.hl7.org/ValueSet/v2-0119\"" }
+set = { assignment = "\"http://terminology.hl7.org/CodeSystem/v2-0119\"" }
+reason = "A ValueSet is not a code system. The R4 core's ValueSet v2-0119 includes exactly one code system, http://terminology.hl7.org/CodeSystem/v2-0119 (HL7 table 0119, order control codes), which is the system of the code."
+
+[[patch]]
+map = "segment:PID[Patient]"
+match = { identifier = "PID-19", attribute = "identifier[4].system", assignment = "\"http://hl7.org/fhir/sid/us-ssn.\"" }
+set = { assignment = "\"http://hl7.org/fhir/sid/us-ssn\"" }
+reason = "A trailing period in the system; the US Social Security number system is http://hl7.org/fhir/sid/us-ssn, as NK1-37 has it."
+
+[[drop]]
+map = "segment:PV1[Encounter]"
+match = { identifier = "PV1-11", attribute = "location[3].extension.valueCodeableConcept.coding.system" }
+reason = "The system given, http://hl7.org/fhir/ValueSet/subject-location, is a ValueSet, and one neither R4 core nor the guide defines: no code system for the location classification is known, so the coding keeps its code (temporary) without one."
+
+[[patch]]
+map = "segment:OBX[Observation]"
+line = 79
+match = { identifier = "OBX-30", assignment = "\"http://hl7.org/fhir/StructureDefinition/observation-structure-type\"" }
+set = { assignment = "\"http://terminology.hl7.org/CodeSystem/v2-0937\"" }
+reason = "The system of the sub-type code was the extension's own URL. OBX-30 (Observation Sub-Type) takes its codes from HL7 table 0937, which the guide's own chapter data names \"Observation Sub-Type, HL70937\", as OBX-29's category has table 0936."
+
+[[patch]]
+map = "segment:OBX[Observation-Component]"
+line = 81
+match = { identifier = "OBX-30", assignment = "\"http://hl7.org/fhir/StructureDefinition/observation-structure-type\"" }
+set = { assignment = "\"http://terminology.hl7.org/CodeSystem/v2-0937\"" }
+reason = "As in OBX[Observation]: OBX-30's codes come from HL7 table 0937 (Observation Sub-Type), not from the extension's URL."
+
+[[patch]]
+map = "datatype:HD[MessageHeader.source-endpoint]"
+match = { identifier = "HD.2", condition = "IF HD-3 = \"URI\"" }
+set = { assignment = "HD.2" }
+reason = "A universal ID of type URI is a URI already; \"urn:uri:\" is no URN namespace, and the prefix made an endpoint no system can use. HD[MessageHeader.destination-endpoint] writes it as it is."
+
+[[patch]]
+map = "segment:DG1[Condition]"
+match = { identifier = "DG1-19", attribute = "extension[1].url", assignment = "\"http://www.hl7.org/fhir/extension-condition-asserteddate\"" }
+set = { assignment = "\"http://hl7.org/fhir/StructureDefinition/condition-assertedDate\"" }
+reason = "Not the extension's canonical URL (a page address, in lower case): DG1[Encounter] and DG1[EpisodeOfCare] write the same date with http://hl7.org/fhir/StructureDefinition/condition-assertedDate."
+
+# --- HL7 canonical URLs are http ------------------------------------------------
+# Every canonical URL HL7 publishes (extensions, code systems, profiles) is
+# http, as the guide's other cross-version extensions are written
+# (http://hl7.org/fhir/5.0/StructureDefinition/extension-Encounter.plannedEndDate):
+# with https it names nothing a receiver knows.
+
+[[patch]]
+map = "segment:OBX[Observation]"
+match = { identifier = "OBX-5", attribute = "extension[1].url", assignment = "\"https://hl7.org/fhir/5.0/StructureDefinition/extension-Observation.valueAttachment\"" }
+expect = 2
+set = { assignment = "\"http://hl7.org/fhir/5.0/StructureDefinition/extension-Observation.valueAttachment\"" }
+reason = "https in place of http in the cross-version extension's canonical URL (the ED and the RP rows)."
+
+[[patch]]
+map = "segment:OBX[Observation-Component]"
+match = { identifier = "OBX-5", attribute = "component[each].extension[1].url", assignment = "\"https://hl7.org/fhir/5.0/StructureDefinition/extension-Observation.valueAttachment\"" }
+expect = 2
+set = { assignment = "\"http://hl7.org/fhir/5.0/StructureDefinition/extension-Observation.valueAttachment\"" }
+reason = "As in OBX[Observation]: https in place of http in the extension's canonical URL."
+
+[[patch]]
+map = "segment:SFT[Device]"
+match = { identifier = "SFT-6", attribute = "version.extension[1].url", assignment = "\"https://hl7.org/fhir/5.0/StructureDefinition/extension-Device.version.installDate\"" }
+set = { assignment = "\"http://hl7.org/fhir/5.0/StructureDefinition/extension-Device.version.installDate\"" }
+reason = "https in place of http in the cross-version extension's canonical URL."
+
+[[patch]]
+map = "datatype:ED[Attachment]"
+match = { identifier = "ED.2", attribute = "extension[1].url", assignment = "\"https://hl7.org/fhir/StructureDefinition/alternate-codes\"" }
+set = { assignment = "\"http://hl7.org/fhir/StructureDefinition/alternate-codes\"" }
+reason = "https in place of http in the extension's canonical URL, which the guide's other rows write as http://hl7.org/fhir/StructureDefinition/alternate-codes."
+
+[[patch]]
+map = "datatype:ED[DocumentReference]"
+match = { identifier = "ED.2", attribute = "content.attachment.extension[1].url", assignment = "\"https://hl7.org/fhir/StructureDefinition/alternate-codes\"" }
+set = { assignment = "\"http://hl7.org/fhir/StructureDefinition/alternate-codes\"" }
+reason = "As in ED[Attachment]: https in place of http in the extension's canonical URL."

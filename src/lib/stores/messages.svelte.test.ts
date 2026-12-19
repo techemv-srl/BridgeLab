@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { messageStore } from './messages.svelte';
-import type { ParseResult } from '$lib/types/hl7';
-import { setLocale } from '$lib/i18n';
+import type { ParseResult } from '#lib/types/hl7.ts';
+import { setLocale } from '#lib/i18n/index.ts';
 
 // The store never inspects the parse result's internals — an opaque
 // placeholder keeps these tests decoupled from the ParseResult shape.
@@ -313,5 +313,164 @@ describe('restored tabs being read', () => {
 		await failed.catch(() => {});
 		expect(messageStore.isLoading(id)).toBe(false);
 		expect(messageStore.isLoading(null)).toBe(false);
+	});
+});
+
+describe('edits the editor hands over after a pause (a large text)', () => {
+	/** Stands for the editor: the keys it holds of the tab it shows, not
+	 *  handed over yet, and how it hands them over. */
+	const editor = { pending: null as { tabId: string; text: string } | null };
+	const type = (tabId: string, text: string, changed = true) => {
+		editor.pending = { tabId, text };
+		messageStore.markEdited(tabId, changed);
+	};
+	beforeEach(() => {
+		editor.pending = null;
+		messageStore.setFlusher(() => {
+			const p = editor.pending;
+			if (!p) return false;
+			editor.pending = null;
+			messageStore.updateContent(p.tabId, p.text);
+			return true;
+		});
+	});
+	afterEach(() => messageStore.setFlusher(null));
+
+	const withList = (id: string) => messageStore.updateParseResult(id, { ...fakeParse(), list: { id: 'L1', count: 2, envelopes: 0, text_rows: 0, has_log: false, mode: 'current' } });
+
+	it('a key marks the tab modified and its list out of date at once; the text follows', () => {
+		const id = messageStore.openMessage(fakeParse(), '/a.hl7', 'MSH|old');
+		withList(id);
+		expect(messageStore.activeTab?.listStale).toBe(false);
+		type(id, 'MSH|new');
+		const tab = messageStore.activeTab!;
+		expect(tab.isModified).toBe(true);
+		expect(tab.listStale).toBe(true);
+		expect(tab.textPending).toBe(true);
+		expect(tab.content).toBe('MSH|old');
+		expect(messageStore.flushEdits()).toBe(true);
+		expect(tab.content).toBe('MSH|new');
+		expect(tab.textPending).toBe(false);
+		expect(messageStore.flushEdits()).toBe(false);
+	});
+
+	it('an undo only marks the text as waiting: it may take back a fold, which changes nothing', () => {
+		const id = messageStore.openMessage(fakeParse(), '/a.hl7', 'MSH|same');
+		withList(id);
+		type(id, 'MSH|same', false);
+		expect(messageStore.activeTab?.isModified).toBe(false);
+		expect(messageStore.activeTab?.listStale).toBe(false);
+		expect(messageStore.activeTab?.textPending).toBe(true);
+		messageStore.flushEdits();
+		expect(messageStore.activeTab?.isModified).toBe(false);
+		expect(messageStore.activeTab?.textPending).toBe(false);
+	});
+
+	it('holds: a parse of the text is current only once no key waits', () => {
+		const id = messageStore.openMessage(fakeParse(), '/a.hl7', 'MSH|one');
+		expect(messageStore.holds(id, 'MSH|one')).toBe(true);
+		type(id, 'MSH|one two');
+		// The tab still has the old text, but the editor has moved on.
+		expect(messageStore.holds(id, 'MSH|one')).toBe(false);
+		messageStore.flushEdits();
+		expect(messageStore.holds(id, 'MSH|one two')).toBe(true);
+		expect(messageStore.holds('no-such-tab', 'MSH|one two')).toBe(false);
+	});
+
+	it('a list made of the text before the waiting keys stays out of date', () => {
+		const id = messageStore.openMessage(fakeParse(), '/a.hl7', 'MSH|a');
+		type(id, 'MSH|ab');
+		withList(id);
+		expect(messageStore.activeTab?.listStale).toBe(true);
+		messageStore.setMessageList(id, { id: 'L2', count: 2, envelopes: 0, text_rows: 0, has_log: false, mode: 'whole' });
+		expect(messageStore.activeTab?.listStale).toBe(true);
+		// Nor does another message of it become the current one.
+		const tab = messageStore.activeTab!;
+		tab.messageList = { id: 'L3', count: 2, envelopes: 0, text_rows: 0, has_log: false, mode: 'current' };
+		tab.listStale = false;
+		const focus = { index: 1, line: 3, last_line: 4, col: 0, segment_lines: [0, 1] };
+		expect(messageStore.setCurrentMessage(id, 'L3', { ...fakeParse(), focus })).toBe(false);
+		// Handed over, the text is another than the list's: out of date
+		// until the next parse brings the list of this text.
+		messageStore.flushEdits();
+		expect(messageStore.activeTab?.listStale).toBe(true);
+		withList(id);
+		expect(messageStore.activeTab?.listStale).toBe(false);
+		expect(messageStore.setCurrentMessage(id, 'L1', { ...fakeParse(), focus })).toBe(true);
+	});
+
+	it('switching tabs hands the shown tab\'s keys over first, as that tab\'s', () => {
+		const a = messageStore.openMessage(fakeParse(), '/a.hl7', 'MSH|a');
+		const b = messageStore.openMessage(fakeParse(), '/b.hl7', 'MSH|b');
+		messageStore.setActiveTab(a);
+		type(a, 'MSH|a typed');
+		messageStore.setActiveTab(b);
+		expect(messageStore.tabs.find((t) => t.id === a)?.content).toBe('MSH|a typed');
+		expect(messageStore.tabs.find((t) => t.id === b)?.content).toBe('MSH|b');
+	});
+
+	it('a new tab, another file opened, or a tab closed hands the keys over first', () => {
+		const a = messageStore.openMessage(fakeParse(), '/a.hl7', 'MSH|a');
+		type(a, 'MSH|a 1');
+		messageStore.newTab();
+		expect(messageStore.tabs.find((t) => t.id === a)?.content).toBe('MSH|a 1');
+
+		messageStore.setActiveTab(a);
+		type(a, 'MSH|a 2');
+		messageStore.openMessage(fakeParse(), '/b.hl7', 'MSH|b');
+		expect(messageStore.tabs.find((t) => t.id === a)?.content).toBe('MSH|a 2');
+
+		messageStore.setActiveTab(a);
+		type(a, 'MSH|a 3');
+		// Closing another tab: the active one keeps its keys, handed over.
+		messageStore.closeTab(messageStore.tabs[1].id);
+		expect(messageStore.tabs.find((t) => t.id === a)?.content).toBe('MSH|a 3');
+	});
+
+	it('a save of the text marks the tab saved; keys typed while it was written keep it modified', () => {
+		const id = messageStore.openMessage(fakeParse(), '/a.hl7', 'MSH|a');
+		type(id, 'MSH|ab');
+		messageStore.flushEdits();
+		messageStore.markSaved(id, undefined, 'MSH|ab');
+		expect(messageStore.activeTab?.isModified).toBe(false);
+
+		type(id, 'MSH|abc');
+		messageStore.flushEdits();
+		const saved = messageStore.activeTab!.content;
+		type(id, 'MSH|abcd'); // during the write
+		messageStore.markSaved(id, undefined, saved);
+		expect(messageStore.activeTab?.isModified).toBe(true);
+		messageStore.flushEdits();
+		messageStore.markSaved(id, undefined, 'MSH|abc'); // an older write ending late
+		expect(messageStore.activeTab?.isModified).toBe(true);
+	});
+
+	it('a text replaced as a whole (reloaded from disk) has no key waiting any more', () => {
+		const id = messageStore.openMessage(fakeParse(), '/a.hl7', 'MSH|a');
+		type(id, 'MSH|ab');
+		messageStore.reloadFromDisk(id, 'MSH|disk', fakeParse(), undefined);
+		// The editor drops its keys when it shows the reloaded text.
+		editor.pending = null;
+		expect(messageStore.holds(id, 'MSH|disk')).toBe(true);
+	});
+});
+
+describe("a parse result's tree roots", () => {
+	const parsed = (n: number, id = 'm1') => ({
+		message_id: id, message_type: 'ORU^R01', format: 'HL7v2', version: '2.5', truncated_text: '', truncation_count: 0, file_size_bytes: 0, segment_count: n,
+		tree_roots: Array.from({ length: n }, (_, i) => ({ id: `seg${i}`, label: `OBX (${i})`, value_preview: `OBX|${i}`, node_type: 'segment' as const, depth: 1, has_children: true, is_truncated: false, child_count: 5 })),
+	}) as ParseResult;
+
+	// See tree-roots-state.test.ts for why, in the window's own runtime.
+	it('are kept as they came on every path that gives a tab its parse', () => {
+		const first = parsed(2);
+		const id = messageStore.openMessage(first, null, 'MSH|');
+		expect(messageStore.activeTab!.parseResult!.tree_roots[1]).toBe(first.tree_roots[1]);
+		expect(Object.getPrototypeOf(messageStore.activeTab!.parseResult!.tree_roots)).not.toBe(Array.prototype);
+		const next = parsed(3, 'm2');
+		messageStore.updateParseResult(id, next);
+		expect(messageStore.activeTab!.parseResult!.tree_roots[2]).toBe(next.tree_roots[2]);
+		expect(Object.getPrototypeOf(messageStore.activeTab!.parseResult!.tree_roots)).not.toBe(Array.prototype);
+		expect(messageStore.activeTab!.parseResult!.message_id).toBe('m2');
 	});
 });

@@ -1,11 +1,11 @@
 <script lang="ts">
-	import type { LicenseStatus } from '$lib/ipc/licensing';
-	import { getHardwareId } from '$lib/ipc/licensing';
-	import { getBuildId } from '$lib/ipc/app';
-	import { getPreference, setPreference } from '$lib/ipc/database';
-	import { t, subscribeLocale } from '$lib/i18n';
-	import { openPricing } from '$lib/licensing/pricing';
-	import { openExternal } from '$lib/page-guard';
+	import type { LicenseStatus } from '#lib/ipc/licensing.ts';
+	import { getHardwareId } from '#lib/ipc/licensing.ts';
+	import { getBuildId } from '#lib/ipc/app.ts';
+	import { getPreference, setPreference } from '#lib/ipc/database.ts';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
+	import { openPricing } from '#lib/licensing/pricing.ts';
+	import { openExternal } from '#lib/page-guard.ts';
 
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }

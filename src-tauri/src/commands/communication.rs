@@ -152,8 +152,9 @@ pub async fn mllp_send(
     // What the receiver answered, so the history can be filtered by
     // outcome: a send that reached the peer and got an AE back is "OK" at
     // the transport level and a rejection at the application level. An
-    // ACK for another message acknowledges nothing sent here: it is filed
-    // under "No ACK", not under the code it carries.
+    // ACK for another message, or an MSA-1 that is no code of table 0008
+    // (letters that only look like AA), acknowledges nothing sent here: it
+    // is filed under "No ACK", not under the code it carries.
     let ack_code = if result.reply_problem.is_some() { None } else { result.ack_code.clone() };
     let target = format!("{}:{}", host, port);
     let entry = HistoryEntry {

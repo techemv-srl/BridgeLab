@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { MessageTab } from '$lib/stores/messages.svelte';
-	import { t, subscribeLocale } from '$lib/i18n';
+	import type { MessageTab } from '#lib/stores/messages.svelte.ts';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }
 	function tr(key: string, params?: Record<string, string | number>): string { void localeVersion; return t(key, params); }

@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 
 /** A complete HL7 v2 example shipped with the app (see src-tauri/src/samples.rs). */
 export interface Sample {

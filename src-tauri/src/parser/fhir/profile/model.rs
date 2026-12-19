@@ -7,7 +7,7 @@
 //! matter rather than tens of megabytes of the parts that do not.
 
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -35,6 +35,7 @@ pub struct Profile {
     /// its package's. Not its business `version`, which an IG sets freely.
     #[serde(default)]
     pub fhir_version: String,
+    #[serde(deserialize_with = "counted::list")]
     pub elements: Vec<ProfileElement>,
 }
 
@@ -72,13 +73,13 @@ pub struct ProfileElement {
     #[serde(default)]
     pub max: Option<u32>,
     /// Allowed type codes. A choice element lists several.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "counted::list")]
     pub types: Vec<String>,
     /// Value the element is fixed to.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "counted::value")]
     pub fixed: Option<Value>,
     /// Pattern the element must match (a subset of its content).
-    #[serde(default)]
+    #[serde(default, deserialize_with = "counted::value")]
     pub pattern: Option<Value>,
     /// Short description, used in messages.
     #[serde(default)]
@@ -93,6 +94,19 @@ pub struct ProfileElement {
     /// installed before it was kept.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_max: Option<String>,
+    /// The resources a Reference may point to: the `targetProfile`
+    /// canonicals of its `Reference` type
+    /// (`http://hl7.org/fhir/StructureDefinition/Practitioner`). Empty when
+    /// the definition sets none (any resource), and in packages installed
+    /// before it was kept.
+    #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "counted::list")]
+    pub target_profiles: Vec<String>,
+    /// The value set a `required` binding holds the element to
+    /// (`http://hl7.org/fhir/ValueSet/quantity-comparator|4.0.1`). None
+    /// for weaker bindings, no binding, and packages installed before it
+    /// was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub required_binding: Option<String>,
 }
 
 impl ProfileElement {
@@ -152,7 +166,52 @@ pub struct ProfilePackage {
     pub title: String,
     #[serde(default)]
     pub fhir_version: String,
+    #[serde(deserialize_with = "counted::definitions")]
     pub profiles: Vec<Profile>,
+}
+
+/// Why a distilled package was not read.
+#[derive(Debug)]
+pub enum NotRead {
+    /// It holds more definitions than it may; it was read no further than
+    /// the first one past the limit.
+    TooManyDefinitions,
+    /// It holds more items than it may ([`Profile::item_count`]); it was
+    /// read no further than the first item past the limit.
+    TooManyItems,
+    /// It is not a distilled package's JSON.
+    Json(serde_json::Error),
+}
+
+impl ProfilePackage {
+    /// The distilled package `json` holds, read only while it holds at
+    /// most `max_definitions` definitions and `max_items` items
+    /// ([`Profile::item_count`]). Each costs memory however little it
+    /// takes on disk (32 MB of one-letter type codes, built whole, took
+    /// 500 MB; 32 MB of definitions without elements, 600 MB once
+    /// indexed), so they are counted as they are read, and reading stops at
+    /// the first one past a limit: a file refused for it never takes more
+    /// memory than one within it.
+    pub fn from_json_within(json: &[u8], max_definitions: usize, max_items: usize) -> Result<ProfilePackage, NotRead> {
+        let (read, over) = counted::within(max_definitions, max_items, || serde_json::from_slice(json));
+        match (read, over) {
+            (Ok(package), _) => Ok(package),
+            (Err(_), Some(counted::Over::Definitions)) => Err(NotRead::TooManyDefinitions),
+            (Err(_), Some(counted::Over::Items)) => Err(NotRead::TooManyItems),
+            (Err(e), None) => Err(NotRead::Json(e)),
+        }
+    }
+
+    /// Cut the texts only ever shown, the short descriptions and the
+    /// title, to [`MAX_TEXT_BYTES`], as installing a package does: a
+    /// package installed before that limit, or written by hand, loads with
+    /// them cut rather than not at all.
+    pub fn cut_shown_texts(&mut self) {
+        cut_in_place(&mut self.title);
+        for element in self.profiles.iter_mut().flat_map(|p| p.elements.iter_mut()) {
+            cut_in_place(&mut element.short);
+        }
+    }
 }
 
 /// Profiles from every installed package, indexed for lookup.
@@ -211,6 +270,8 @@ impl ProfileIndex {
         } = package;
         let profile_count = profiles.len();
 
+        // The package's definitions by canonical, in the order they come.
+        let mut added: BTreeMap<String, Vec<Profile>> = BTreeMap::new();
         for mut profile in profiles {
             if profile.fhir_version.is_empty() {
                 profile.fhir_version = fhir_version.clone();
@@ -222,13 +283,32 @@ impl ProfileIndex {
                     .entry(profile.type_name.clone())
                     .or_insert_with(|| profile.url.clone());
             }
-            let versions = self.by_url.entry(profile.url.clone()).or_default();
-            // The same version shipped by two packages is one definition;
-            // the later install replaces the earlier copy rather than
-            // sitting beside it.
-            versions.retain(|p| p.version != profile.version);
-            versions.push(profile);
-            versions.sort_by(|a, b| compare_versions(&b.version, &a.version));
+            added.entry(profile.url.clone()).or_default().push(profile);
+        }
+        // Each canonical's versions are ordered once per package, each
+        // version parsed once: ordering them again after each definition,
+        // parsing both versions at every comparison, took a minute to load
+        // a package of 20 000 versions of one canonical.
+        for (url, profiles) in added {
+            let versions = self.by_url.entry(url).or_default();
+            if versions.is_empty() {
+                *versions = profiles;
+            } else {
+                versions.extend(profiles);
+            }
+            if versions.len() < 2 {
+                continue;
+            }
+            // The same version shipped twice, by two packages or by one, is
+            // one definition: the later copy replaces the earlier rather
+            // than sitting beside it.
+            versions.reverse();
+            let mut seen = HashSet::new();
+            versions.retain(|p| seen.insert(p.version.clone()));
+            versions.reverse();
+            // Newest first; versions that rank the same keep the order they
+            // came in.
+            versions.sort_by_cached_key(|p| std::cmp::Reverse(VersionKey::parse(&p.version)));
         }
         self.packages.push(PackageSummary {
             name,
@@ -329,80 +409,138 @@ impl ProfileIndex {
     }
 }
 
-/// Order two version strings, newest last: numeric segments compare as
-/// numbers ("4.10.0" after "4.9.0"), other segments as text, and a release
-/// ranks above its own pre-release ("4.0.1" after "4.0.1-snapshot").
-fn compare_versions(a: &str, b: &str) -> Ordering {
-    let split = |s: &str| {
-        s.split(['.', '-'])
-            .map(|seg| match seg.parse::<u64>() {
-                Ok(n) => (Some(n), seg.to_string()),
-                Err(_) => (None, seg.to_string()),
-            })
-            .collect::<Vec<_>>()
-    };
-    let (a, b) = (split(a), split(b));
-    for i in 0..a.len().max(b.len()) {
-        match (a.get(i), b.get(i)) {
-            (Some(x), Some(y)) => {
-                let ord = match (&x.0, &y.0) {
-                    (Some(m), Some(n)) => m.cmp(n),
-                    _ => x.1.cmp(&y.1),
-                };
-                if ord != Ordering::Equal {
-                    return ord;
-                }
-            }
-            // "4.0.1" vs "4.0.1-snapshot": the extra segment is a
-            // pre-release tag, so the shorter one is newer. "4.0" vs
-            // "4.0.1": the extra segment is numeric, so the longer is.
-            (None, Some(extra)) => {
-                return if extra.0.is_some() { Ordering::Less } else { Ordering::Greater };
-            }
-            (Some(extra), None) => {
-                return if extra.0.is_some() { Ordering::Greater } else { Ordering::Less };
-            }
-            (None, None) => break,
-        }
+/// A version string as it is ordered, newest last: numeric segments compare
+/// as numbers ("4.10.0" after "4.9.0"), other segments as text, and a
+/// release ranks above its own pre-release ("4.0.1" after "4.0.1-snapshot").
+/// A numeric segment ranks above a text one in the same place, as a number
+/// past the end does ("4.0.1" after "4.0"): any other choice made the order
+/// circular ("4.0.1-1" before "4.0.1-snapshot" before "4.0.1" before
+/// "4.0.1-1"), and sorting a hundred or so such versions of one canonical
+/// could panic, at every start.
+#[derive(Debug, PartialEq, Eq)]
+struct VersionKey(Vec<Segment>);
+
+/// One segment of a version, between dots and dashes. Text ranks below
+/// numbers (the order of the variants).
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Segment {
+    Text(String),
+    Number(u64),
+}
+
+impl VersionKey {
+    fn parse(version: &str) -> VersionKey {
+        VersionKey(
+            version
+                .split(['.', '-'])
+                .map(|seg| seg.parse().map_or_else(|_| Segment::Text(seg.to_string()), Segment::Number))
+                .collect(),
+        )
     }
-    Ordering::Equal
+}
+
+impl Ord for VersionKey {
+    fn cmp(&self, other: &Self) -> Ordering {
+        for i in 0..self.0.len().max(other.0.len()) {
+            match (self.0.get(i), other.0.get(i)) {
+                (Some(a), Some(b)) => match a.cmp(b) {
+                    Ordering::Equal => continue,
+                    ord => return ord,
+                },
+                // "4.0.1" vs "4.0.1-snapshot": the extra segment is a
+                // pre-release tag, so the shorter one is newer. "4.0" vs
+                // "4.0.1": the extra segment is numeric, so the longer is.
+                // The end ranks between text and numbers, as a segment.
+                (None, Some(extra)) => {
+                    return if matches!(extra, Segment::Number(_)) { Ordering::Less } else { Ordering::Greater };
+                }
+                (Some(extra), None) => {
+                    return if matches!(extra, Segment::Number(_)) { Ordering::Greater } else { Ordering::Less };
+                }
+                (None, None) => break,
+            }
+        }
+        Ordering::Equal
+    }
+}
+
+impl PartialOrd for VersionKey {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+/// Order two version strings, newest last, as [`VersionKey`] does.
+#[cfg(test)]
+fn compare_versions(a: &str, b: &str) -> Ordering {
+    VersionKey::parse(a).cmp(&VersionKey::parse(b))
+}
+
+/// Longest text kept from a definition: a canonical URL, a name, an
+/// element path, a type code, a short description. Each one stays in
+/// memory for as long as its package is installed, and a URL twice more in
+/// the lookup tables. In the published packages (the R4, R4B and R5 cores,
+/// the extensions packs, the cross-version extensions, US Core, IPS and
+/// others) none is over 1 KB: identifiers stay under 120 bytes, and the
+/// longest short description has 972.
+pub const MAX_TEXT_BYTES: usize = 4 * 1024;
+
+/// An identifier in a StructureDefinition longer than [`MAX_TEXT_BYTES`].
+/// The package that holds it is refused: no real definition has one, and an
+/// identifier cut short would name something else. A short description,
+/// only ever shown in messages, is cut instead.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextTooLong {
+    /// Where it is, as FHIR names it: `url`, `element.path`…
+    pub field: &'static str,
+    /// Its length in bytes.
+    pub bytes: usize,
 }
 
 /// Distil a StructureDefinition into a [`Profile`].
 ///
-/// Returns `None` for definitions without a snapshot: the differential
-/// alone cannot be validated against without computing the snapshot, which
-/// needs the whole ancestry and is what the package publisher already did.
-pub fn from_structure_definition(sd: &Value) -> Option<Profile> {
-    let url = sd.get("url")?.as_str()?.to_string();
-    let snapshot = sd.get("snapshot")?.get("element")?.as_array()?;
+/// `Ok(None)` for definitions without a snapshot: the differential alone
+/// cannot be validated against without computing the snapshot, which needs
+/// the whole ancestry and is what the package publisher already did. `Err`
+/// for one holding an identifier (URL, name, path, code…) over
+/// [`MAX_TEXT_BYTES`], found before any of it is copied.
+pub fn from_structure_definition(sd: &Value) -> Result<Option<Profile>, TextTooLong> {
+    let (Some(url), Some(snapshot)) = (
+        sd.get("url").and_then(|v| v.as_str()),
+        sd.get("snapshot").and_then(|s| s.get("element")).and_then(|e| e.as_array()),
+    ) else {
+        return Ok(None);
+    };
+    let url = kept(url, "url")?;
 
-    let elements = snapshot
-        .iter()
-        .filter_map(element_from_json)
-        .collect::<Vec<_>>();
+    let mut elements = Vec::new();
+    for e in snapshot {
+        if let Some(element) = element_from_json(e)? {
+            elements.push(element);
+        }
+    }
     if elements.is_empty() {
-        return None;
+        return Ok(None);
     }
 
-    Some(Profile {
+    Ok(Some(Profile {
         url,
-        name: string_at(sd, "name"),
-        version: string_at(sd, "version"),
-        kind: string_at(sd, "kind"),
-        type_name: string_at(sd, "type"),
-        base: sd
-            .get("baseDefinition")
-            .and_then(|v| v.as_str())
-            .map(str::to_string),
-        derivation: string_at(sd, "derivation"),
-        fhir_version: string_at(sd, "fhirVersion"),
+        name: text_at(sd, "name", "name")?,
+        version: text_at(sd, "version", "version")?,
+        kind: text_at(sd, "kind", "kind")?,
+        type_name: text_at(sd, "type", "type")?,
+        base: optional_text_at(sd, "baseDefinition", "baseDefinition")?,
+        derivation: text_at(sd, "derivation", "derivation")?,
+        fhir_version: text_at(sd, "fhirVersion", "fhirVersion")?,
         elements,
-    })
+    }))
 }
 
-fn element_from_json(e: &Value) -> Option<ProfileElement> {
-    let path = e.get("path")?.as_str()?.to_string();
+fn element_from_json(e: &Value) -> Result<Option<ProfileElement>, TextTooLong> {
+    let Some(path) = e.get("path").and_then(|v| v.as_str()) else {
+        return Ok(None);
+    };
+    let path = kept(path, "element.path")?;
 
     let max = match e.get("max").and_then(|v| v.as_str()) {
         Some("*") => None,
@@ -410,37 +548,56 @@ fn element_from_json(e: &Value) -> Option<ProfileElement> {
         None => None,
     };
 
-    let types = e
-        .get("type")
-        .and_then(|v| v.as_array())
-        .map(|list| {
-            list.iter()
-                .filter_map(|t| t.get("code").and_then(|c| c.as_str()))
-                // FHIRPath system types appear as full URLs on primitive
-                // `value` elements; the short name is what we compare.
-                .map(|code| code.rsplit('/').next().unwrap_or(code).to_string())
-                .collect()
-        })
-        .unwrap_or_default();
+    let mut types = Vec::new();
+    for t in e.get("type").and_then(|v| v.as_array()).into_iter().flatten() {
+        if let Some(code) = t.get("code").and_then(|c| c.as_str()) {
+            // FHIRPath system types appear as full URLs on primitive
+            // `value` elements; the short name is what we compare.
+            types.push(kept(code.rsplit('/').next().unwrap_or(code), "element.type.code")?);
+        }
+    }
 
-    Some(ProfileElement {
+    Ok(Some(ProfileElement {
         path,
         min: e.get("min").and_then(|v| v.as_u64()).unwrap_or(0) as u32,
         max,
         types,
         fixed: prefixed_value(e, "fixed"),
         pattern: prefixed_value(e, "pattern"),
-        short: string_at(e, "short"),
-        slice_name: e
-            .get("sliceName")
+        short: e
+            .get("short")
             .and_then(|v| v.as_str())
-            .map(str::to_string),
+            .map(cut_to_limit)
+            .unwrap_or_default(),
+        slice_name: optional_text_at(e, "sliceName", "element.sliceName")?,
         base_max: e
             .get("base")
             .and_then(|b| b.get("max"))
             .and_then(|v| v.as_str())
-            .map(str::to_string),
-    })
+            .map(|v| kept(v, "element.base.max"))
+            .transpose()?,
+        target_profiles: reference_targets(e)?,
+        required_binding: e
+            .get("binding")
+            .filter(|b| b.get("strength").and_then(|s| s.as_str()) == Some("required"))
+            .and_then(|b| b.get("valueSet"))
+            .and_then(|v| v.as_str())
+            .map(|v| kept(v, "element.binding.valueSet"))
+            .transpose()?,
+    }))
+}
+
+/// The `targetProfile`s of an element's Reference type.
+fn reference_targets(e: &Value) -> Result<Vec<String>, TextTooLong> {
+    let Some(types) = e.get("type").and_then(|v| v.as_array()) else { return Ok(Vec::new()) };
+    types
+        .iter()
+        .filter(|t| t.get("code").and_then(|c| c.as_str()) == Some("Reference"))
+        .filter_map(|t| t.get("targetProfile").and_then(|p| p.as_array()))
+        .flatten()
+        .filter_map(|p| p.as_str())
+        .map(|p| kept(p, "element.type.targetProfile"))
+        .collect()
 }
 
 /// `fixed[x]` / `pattern[x]` carry the type in the key name.
@@ -453,17 +610,330 @@ fn prefixed_value(e: &Value, prefix: &str) -> Option<Value> {
     })
 }
 
-fn string_at(v: &Value, key: &str) -> String {
-    v.get(key)
-        .and_then(|x| x.as_str())
-        .unwrap_or_default()
-        .to_string()
+/// `text` copied, when it is no longer than [`MAX_TEXT_BYTES`].
+pub(super) fn kept(text: &str, field: &'static str) -> Result<String, TextTooLong> {
+    if text.len() > MAX_TEXT_BYTES {
+        return Err(TextTooLong { field, bytes: text.len() });
+    }
+    Ok(text.to_string())
+}
+
+/// The text at `key`, empty when there is none; `field` names it in the
+/// error.
+fn text_at(v: &Value, key: &str, field: &'static str) -> Result<String, TextTooLong> {
+    Ok(optional_text_at(v, key, field)?.unwrap_or_default())
+}
+
+fn optional_text_at(v: &Value, key: &str, field: &'static str) -> Result<Option<String>, TextTooLong> {
+    v.get(key).and_then(|x| x.as_str()).map(|text| kept(text, field)).transpose()
+}
+
+/// `text` whole when it fits in [`MAX_TEXT_BYTES`], else its start, cut at
+/// a character boundary and ended with "…" within that many bytes.
+pub fn cut_to_limit(text: &str) -> String {
+    if text.len() <= MAX_TEXT_BYTES {
+        return text.to_string();
+    }
+    let mut end = MAX_TEXT_BYTES - '…'.len_utf8();
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}…", &text[..end])
+}
+
+/// [`cut_to_limit`] on `text` itself, copying nothing when it fits.
+fn cut_in_place(text: &mut String) {
+    if text.len() > MAX_TEXT_BYTES {
+        *text = cut_to_limit(text);
+    }
+}
+
+impl Profile {
+    /// The first identifier this definition keeps over [`MAX_TEXT_BYTES`]
+    /// (a short description is cut instead, see
+    /// [`ProfilePackage::cut_shown_texts`]): none for one distilled here,
+    /// perhaps one in a distilled package written by an earlier version or
+    /// by hand.
+    pub fn text_over_limit(&self) -> Option<TextTooLong> {
+        let over = |field: &'static str, text: &str| {
+            (text.len() > MAX_TEXT_BYTES).then_some(TextTooLong { field, bytes: text.len() })
+        };
+        let header = [
+            ("url", self.url.as_str()),
+            ("name", &self.name),
+            ("version", &self.version),
+            ("kind", &self.kind),
+            ("type", &self.type_name),
+            ("baseDefinition", self.base.as_deref().unwrap_or_default()),
+            ("derivation", &self.derivation),
+            ("fhirVersion", &self.fhir_version),
+        ];
+        header.into_iter().find_map(|(field, text)| over(field, text)).or_else(|| {
+            self.elements.iter().find_map(|e| {
+                over("element.path", &e.path)
+                    .or_else(|| over("element.sliceName", e.slice_name.as_deref().unwrap_or_default()))
+                    .or_else(|| over("element.base.max", e.base_max.as_deref().unwrap_or_default()))
+                    .or_else(|| over("element.binding.valueSet", e.required_binding.as_deref().unwrap_or_default()))
+                    .or_else(|| e.types.iter().find_map(|t| over("element.type.code", t)))
+                    .or_else(|| e.target_profiles.iter().find_map(|t| over("element.type.targetProfile", t)))
+            })
+        })
+    }
+
+    /// How many things this definition holds: its elements, their types
+    /// and reference targets, and every part of their fixed values and
+    /// patterns. Each costs memory beyond its text, so the count is kept
+    /// within a limit as well as the size.
+    pub fn item_count(&self) -> usize {
+        self.elements
+            .iter()
+            .map(|e| {
+                1 + e.types.len()
+                    + e.target_profiles.len()
+                    + [&e.fixed, &e.pattern].into_iter().flatten().map(value_count).sum::<usize>()
+            })
+            .sum()
+    }
+}
+
+/// The values in a JSON tree: itself, and every item and member below it.
+fn value_count(v: &Value) -> usize {
+    1 + match v {
+        Value::Array(items) => items.iter().map(value_count).sum(),
+        Value::Object(members) => members.values().map(value_count).sum(),
+        _ => 0,
+    }
+}
+
+/// Reading the definitions of a distilled package and its items
+/// ([`Profile::item_count`]: elements, their types and reference targets,
+/// the parts of fixed values and patterns) against limits, each one as it
+/// is read; see [`ProfilePackage::from_json_within`]. Outside it they are
+/// read as usual.
+mod counted {
+    use std::cell::Cell;
+    use std::fmt;
+    use std::marker::PhantomData;
+    use std::thread::LocalKey;
+
+    use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
+    use serde_json::{Map, Number, Value};
+
+    /// The limit a package being read went past.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(super) enum Over {
+        Definitions,
+        Items,
+    }
+
+    type Left = LocalKey<Cell<Option<usize>>>;
+
+    thread_local! {
+        /// Definitions and items the package being read may still hold;
+        /// `None` while none is read against limits (the built-in core,
+        /// say).
+        static DEFINITIONS_LEFT: Cell<Option<usize>> = const { Cell::new(None) };
+        static ITEMS_LEFT: Cell<Option<usize>> = const { Cell::new(None) };
+        /// The limit one went past, if any.
+        static OVER: Cell<Option<Over>> = const { Cell::new(None) };
+    }
+
+    /// `read` with at most `max_definitions` definitions and `max_items`
+    /// items read, and the limit it stopped at, if any.
+    pub(super) fn within<T>(max_definitions: usize, max_items: usize, read: impl FnOnce() -> T) -> (T, Option<Over>) {
+        /// Puts back what was there before, however `read` ends.
+        struct Restore(Option<usize>, Option<usize>, Option<Over>);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                DEFINITIONS_LEFT.set(self.0);
+                ITEMS_LEFT.set(self.1);
+                OVER.set(self.2);
+            }
+        }
+        let _restore = Restore(
+            DEFINITIONS_LEFT.replace(Some(max_definitions)),
+            ITEMS_LEFT.replace(Some(max_items)),
+            OVER.replace(None),
+        );
+        let result = read();
+        (result, OVER.get())
+    }
+
+    /// Count one thing read against `left`: an error once there is none
+    /// left, naming the limit `over`.
+    fn spend_from<E: de::Error>(left: &'static Left, over: Over) -> Result<(), E> {
+        match left.get() {
+            None => Ok(()),
+            Some(0) => {
+                OVER.set(Some(over));
+                Err(E::custom(match over {
+                    Over::Definitions => "more definitions than a distilled package may hold",
+                    Over::Items => "more items than a distilled package may hold",
+                }))
+            }
+            Some(n) => {
+                left.set(Some(n - 1));
+                Ok(())
+            }
+        }
+    }
+
+    /// Count one item read.
+    fn spend<E: de::Error>() -> Result<(), E> {
+        spend_from(&ITEMS_LEFT, Over::Items)
+    }
+
+    /// A list whose entries each count against `left`.
+    fn counted_list<'de, D, T>(deserializer: D, left: &'static Left, over: Over) -> Result<Vec<T>, D::Error>
+    where
+        D: Deserializer<'de>,
+        T: Deserialize<'de>,
+    {
+        struct List<T>(&'static Left, Over, PhantomData<T>);
+        impl<'de, T: Deserialize<'de>> Visitor<'de> for List<T> {
+            type Value = Vec<T>;
+            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+                f.write_str("a list")
+            }
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Vec<T>, A::Error> {
+                let mut entries = Vec::new();
+                while let Some(entry) = seq.next_element()? {
+                    spend_from(self.0, self.1)?;
+                    entries.push(entry);
+                }
+                Ok(entries)
+            }
+        }
+        deserializer.deserialize_seq(List(left, over, PhantomData))
+    }
+
+    /// A package's definitions, each one counting as a definition.
+    pub(super) fn definitions<'de, D, T>(deserializer: D) -> Result<Vec<T>, D::Error>
+    where
+        D: Deserializer<'de>,
+        T: Deserialize<'de>,
+    {
+        counted_list(deserializer, &DEFINITIONS_LEFT, Over::Definitions)
+    }
+
+    /// A list (elements, type codes, reference targets), each of its
+    /// entries one item.
+    pub(super) fn list<'de, D, T>(deserializer: D) -> Result<Vec<T>, D::Error>
+    where
+        D: Deserializer<'de>,
+        T: Deserialize<'de>,
+    {
+        counted_list(deserializer, &ITEMS_LEFT, Over::Items)
+    }
+
+    /// A fixed value or pattern, each of its values one item, as
+    /// [`super::value_count`] counts them; `null` is none, as for any
+    /// `Option`.
+    pub(super) fn value<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Value>, D::Error> {
+        Ok(Option::<Counted>::deserialize(deserializer)?.map(|counted| counted.0))
+    }
+
+    /// A JSON value read as [`Value`] reads it, counting its values.
+    struct Counted(Value);
+
+    impl<'de> Deserialize<'de> for Counted {
+        fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Counted, D::Error> {
+            deserializer.deserialize_any(CountedVisitor).map(Counted)
+        }
+    }
+
+    struct CountedVisitor;
+
+    impl<'de> Visitor<'de> for CountedVisitor {
+        type Value = Value;
+
+        fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+            f.write_str("a JSON value")
+        }
+
+        fn visit_bool<E: de::Error>(self, v: bool) -> Result<Value, E> {
+            spend()?;
+            Ok(Value::Bool(v))
+        }
+
+        fn visit_i64<E: de::Error>(self, v: i64) -> Result<Value, E> {
+            spend()?;
+            Ok(Value::from(v))
+        }
+
+        fn visit_u64<E: de::Error>(self, v: u64) -> Result<Value, E> {
+            spend()?;
+            Ok(Value::from(v))
+        }
+
+        fn visit_f64<E: de::Error>(self, v: f64) -> Result<Value, E> {
+            spend()?;
+            Ok(Number::from_f64(v).map_or(Value::Null, Value::Number))
+        }
+
+        fn visit_str<E: de::Error>(self, v: &str) -> Result<Value, E> {
+            spend()?;
+            Ok(Value::String(v.to_owned()))
+        }
+
+        fn visit_string<E: de::Error>(self, v: String) -> Result<Value, E> {
+            spend()?;
+            Ok(Value::String(v))
+        }
+
+        fn visit_unit<E: de::Error>(self) -> Result<Value, E> {
+            spend()?;
+            Ok(Value::Null)
+        }
+
+        fn visit_none<E: de::Error>(self) -> Result<Value, E> {
+            self.visit_unit()
+        }
+
+        fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<Value, D::Error> {
+            Counted::deserialize(deserializer).map(|counted| counted.0)
+        }
+
+        fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Value, A::Error> {
+            let mut items = Vec::new();
+            while let Some(Counted(item)) = seq.next_element()? {
+                items.push(item);
+            }
+            spend()?;
+            Ok(Value::Array(items))
+        }
+
+        fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Value, A::Error> {
+            let mut members = Map::new();
+            while let Some((key, Counted(value))) = map.next_entry::<String, Counted>()? {
+                members.insert(key, value);
+            }
+            // A number serde_json keeps as text (its `arbitrary_precision`
+            // feature, on in this crate) comes as a map of one text member;
+            // serde_json tells it from an object when it reads that map as a
+            // `Value`. Its text is counted already: a number is one item.
+            let value = if members.len() == 1 && members.values().all(Value::is_string) {
+                serde_json::from_value(Value::Object(members)).map_err(de::Error::custom)?
+            } else {
+                Value::Object(members)
+            };
+            if value.is_object() {
+                spend()?;
+            }
+            Ok(value)
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// A definition that distils, with nothing over the limits.
+    fn distil(sd: &Value) -> Profile {
+        from_structure_definition(sd).expect("no text over the limit").expect("a snapshot")
+    }
 
     fn patient_sd() -> Value {
         json!({
@@ -492,7 +962,7 @@ mod tests {
 
     #[test]
     fn distils_a_structure_definition() {
-        let p = from_structure_definition(&patient_sd()).expect("profile");
+        let p = distil(&patient_sd());
         assert_eq!(p.url, "http://hl7.org/fhir/StructureDefinition/Patient");
         assert_eq!(p.type_name, "Patient");
         assert!(!p.is_constraint());
@@ -501,7 +971,7 @@ mod tests {
 
     #[test]
     fn reads_cardinality_including_unbounded() {
-        let p = from_structure_definition(&patient_sd()).unwrap();
+        let p = distil(&patient_sd());
         let identifier = p.elements.iter().find(|e| e.path == "Patient.identifier").unwrap();
         assert_eq!(identifier.min, 0);
         assert_eq!(identifier.max, None);
@@ -527,7 +997,7 @@ mod tests {
                 {"path": "Patient.link", "min": 0, "max": "*"}
             ]}
         });
-        let p = from_structure_definition(&sd).unwrap();
+        let p = distil(&sd);
         let repeats = |path: &str| p.elements.iter().find(|e| e.path == path).unwrap().repeats_in_base();
         assert_eq!(repeats("Patient.name"), Some(true), "narrowed to 1..1, still an array");
         assert_eq!(repeats("Patient.gender"), Some(false));
@@ -537,14 +1007,14 @@ mod tests {
 
     #[test]
     fn shortens_fhirpath_system_type_urls() {
-        let p = from_structure_definition(&patient_sd()).unwrap();
+        let p = distil(&patient_sd());
         let id = p.elements.iter().find(|e| e.path == "Patient.id").unwrap();
         assert_eq!(id.types, vec!["System.String"]);
     }
 
     #[test]
     fn choice_elements_keep_every_type_and_build_their_json_keys() {
-        let p = from_structure_definition(&patient_sd()).unwrap();
+        let p = distil(&patient_sd());
         let deceased = p.elements.iter().find(|e| e.is_choice()).unwrap();
         assert_eq!(deceased.base_name(), "deceased");
         assert_eq!(deceased.types, vec!["boolean", "dateTime"]);
@@ -564,7 +1034,7 @@ mod tests {
                 {"path": "Patient.gender", "type": [{"code": "code"}]}
             ]}
         });
-        let p = from_structure_definition(&sd).unwrap();
+        let p = distil(&sd);
         let top: Vec<&str> = p.children_of("Patient").iter().map(|e| e.path.as_str()).collect();
         assert_eq!(top, vec!["Patient.name", "Patient.gender"]);
         let nested: Vec<&str> = p
@@ -585,7 +1055,7 @@ mod tests {
                 {"path": "Observation.code", "patternCodeableConcept": {"coding": [{"code": "1234-5"}]}}
             ]}
         });
-        let p = from_structure_definition(&sd).unwrap();
+        let p = distil(&sd);
         assert_eq!(p.elements[1].fixed, Some(json!("final")));
         assert!(p.elements[2].pattern.is_some());
     }
@@ -596,7 +1066,7 @@ mod tests {
             "url": "u", "name": "n", "kind": "resource", "type": "Patient",
             "differential": { "element": [{"path": "Patient.name", "min": 1}] }
         });
-        assert!(from_structure_definition(&sd).is_none());
+        assert!(from_structure_definition(&sd).unwrap().is_none());
     }
 
     #[test]
@@ -607,7 +1077,7 @@ mod tests {
             version: "4.0.1".into(),
             title: String::new(),
             fhir_version: "4.0.1".into(),
-            profiles: vec![from_structure_definition(&patient_sd()).unwrap()],
+            profiles: vec![distil(&patient_sd())],
         });
 
         assert!(index
@@ -628,7 +1098,7 @@ mod tests {
             version: version.into(),
             title: String::new(),
             fhir_version: "4.0.1".into(),
-            profiles: sds.iter().filter_map(from_structure_definition).collect(),
+            profiles: sds.iter().map(distil).collect(),
         }
     }
 
@@ -711,6 +1181,103 @@ mod tests {
         let mut versions = vec!["4.9.0", "4.10.0", "4.0.1-snapshot", "4.0.1", "4.0"];
         versions.sort_by(|a, b| compare_versions(b, a));
         assert_eq!(versions, vec!["4.10.0", "4.9.0", "4.0.1", "4.0.1-snapshot", "4.0"]);
+    }
+
+    /// The order of versions is total, so sorting by it cannot fail. It
+    /// was circular ("4.0.1-1" before "4.0.1-snapshot" before "4.0.1"
+    /// before "4.0.1-1"), and a package with a hundred or so such versions
+    /// of one canonical made the sort panic, at every start.
+    #[test]
+    fn versions_order_totally() {
+        let versions = [
+            "4.0.1", "4.0.1-1", "4.0.1-snapshot", "4.0.1-ballot", "4.0", "4", "4.0.1.1", "1.0.0-a", "1.0.0-1",
+            "1.0.a", "1.0.1", "10", "2a", "3", "1.0", "1.00", "", "-", "18446744073709551616", "1-0",
+        ];
+        for a in versions {
+            assert_eq!(compare_versions(a, a), Ordering::Equal, "{a}");
+            for b in versions {
+                assert_eq!(compare_versions(a, b), compare_versions(b, a).reverse(), "{a} {b}");
+                for c in versions {
+                    if compare_versions(a, b) != Ordering::Greater && compare_versions(b, c) != Ordering::Greater {
+                        assert_ne!(compare_versions(a, c), Ordering::Greater, "{a} <= {b} <= {c}");
+                    }
+                }
+            }
+        }
+        // A release ranks above its pre-releases and what it extends.
+        for older in ["4.0.1-snapshot", "4.0.1-ballot", "4.0"] {
+            assert_eq!(compare_versions(older, "4.0.1"), Ordering::Less, "{older}");
+        }
+        // A number past the end ranks above the end, as "4.0.1.1" above
+        // "4.0.1", and above text in the same place.
+        assert_eq!(compare_versions("4.0.1-1", "4.0.1"), Ordering::Greater);
+        assert_eq!(compare_versions("1.0.0-a", "1.0.0-1"), Ordering::Less);
+    }
+
+    fn versioned(url: &str, version: &str) -> Profile {
+        let mut sd = patient_sd();
+        sd["url"] = json!(url);
+        sd["version"] = json!(version);
+        distil(&sd)
+    }
+
+    #[test]
+    fn mixed_pre_release_versions_of_one_canonical_load() {
+        let mut versions = Vec::new();
+        for n in 0..100 {
+            versions.extend([format!("{n}.0.1-1"), format!("{n}.0.1-snapshot"), format!("{n}.0.1")]);
+        }
+        // An order that brought the old sort to the cycle.
+        versions.sort_by_key(|v| (v.len() * 7919 + v.bytes().map(usize::from).sum::<usize>()) % 101);
+        let url = "http://acme.org/StructureDefinition/Mixed";
+        let mut index = ProfileIndex::default();
+        // One definition per package, as the canonical's versions come out
+        // of several packages, and all of them in one.
+        for v in &versions {
+            index.add_package(ProfilePackage {
+                name: format!("p{v}"),
+                version: v.clone(),
+                title: String::new(),
+                fhir_version: "4.0.1".into(),
+                profiles: vec![versioned(url, v)],
+            });
+        }
+        index.add_package(ProfilePackage {
+            name: "all".into(),
+            version: "1.0".into(),
+            title: String::new(),
+            fhir_version: "4.0.1".into(),
+            profiles: versions.iter().map(|v| versioned(url, v)).collect(),
+        });
+        assert_eq!(index.profile_count(), 300);
+        assert_eq!(index.get(url).unwrap().version, "99.0.1-1");
+        let Lookup::WrongVersion { installed } = index.lookup(&format!("{url}|none")) else { panic!() };
+        assert!(installed.windows(2).all(|w| compare_versions(&w[0], &w[1]) == Ordering::Greater));
+    }
+
+    /// Ordering a canonical's versions again after each of its definitions,
+    /// and parsing both versions at every comparison, took a minute to load
+    /// a package of 20 000 versions of one canonical, before the window
+    /// opened.
+    #[test]
+    fn many_versions_of_one_canonical_load_quickly() {
+        let url = "http://acme.org/StructureDefinition/V";
+        let profiles: Vec<Profile> = (0..20_000).map(|n| versioned(url, &format!("1.0.{n}"))).collect();
+        let package = ProfilePackage {
+            name: "many.versions".into(),
+            version: "1.0.0".into(),
+            title: String::new(),
+            fhir_version: "4.0.1".into(),
+            profiles,
+        };
+        let start = std::time::Instant::now();
+        let mut index = ProfileIndex::default();
+        index.add_package(package);
+        let took = start.elapsed();
+        assert!(took < std::time::Duration::from_secs(1), "{took:?}");
+        assert_eq!(index.profile_count(), 20_000);
+        assert_eq!(index.get(url).unwrap().version, "1.0.19999");
+        assert_eq!(index.get(&format!("{url}|1.0.7")).unwrap().version, "1.0.7");
     }
 
     #[test]

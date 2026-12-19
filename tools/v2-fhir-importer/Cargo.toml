@@ -1,0 +1,25 @@
+[package]
+name = "v2-fhir-importer"
+version = "0.1.0"
+edition = "2021"
+description = "Build-time tool: compile the HL7 v2-to-FHIR mapping spreadsheets into the JSON BridgeLab's converter embeds."
+license = "MIT"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "v2-fhir-importer"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+csv = "1"
+# The R4 core the app embeds is a gzipped JSON index; the importer reads
+# the same file to check every path against FHIR R4.
+flate2 = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+toml = "0.8"

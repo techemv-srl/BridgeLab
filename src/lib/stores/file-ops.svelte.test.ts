@@ -1,14 +1,14 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 const savedFileResult = { path: '', bytes_written: 0 };
 
-vi.mock('$lib/ipc/parser', () => ({
+vi.mock('#lib/ipc/parser.ts', () => ({
 	openFile: vi.fn(),
 	saveFile: vi.fn(async () => savedFileResult),
 	fileStat: vi.fn(async () => null),
 	canonicalPath: vi.fn(async () => null),
 }));
-vi.mock('$lib/ipc/database', () => ({
+vi.mock('#lib/ipc/database.ts', () => ({
 	getRecentFiles: vi.fn(async () => []),
 	addRecentFile: vi.fn(async () => undefined),
 	removeRecentFile: vi.fn(async () => undefined),
@@ -19,8 +19,8 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({
 	save: vi.fn(async () => null),
 }));
 
-import { openFile, saveFile, fileStat, canonicalPath } from '$lib/ipc/parser';
-import { getRecentFiles, addRecentFile, removeRecentFile, clearRecentFiles } from '$lib/ipc/database';
+import { openFile, saveFile, fileStat, canonicalPath } from '#lib/ipc/parser.ts';
+import { getRecentFiles, addRecentFile, removeRecentFile, clearRecentFiles } from '#lib/ipc/database.ts';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { fileOpsStore, sameStamp, openRefusal, isWebLink } from './file-ops.svelte';
 import { messageStore } from './messages.svelte';
@@ -116,6 +116,34 @@ describe('openPath: one file, one tab', () => {
 		expect(messageStore.activeTab?.charset).toBe('UTF-16LE');
 	});
 
+	it('opens a log read one message at a time on its first message, with no "not parsed" note', async () => {
+		const log = 'Received:\nMSH|^~\\&|A|B|C|D|1||ADT^A01|1|P|2.5\nPID|1\nReceived:\nMSH|^~\\&|A|B|C|D|1||ADT^A08|2|P|2.5\n';
+		const focus = { index: 0, line: 1, last_line: 2, col: 0, segment_lines: [0, 1] };
+		const list = { id: 'L1', count: 2, envelopes: 0, text_rows: 0, has_log: true, mode: 'current' };
+		vi.mocked(openFile).mockResolvedValue(parseResult({ full_text: log, list, focus }));
+		await fileOpsStore.openPath('/data/engine.log', () => {});
+		expect(dialogStore.active).toBeNull();
+		const tab = messageStore.activeTab!;
+		expect(tab.messageList?.mode).toBe('current');
+		expect(tab.messageFocus).toEqual(focus);
+		expect(tab.parseResult?.message_type).toBe('ADT^A01');
+		// Its first message's header cannot be read: the list says so, not a
+		// note about the whole file.
+		vi.mocked(openFile).mockResolvedValue(parseResult({
+			message_id: '', full_text: log, parse_error: 'MSH-2 is too short', parse_error_kind: 'short_header', list: { ...list, id: 'L2' }, focus,
+		}));
+		await fileOpsStore.openPath('/data/engine2.log', () => {});
+		expect(dialogStore.active).toBeNull();
+		expect(messageStore.activeTab?.parseResult).toBeNull();
+		expect(messageStore.activeTab?.messageFocus).toEqual(focus);
+		// A text read whole that does not parse still gets the note.
+		vi.mocked(openFile).mockResolvedValue(parseResult({ message_id: '', full_text: 'MSH|^~', parse_error: 'too short', list: { ...list, id: 'L3', mode: 'whole' } }));
+		const p = fileOpsStore.openPath('/data/broken.hl7', () => {});
+		await vi.waitFor(() => expect(dialogStore.active?.kind).toBe('warning'));
+		dialogStore.close(true);
+		await p;
+	});
+
 	it('keeps no second copy of the text in the parse result', async () => {
 		vi.mocked(openFile).mockResolvedValue(parseResult({ full_text: 'MSH|full' }));
 		await fileOpsStore.openPath('/data/full.hl7', () => {});
@@ -188,6 +216,58 @@ describe('saveActive', () => {
 		expect(dialogStore.active?.details).toContain('disk full');
 		dialogStore.close(true);
 		await p;
+	});
+});
+
+describe('save right after typing in a large text', () => {
+	// The editor hands a large text's keys over after a pause in typing;
+	// until then the tab holds the text before them (see editor/handoff.ts).
+	let waiting: { tabId: string; text: string } | null = null;
+	const type = (tabId: string, text: string) => {
+		waiting = { tabId, text };
+		messageStore.markEdited(tabId);
+	};
+	beforeEach(() => {
+		waiting = null;
+		messageStore.setFlusher(() => {
+			const w = waiting;
+			waiting = null;
+			if (w) messageStore.updateContent(w.tabId, w.text);
+			return !!w;
+		});
+	});
+	afterEach(() => messageStore.setFlusher(null));
+
+	it('Save writes the keys just typed, not the text as of the last pause', async () => {
+		const id = messageStore.newTab();
+		messageStore.markSaved(id, '/work/big.hl7');
+		messageStore.updateContent(id, 'MSH|before');
+		type(id, 'MSH|before and the keys just typed');
+		await fileOpsStore.saveActive();
+		expect(saveFile).toHaveBeenCalledWith({ path: '/work/big.hl7', content: 'MSH|before and the keys just typed' });
+		expect(messageStore.activeTab?.isModified).toBe(false);
+	});
+
+	it('Save As writes them too', async () => {
+		const id = messageStore.newTab();
+		messageStore.updateContent(id, 'MSH|before');
+		type(id, 'MSH|typed');
+		vi.mocked(save).mockResolvedValue('/exports/typed.hl7');
+		await fileOpsStore.saveActiveAs();
+		expect(saveFile).toHaveBeenCalledWith({ path: '/exports/typed.hl7', content: 'MSH|typed' });
+	});
+
+	it('keys typed while the file was being written leave the tab modified', async () => {
+		const id = messageStore.newTab();
+		messageStore.markSaved(id, '/work/big.hl7');
+		messageStore.updateContent(id, 'MSH|one');
+		vi.mocked(saveFile).mockImplementation(async () => {
+			type(id, 'MSH|one two');
+			return savedFileResult;
+		});
+		await fileOpsStore.saveActive();
+		expect(saveFile).toHaveBeenCalledWith({ path: '/work/big.hl7', content: 'MSH|one' });
+		expect(messageStore.activeTab?.isModified).toBe(true);
 	});
 });
 

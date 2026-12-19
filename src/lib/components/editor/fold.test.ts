@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { collapseText, expandText, tokensIn, fullToDisplayCol, displayToFullCol, describe as label, retainOnly, registrySize, searchMatcher, tokensMatching, tokenNearCaret } from './fold';
+import { describe, it, expect, vi } from 'vitest';
+import { collapseText, expandText, tokenFor, tokensIn, fullToDisplayCol, displayToFullCol, describe as label, retainOnly, registrySize, searchMatcher, tokensMatching, tokenNearCaret } from './fold';
 
 const b64 = 'QUJD'.repeat(300); // 1200 chars of base64
 const oru = [
@@ -12,7 +12,7 @@ describe('fold', () => {
 	it('collapses only the long run, keeping the field structure visible', () => {
 		const display = collapseText(oru, 'hl7v2', 100);
 		const obx = display.split('\r')[2];
-		expect(obx).toMatch(/^OBX\|1\|ED\|PDF\^Report\|\|\^application\^pdf\^Base64\^⟨Base64 · 1\.2 KB #\d+⟩\|\|\|\|\|\|F$/);
+		expect(obx).toMatch(/^OBX\|1\|ED\|PDF\^Report\|\|\^application\^pdf\^Base64\^⟨Base64 · 1\.2 KB #[0-9a-z]{6}⟩\|\|\|\|\|\|F$/);
 		expect(display.split('\r')[0]).toBe(oru.split('\r')[0]);
 	});
 
@@ -66,10 +66,57 @@ describe('fold', () => {
 		expect(expandText(shown.replace('details', 'detail'))).toBe(full.replace('details', 'detail'));
 	});
 
+	it('saves a note written like another tab\'s chip as written, not as that tab\'s field', () => {
+		// Tab A shows a patient's attachment folded. Tab C holds, in a note,
+		// the chip text such an attachment gets, for every id a session
+		// could have counted up to: none of them is A's chip.
+		const a = collapseText(oru, 'hl7v2', 100);
+		const [chip] = tokensIn(a);
+		const label = a.slice(chip.index, chip.index + chip.length).replace(/ #[0-9a-z]+⟩$/, '');
+		expect(label).toBe('⟨Base64 · 1.2 KB');
+		const guesses = Array.from({ length: 1000 }, (_, i) => `${label} #${i + 1}⟩`).join(' ');
+		const c = `MSH|^~\\&|LAB|FAC|EHR|FAC|20240101||ORU^R01|2|P|2.5\rPID|1||999||Charlie^C\rNTE|1||see ${guesses}`;
+		expect(expandText(c)).toBe(c);
+		expect(expandText(collapseText(c, 'hl7v2', 100))).toBe(c);
+	});
+
+	it('never gives a new fold the text of a chip-like note in the same message', () => {
+		// The note names, ahead of time, the chip the attachment beside it
+		// would get: the fold takes another id, and the note stays a note.
+		const noteFor = (id: string) => `NTE|1||⟨Base64 · 1.2 KB #${id}⟩`;
+		const counted = Array.from({ length: 1000 }, (_, i) => noteFor(String(i + 1))).join('\r');
+		const full = `${oru.replace('PDF^Report', 'PDF^Other')}\r${counted}`;
+		const shown = collapseText(full, 'hl7v2', 100);
+		expect(tokensIn(shown)).toHaveLength(1);
+		expect(expandText(shown)).toBe(full);
+		// Even when the random draw falls on the id the note names.
+		const named = 'k3f9a2';
+		const spy = vi.spyOn(globalThis.crypto, 'getRandomValues')
+			.mockImplementationOnce((a) => { (a as Uint32Array)[0] = parseInt(named, 36); return a; });
+		try {
+			const own = `${oru.replace('PDF^Report', 'PDF^Third').replace(b64, b64 + 'QUJD')}\r${noteFor(named)}`;
+			const folded = collapseText(own, 'hl7v2', 100);
+			expect(folded.endsWith(noteFor(named))).toBe(true);
+			expect(tokensIn(folded)).toHaveLength(1);
+			expect(tokensIn(folded)[0].id).not.toBe(named);
+			expect(expandText(folded)).toBe(own);
+		} finally {
+			spy.mockRestore();
+		}
+	});
+
+	it('draws ids at random, never counting them up', () => {
+		const ids = Array.from({ length: 20 }, (_, i) => tokensIn(collapseText(`NTE|1||${'Z'.repeat(200 + i)}`, 'hl7v2', 100))[0].id);
+		expect(new Set(ids).size).toBe(20);
+		for (const id of ids) expect(id).toMatch(/^[0-9a-z]{6}$/);
+		const numbers = ids.map((id) => parseInt(id, 36));
+		expect(numbers.slice(1).every((n, i) => n === numbers[i] + 1)).toBe(false);
+	});
+
 	it('folds long JSON strings and XML values', () => {
 		const json = `{"resourceType":"Binary","data":"${b64}"}`;
 		const dj = collapseText(json, 'json', 100);
-		expect(dj).toMatch(/"data":"⟨Base64 · 1\.2 KB #\d+⟩"/);
+		expect(dj).toMatch(/"data":"⟨Base64 · 1\.2 KB #[0-9a-z]{6}⟩"/);
 		expect(expandText(dj)).toBe(json);
 		const xml = `<Binary xmlns="http://hl7.org/fhir"><data value="${b64}"/></Binary>`;
 		const dx = collapseText(xml, 'xml', 100);
@@ -149,5 +196,67 @@ describe('tokenNearCaret', () => {
 		expect(tokenNearCaret(tokens, 0)).toBe(0);
 		expect(tokenNearCaret(tokens, line.length)).toBe(2);
 		expect(tokenNearCaret([], 3)).toBe(-1);
+	});
+});
+
+describe('collapseText for HL7 v2: the same folds as walking the text', () => {
+	/** The walk the regular expression replaced, kept as the reference:
+	 *  each line longer than the threshold split into runs at the
+	 *  delimiters, the first 8 characters of a header line kept. */
+	function byWalking(full: string, threshold: number, fold: (run: string) => string): string {
+		const header = /(?:^|[\r\n])(MSH|FHS|BHS)(.)(.)(.)(.)(.)/.exec(full);
+		const seps = new Set([header?.[2] ?? '|', header?.[3] ?? '^', header?.[4] ?? '~', header?.[6] ?? '&']);
+		return full.replace(/[^\r\n]+/g, (line) => {
+			if (line.length <= threshold) return line;
+			const keep = /^(MSH|FHS|BHS)/.test(line) ? 8 : 0;
+			let out = line.slice(0, keep);
+			let run = '';
+			const flush = () => {
+				out += run.length > threshold ? fold(run) : run;
+				run = '';
+			};
+			for (let i = keep; i < line.length; i++) {
+				if (seps.has(line[i])) {
+					flush();
+					out += line[i];
+				} else {
+					run += line[i];
+				}
+			}
+			flush();
+			return out;
+		});
+	}
+
+	/** A little pseudo-random generator, so a failure can be replayed. */
+	function rng(seed: number) {
+		return () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+	}
+
+	it('on generated messages: any delimiters, line breaks and thresholds, header lines included', () => {
+		const random = rng(7);
+		const pick = <T,>(xs: readonly T[]) => xs[Math.floor(random() * xs.length)];
+		for (let round = 0; round < 300; round++) {
+			const [fs, cs, rs, ec, ss] = pick([['|', '^', '~', '\\', '&'], ['#', '*', '~', '\\', '&'], ['|', ']', '-', '\\', '^'], ['/', '[', '~', '\\', '&']]);
+			const threshold = pick([1, 2, 3, 5, 8, 16, 100]);
+			const alphabet = `ABC xyz019\\.${fs}${cs}${rs}${ss}`;
+			const lines: string[] = [];
+			for (let l = 0; l < 1 + Math.floor(random() * 6); l++) {
+				const head = pick(['MSH', 'FHS', 'BHS', 'PID', 'OBX', '', 'MS']);
+				const isHeader = head === 'MSH' || head === 'FHS' || head === 'BHS';
+				// A later header may declare other delimiters (a log of
+				// several senders), or none it should.
+				const declared = random() < 0.5 ? `${fs}${cs}${rs}${ec}${ss}` : Array.from({ length: 5 }, () => pick([...alphabet])).join('');
+				let line = isHeader ? `${head}${declared}` : head;
+				const len = Math.floor(random() * 40);
+				for (let i = 0; i < len; i++) line += random() < 0.15 ? 'Z'.repeat(Math.floor(random() * 30)) : pick([...alphabet]);
+				lines.push(line);
+			}
+			const text = lines.join(pick(['\r', '\n', '\r\n']));
+			const folded = collapseText(text, 'hl7v2', threshold);
+			const expected = byWalking(text, threshold, tokenFor);
+			expect(folded, JSON.stringify({ text, threshold })).toBe(expected);
+			expect(expandText(folded)).toBe(text);
+		}
 	});
 });

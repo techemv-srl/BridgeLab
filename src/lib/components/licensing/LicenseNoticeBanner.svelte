@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { getPreference, setPreference } from '$lib/ipc/database';
-	import { t, subscribeLocale } from '$lib/i18n';
+	import { getPreference, setPreference } from '#lib/ipc/database.ts';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
 
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }

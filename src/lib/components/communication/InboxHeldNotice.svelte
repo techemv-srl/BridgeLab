@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { listenerStore, AUTO_OPEN_BURST, AUTO_OPEN_BYTES } from '$lib/stores/listener.svelte';
-	import { t, subscribeLocale } from '$lib/i18n';
+	import { listenerStore, AUTO_OPEN_BURST, AUTO_OPEN_BYTES } from '#lib/stores/listener.svelte.ts';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
 
 	let { onShowConsole }: { onShowConsole: () => void } = $props();
 

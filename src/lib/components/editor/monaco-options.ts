@@ -85,3 +85,36 @@ export function toMonacoOptions(o: EditorOptions) {
 		...(o.stickyScroll !== undefined && { stickyScroll: { enabled: o.stickyScroll } }),
 	};
 }
+
+/** A document longer than this (characters of the editor's text) is a
+ *  large text: the editor turns off the features below for it. */
+export const LARGE_TEXT_CHARS = 2 * 1024 * 1024;
+
+export function isLargeText(length: number): boolean {
+	return length > LARGE_TEXT_CHARS;
+}
+
+/**
+ * Features that cost, at each key or caret move, time that grows with the
+ * document, turned off for a large text. Small documents keep them.
+ *
+ * - Bracket matching: at each caret move the editor looks for the
+ *   brackets around the caret, up to 20 ms forward and 20 ms back, and in
+ *   HL7 v2, where brackets pair nothing, it rarely finds them before the
+ *   time runs out: about 80 ms per key on a text of 15 MB.
+ */
+const LARGE_TEXT = {
+	matchBrackets: 'never' as const,
+};
+
+/** What a small text gets back for each of them: the editor's defaults. */
+const NOT_LARGE = {
+	matchBrackets: 'always' as const,
+};
+
+/** The editor's options for the settings `o`, for a large text or not.
+ *  Every option a large text changes is given either way, so that one
+ *  shown after it gets its own back. */
+export function editorOptions(o: EditorOptions, large: boolean) {
+	return { ...NOT_LARGE, ...toMonacoOptions(o), ...(large ? LARGE_TEXT : {}) };
+}

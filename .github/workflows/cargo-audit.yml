@@ -1,0 +1,62 @@
+name: Rust advisories
+
+# `cargo audit` on every Cargo.lock in the repository, against the RustSec
+# advisory database. Dependabot only reports RustSec advisories that also
+# have a GitHub advisory (GHSA); this catches the others too, within a week
+# of publication. A failed run is the signal: GitHub notifies by e-mail
+# whoever last changed the schedule below.
+
+on:
+  schedule:
+    # Mondays, 05:17 UTC.
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '**/Cargo.lock'
+      - '.github/workflows/cargo-audit.yml'
+
+# Runner: GitHub-hosted by default. A repository that sets the Actions
+# variable CI_RUNNER (Settings → Secrets and variables → Actions →
+# Variables) runs this job there instead, as for CI. The public mirror
+# leaves it unset: self-hosted runners must never execute jobs a public
+# repository's pull requests can trigger.
+# The job only reads the repository.
+permissions:
+  contents: read
+
+jobs:
+  cargo-audit:
+    name: cargo audit
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+
+      - name: Install cargo-audit
+        # A self-hosted runner keeps ~/.cargo/bin between runs.
+        run: command -v cargo-audit >/dev/null || cargo install cargo-audit --locked
+
+      - name: Audit every lockfile
+        # Advisories that have no fix BridgeLab can take are ignored here by
+        # ID, each with the reason; the CHANGELOG names them too. Remove an
+        # entry as soon as its fix can be taken. Warnings (unmaintained or
+        # yanked crates) are listed in the log but do not fail the run.
+        #
+        # RUSTSEC-2026-0620, curve25519-dalek 4.1.3 through ed25519-dalek
+        # (licence signatures): the fault is in the AVX-512 backend, built
+        # only by a nightly compiler, and the fix is in 5.1, which
+        # ed25519-dalek does not use yet.
+        run: |
+          status=0
+          for lock in $(git ls-files '*Cargo.lock'); do
+            echo "::group::$lock"
+            cargo audit --file "$lock" \
+              --ignore RUSTSEC-2026-0620 \
+              || { status=1; echo "::error file=$lock::cargo audit found a vulnerability in $lock"; }
+            echo "::endgroup::"
+          done
+          exit $status

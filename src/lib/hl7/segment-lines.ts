@@ -7,6 +7,11 @@
  * segment N is not line N + 1. Every jump between tree, grid, validation
  * panel and editor goes through these helpers, which skip the same things
  * the parser does.
+ *
+ * The message the tree describes is either the whole text, or one message
+ * of a text read one message at a time (a log, a text over 16 MB), which
+ * starts on some line of the text, maybe after a log prefix on it: its
+ * `MessageFrame` places its segments on the editor's lines, for both.
  */
 
 /** A line holding only these characters is no segment (lexer.rs is_blank_byte). */
@@ -193,6 +198,93 @@ export function fieldRange(line: string, target: FieldTarget, seps: Separators, 
 	return { column: start + from + 1, length: Math.max(1, text.length) };
 }
 
+/**
+ * Where the message the tree describes is in the editor's text, segment by
+ * segment: the whole text (`wholeTextFrame`), or the current message of a
+ * text read one message at a time (`focusFrame`).
+ */
+export interface MessageFrame {
+	/** The editor line (0-based) the message starts on: 0 for the whole text. */
+	line: number;
+	/** Where its first segment starts on its line (from 0): past a log
+	 *  prefix or an MLLP start byte. 0 for the whole text, whose first
+	 *  segment is found past what the parser skips (MESSAGE_LEAD). */
+	col: number;
+	/** The line of each segment, counted from `line`. */
+	segmentLines: number[];
+	/** The line just past the message (0-based, exclusive); none for the
+	 *  whole text, which runs to its end. */
+	end?: number;
+}
+
+/** The whole text read as one message (`lines`: splitLines of it). */
+export function wholeTextFrame(lines: string[]): MessageFrame {
+	return { line: 0, col: 0, segmentLines: segmentLineIndexes(lines) };
+}
+
+/** One message of a text read one message at a time, where the backend
+ *  found it (ParseResult.focus). */
+export function focusFrame(focus: { line: number; last_line: number; col: number; segment_lines: number[] }): MessageFrame {
+	return { line: focus.line, col: focus.col, segmentLines: focus.segment_lines, end: focus.last_line + 1 };
+}
+
+/** The editor line (0-based) of segment `segmentIdx` of the frame's
+ *  message, or null past its last segment. */
+export function frameLineOfSegment(frame: MessageFrame, segmentIdx: number): number | null {
+	const rel = frame.segmentLines[segmentIdx];
+	return rel === undefined ? null : frame.line + rel;
+}
+
+/** The segment of the frame's message on editor line `lineIdx` (0-based),
+ *  or null for a line that is none of them (blank, or outside it). */
+export function frameSegmentOfLine(frame: MessageFrame, lineIdx: number): number | null {
+	const idx = frame.segmentLines.indexOf(lineIdx - frame.line);
+	return idx < 0 ? null : idx;
+}
+
+/** Where segment `segmentIdx` starts on its line: the first one after the
+ *  frame's column, the others where the line starts. */
+function frameOffset(frame: MessageFrame, segmentIdx: number): number {
+	return segmentIdx === 0 ? frame.col : 0;
+}
+
+/** The separators the frame's message declares, from the line of its
+ *  first segment (`firstLine`, as the editor has it). */
+export function frameSeparators(frame: MessageFrame, firstLine: string): Separators {
+	return separatorsOf([firstLine.slice(frame.col)]);
+}
+
+/** fieldAtColumn for segment `segmentIdx` of the frame's message, whose
+ *  editor line is `lineText`; `column` is the editor's (from 1). */
+export function frameFieldAt(frame: MessageFrame, segmentIdx: number, lineText: string, column: number, seps: Separators): FieldTarget | null {
+	const off = frameOffset(frame, segmentIdx);
+	return fieldAtColumn(lineText.slice(off), column - off, seps, segmentIdx === 0);
+}
+
+/** fieldRange for segment `segmentIdx` of the frame's message, whose
+ *  editor line is `lineText`: the column is the editor's (from 1). */
+export function frameFieldRange(frame: MessageFrame, segmentIdx: number, lineText: string, target: FieldTarget, seps: Separators): { column: number; length: number } {
+	const off = frameOffset(frame, segmentIdx);
+	const range = fieldRange(lineText.slice(off), target, seps, segmentIdx === 0);
+	return { column: range.column + off, length: range.length };
+}
+
+/** Line `n` (0-based) of `text` as the editor numbers lines (splitLines),
+ *  found without splitting the whole text: a log of tens of MB has a
+ *  million lines. The editor leaves out a byte-order mark. */
+export function lineAt(text: string, n: number): string {
+	const eol = /\r\n|\r|\n/g;
+	let start = 0;
+	for (let i = 0; i < n; i++) {
+		const m = eol.exec(text);
+		if (!m) return '';
+		start = m.index + m[0].length;
+	}
+	const m = eol.exec(text);
+	const line = text.slice(start, m ? m.index : text.length);
+	return n === 0 ? line.replace(/^\uFEFF/, '') : line;
+}
+
 /** A segment skeleton: the code and enough field separators to show the
  *  slots up to `fields`, written with the message's own separators. */
 export function segmentSkeleton(code: string, fields: number, seps: Separators): string {
@@ -209,17 +301,27 @@ export function segmentSkeleton(code: string, fields: number, seps: Separators):
  * unless the new segment is a header itself).
  */
 export function insertionLine(lines: string[], afterSegmentIdx: number | null, code: string): number {
-	const segLines = segmentLineIndexes(lines);
+	return frameInsertionLine(wholeTextFrame(lines), afterSegmentIdx, code, lines.length, lines[lines.length - 1] === '');
+}
+
+/**
+ * insertionLine for the frame's message: `lineCount` is the editor's line
+ * count, `lastLineEmpty` whether its last line is the empty one a final
+ * terminator leaves. A segment of the current message of several goes
+ * among its own segments, never past them into the next message.
+ */
+export function frameInsertionLine(frame: MessageFrame, afterSegmentIdx: number | null, code: string, lineCount: number, lastLineEmpty: boolean): number {
+	const segLines = frame.segmentLines.map((l) => frame.line + l);
 	let at: number;
 	if (afterSegmentIdx === null) {
-		at = isHeader(code) || segLines.length === 0 ? (segLines[0] ?? 0) : segLines[0] + 1;
+		at = isHeader(code) || segLines.length === 0 ? (segLines[0] ?? frame.line) : segLines[0] + 1;
 	} else {
 		const line = segLines[afterSegmentIdx];
-		at = line === undefined ? lines.length : line + 1;
+		at = line === undefined ? (frame.end ?? lineCount) : line + 1;
 	}
 	// Not after the empty line a final terminator leaves.
-	if (at >= lines.length && lines.length > 0 && lines[lines.length - 1] === '') at = lines.length - 1;
-	return Math.min(at, lines.length);
+	if (at >= lineCount && lineCount > 0 && lastLineEmpty) at = lineCount - 1;
+	return Math.min(at, lineCount);
 }
 
 /**

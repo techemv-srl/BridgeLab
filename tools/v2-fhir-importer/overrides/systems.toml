@@ -1,0 +1,22 @@
+# Systems that are namespaces, not copies of the code.
+#
+# A Coding, Identifier or Quantity system names the code system or
+# namespace the code or value belongs to: a constant, or a value a concept
+# map or data type map gives. The importer refuses a row writing it from the
+# field or component another row writes, on the same instance, to the code
+# or value, and compiles once without this file to list in REPORT.md what
+# the entries here resolve. See messages.toml for the format.
+
+# --- OBX-29 Observation Type: HL7 table 0936 ---------------------------------
+
+[[patch]]
+map = "segment:OBX[Observation]"
+match = { identifier = "OBX-29", attribute = "category[1].coding.system" }
+set = { assignment = "\"http://terminology.hl7.org/CodeSystem/v2-0936\"" }
+reason = "The row before writes OBX-29 to the category's code, and this one copied the same value into its system, making the observation type (RSLT, QC…) its own code system. OBX-29 (Observation Type, an ID) draws from HL7 table 0936, the table the guide's chapter data lists under that name, whose code system is v2-0936; the row now writes it whenever OBX-29 is valued."
+
+[[patch]]
+map = "segment:OBX[Observation-Component]"
+match = { identifier = "OBX-29", attribute = "category[1].coding.system" }
+set = { assignment = "\"http://terminology.hl7.org/CodeSystem/v2-0936\"" }
+reason = "As in OBX[Observation]: OBX-29 is the category's code, from HL7 table 0936, so its system is v2-0936 and not OBX-29 again."

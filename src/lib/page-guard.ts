@@ -16,7 +16,7 @@
  *   Ctrl+V). The app's own menus (editor, tabs, tree) are not affected.
  */
 
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 
 /** Whether reloading the page now loses work: unsaved tabs the session
  *  does not keep (restore off), or edits its autosave has not written yet
@@ -80,6 +80,11 @@ function inApp(): boolean {
  * address to copy: window.open does nothing in the webview, so every link
  * did nothing and said nothing, and sending the window itself to the link
  * replaced the app. Only in a plain browser does a new tab open instead.
+ *
+ * The backend checks the link first: web pages, phone numbers and e-mail
+ * links with recipients, a subject and a body. Anything else (an e-mail
+ * link that asks the mail client to attach a file, another scheme) is not
+ * opened, and nothing is said, as for any other kind of link.
  */
 export async function openExternal(url: string): Promise<void> {
 	if (!inApp()) {
@@ -87,8 +92,8 @@ export async function openExternal(url: string): Promise<void> {
 		return;
 	}
 	try {
-		const { openUrl } = await import('@tauri-apps/plugin-opener');
-		await openUrl(url);
+		const { invoke } = await import('@tauri-apps/api/core');
+		await invoke<boolean>('open_external', { url });
 	} catch {
 		openFailed(url);
 	}
@@ -137,8 +142,8 @@ export function installPageGuards(win: Window, open: (url: string) => void = ope
 	const onMenu = (e: MouseEvent) => {
 		e.preventDefault();
 	};
-	// Capture phase for links too, so this runs before the opener plugin's
-	// own handler, which only takes links with target="_blank".
+	// Capture phase for links too, so a handler that stops the event
+	// cannot let the webview follow the link itself.
 	const capture = { capture: true };
 	doc.addEventListener('click', onLink, capture);
 	doc.addEventListener('auxclick', onLink, capture);

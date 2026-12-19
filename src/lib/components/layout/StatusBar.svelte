@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { formatSize } from '$lib/large-content';
-	import { t, subscribeLocale } from '$lib/i18n';
+	import { formatSize } from '#lib/large-content.ts';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }
 	function tr(key: string, params?: Record<string, string | number>): string { void localeVersion; return t(key, params); }
@@ -31,6 +31,15 @@
 		onShowValidation?: () => void;
 		/** Click on the truncation badge expands all truncated fields. */
 		onExpandAll?: () => void;
+		/** Messages in the tab's text, when it holds two or more. */
+		messageCount?: number | null;
+		/** The message the caret is in (from 0), when it is in one. */
+		messageIndex?: number | null;
+		/** Click on the message count shows or hides the message list. */
+		onToggleMessages?: () => void;
+		/** The text is read one message at a time: `messageIndex` is the
+		 *  message the tree and the panels show. */
+		oneAtATime?: boolean;
 	}
 
 	let {
@@ -50,6 +59,10 @@
 		warningCount = null,
 		onShowValidation,
 		onExpandAll,
+		messageCount = null,
+		messageIndex = null,
+		onToggleMessages,
+		oneAtATime = false,
 	}: Props = $props();
 
 	/** "1 segment" / "3 segments": the key with a `.one` variant for 1. */
@@ -82,6 +95,16 @@
 		{#if segmentCount > 0}
 			<!-- A FHIR resource has elements, not segments. -->
 			<span class="status-item">{counted(format.startsWith('FHIR') ? 'status.elements' : 'status.segments', segmentCount)}</span>
+		{/if}
+		{#if messageCount !== null && messageCount > 1}
+			<button
+				class="status-item clickable"
+				data-testid="status-messages"
+				title={tr(oneAtATime ? 'list.currentHint' : 'list.statusHint')}
+				onclick={() => onToggleMessages?.()}
+			>
+				{messageIndex !== null ? tr('list.current', { index: messageIndex + 1, count: messageCount }) : counted('list.count', messageCount)}
+			</button>
 		{/if}
 		{#if truncationCount > 0}
 			<button

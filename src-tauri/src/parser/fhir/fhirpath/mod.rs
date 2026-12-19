@@ -62,6 +62,58 @@ pub struct TraceEntry {
     pub values: Vec<Value>,
 }
 
+/// A result as the FHIRPath panel receives it: each value as text, the way
+/// the engine writes it, and once.
+///
+/// The page reads a JSON number as a double: 7.30 arrived as 7.3 and
+/// 12345678901234567890.5 as 12345678901234567000. Text keeps the digits
+/// the engine has. It is compact, so a large result costs about what it
+/// did as values; the panel indents it.
+#[derive(Debug, Clone, Serialize)]
+pub struct ShownResult {
+    pub expression: String,
+    pub count: usize,
+    pub error: Option<String>,
+    /// Each result as compact JSON, numbers as written: `7.30`, `"a"`,
+    /// `{"unit":"mg","value":6.30}`.
+    pub shown: Vec<String>,
+    /// What `trace()` captured, oldest first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub trace: Vec<ShownTrace>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ShownTrace {
+    pub name: String,
+    pub count: usize,
+    /// The values captured, as one compact JSON array.
+    pub shown: String,
+}
+
+impl From<FhirPathResult> for ShownResult {
+    fn from(result: FhirPathResult) -> Self {
+        let FhirPathResult { expression, results, count, error, trace } = result;
+        ShownResult {
+            expression,
+            count,
+            error,
+            shown: results.iter().map(shown).collect(),
+            trace: trace
+                .into_iter()
+                .map(|t| ShownTrace { name: t.name, count: t.values.len(), shown: shown_all(&t.values) })
+                .collect(),
+        }
+    }
+}
+
+fn shown(v: &Value) -> String {
+    serde_json::to_string(v).unwrap_or_default()
+}
+
+fn shown_all(values: &[Value]) -> String {
+    serde_json::to_string(values).unwrap_or_default()
+}
+
 /// Evaluate a FHIRPath expression against a FHIR resource.
 ///
 /// Never panics and never returns `Err`: a parse or evaluation failure is

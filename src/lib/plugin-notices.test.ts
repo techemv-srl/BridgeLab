@@ -2,9 +2,9 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { noticeText, pluginWarnings, pluginError, capNoteText } from './plugin-notices';
-import { setLocale } from '$lib/i18n';
-import en from '$lib/i18n/en.json';
-import type { PluginInfo } from '$lib/ipc/plugins';
+import { setLocale } from '#lib/i18n/index.ts';
+import en from '#lib/i18n/en.json';
+import type { PluginInfo } from '#lib/ipc/plugins.ts';
 
 afterEach(() => setLocale('en'));
 

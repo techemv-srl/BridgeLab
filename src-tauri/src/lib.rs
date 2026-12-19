@@ -10,6 +10,7 @@
 pub mod commands;
 pub mod anonymization;
 pub mod communication;
+pub mod convert;
 pub mod database;
 pub mod licensing;
 pub mod message_store;
@@ -28,6 +29,9 @@ pub mod templates;
 pub mod test_packs;
 pub mod utils;
 pub mod validation;
+
+#[cfg(test)]
+mod capability_tests;
 
 /// Build code shown next to the version, so two builds of the same version
 /// can be told apart: the commit date and short hash (`20261117.762cc1c`),
@@ -363,6 +367,7 @@ fn watch_termination_signals(app: tauri::AppHandle) {
             }
             let db = watchdog.state::<Database>();
             watchdog.state::<commands::database::ExitSnapshot>().save_to(&db);
+            db.empty_write_ahead_log();
             std::process::exit(0);
         });
         if app.emit_to("main", "app://os-ending", ()).is_ok() {
@@ -415,21 +420,28 @@ fn request_quit(app: &tauri::AppHandle) {
 }
 
 /// App commands answer the main window only. The manual window shows
-/// static pages and needs none, but without an app manifest every command
-/// (save_file, open_file…) was callable from it; its capability grants only
-/// the opener plugin, whose commands do not come through here.
+/// static pages, but without an app manifest every command (save_file,
+/// open_file…) was callable from it. It gets the one command its links
+/// need, [`navigation::open_external`].
 #[cfg(feature = "desktop")]
 fn main_window_only<F>(handler: F) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static
 where
     F: Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static,
 {
     move |invoke| {
-        if invoke.message.webview_ref().label() != "main" {
+        if !command_answers(invoke.message.webview_ref().label(), invoke.message.command()) {
             invoke.resolver.reject("BridgeLab commands are available to the main window only");
             return true;
         }
         handler(invoke)
     }
+}
+
+/// Whether the window labelled `window` may call the app command
+/// `command` (see [`main_window_only`]).
+#[cfg(feature = "desktop")]
+fn command_answers(window: &str, command: &str) -> bool {
+    window == "main" || command == "open_external"
 }
 
 /// On macOS, installs the menu whose Quit goes through the window's close
@@ -465,6 +477,14 @@ pub fn run() {
     // startup.
     let profiles = parser::fhir::profile::ProfileRegistry::new();
     let _ = profiles.reload();
+    // One over the limits on what is kept from a package is left out; the
+    // package dialog names it too.
+    for left_out in profiles.not_loaded() {
+        eprintln!(
+            "BridgeLab: the FHIR package {} was not loaded: it is over the limits of a distilled package",
+            left_out.file
+        );
+    }
 
     let cwd = std::env::current_dir().unwrap_or_default();
     let launch_files = collect_file_args(&std::env::args_os().collect::<Vec<_>>(), &cwd);
@@ -479,13 +499,17 @@ pub fn run() {
             show_main_window(app, collect_file_args(&argv, std::path::Path::new(&cwd)));
         }))
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
+        // Links are opened through `open_external`, which checks them: the
+        // plugin's own script, which hands links to its commands, is left
+        // out, and no window may call those commands.
+        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         // The app's windows show its own pages only: a link the webview
         // follows by itself opens in the browser or mail client instead.
         .plugin(navigation::init())
-        .plugin(tauri_plugin_process::init())
+        // No updater and no process plugin: Help → Check for updates
+        // compares with the latest release and opens its page, and the app
+        // neither installs updates nor restarts itself.
         .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(MessageStore::new())
         .on_window_event(|window, event| {
             // The main window is the app: once it has closed (its close
@@ -540,6 +564,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(main_window_only(tauri::generate_handler![
+            navigation::open_external,
             commands::parser::parse_message,
             commands::parser::release_messages,
             commands::parser::get_tree_children,
@@ -549,6 +574,15 @@ pub fn run() {
             commands::parser::get_field_content,
             commands::parser::get_field_length,
             commands::parser::search_message,
+            commands::message_list::list_query,
+            commands::message_list::list_locate,
+            commands::message_list::list_cell_condition,
+            commands::message_list::list_line_map,
+            commands::message_list::list_message_text,
+            commands::message_list::list_parse_message,
+            commands::message_list::list_build,
+            commands::message_list::list_save_messages,
+            commands::message_list::list_export_csv,
             commands::fileio::open_file,
             get_launch_files,
             get_build_id,
@@ -556,6 +590,7 @@ pub fn run() {
             commands::fileio::file_stat,
             commands::fileio::canonical_path,
             commands::fileio::allow_save_with_extension,
+            commands::fileio::check_export_target,
             commands::database::get_recent_files,
             commands::database::add_recent_file,
             commands::database::remove_recent_file,
@@ -567,6 +602,7 @@ pub fn run() {
             commands::database::load_session,
             commands::database::clear_session,
             commands::database::take_database_fallback,
+            commands::database::database_in_memory,
             commands::database::set_exit_snapshot,
             commands::database::load_recovery_tabs,
             commands::database::clear_recovery_tabs,
@@ -582,6 +618,7 @@ pub fn run() {
             commands::validation::validate_fhir,
             commands::fhir_packages::fhir_packages_list,
             commands::fhir_packages::fhir_packages_reload,
+            commands::fhir_packages::fhir_packages_not_loaded,
             commands::fhir_packages::fhir_packages_install,
             commands::fhir_packages::fhir_packages_remove,
             commands::fhir_packages::fhir_packages_dir,
@@ -592,6 +629,7 @@ pub fn run() {
             commands::parser::parse_fhir_message,
             commands::parser::get_fhir_tree_children,
             commands::parser::analyze_fhir_bundle,
+            commands::convert::convert_v2_to_fhir,
             commands::parser::get_fhir_bundle_entry,
             commands::parser::evaluate_fhirpath,
             commands::parser::expand_field_inline,
@@ -685,6 +723,10 @@ pub fn run() {
                 app_handle.state::<commands::database::ExitSnapshot>().save_to(&db);
                 let counters = app_handle.state::<licensing::telemetry::UsageCounters>();
                 counters.flush(&db);
+                // The process ends without closing the database, which
+                // would have emptied its write-ahead log: empty it here,
+                // so what the run deleted or replaced is not left in it.
+                db.empty_write_ahead_log();
             }
         });
 }
@@ -693,6 +735,19 @@ pub fn run() {
 mod launch_tests {
     use super::*;
     use std::path::Path;
+
+    /// The manual window reaches its links' command and nothing else: not
+    /// the files, the listener's messages or the session.
+    #[test]
+    fn the_manual_window_may_only_open_links() {
+        for command in ["open_external", "open_file", "save_file", "get_launch_files", "load_session"] {
+            assert!(command_answers("main", command), "{command}");
+        }
+        assert!(command_answers("bridgelab-help", "open_external"));
+        for command in ["open_file", "save_file", "get_launch_files", "load_session", "start_listener"] {
+            assert!(!command_answers("bridgelab-help", command), "{command}");
+        }
+    }
 
     #[cfg(unix)]
     #[test]

@@ -10,7 +10,7 @@
 // "born {date}" only appears when PID-7 has a date. Code meanings come from
 // the HL7 tables and stay in English, as the tree shows them.
 
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 import type { FieldTarget } from './segment-lines';
 
 export interface ReadValue {
@@ -257,10 +257,14 @@ class Seg {
 		return v && shown ? [{ text: shown + (v.truncated ? '…' : ''), link: this.link(pos) }] : null;
 	}
 
-	/** Every repetition of a text field, joined. */
+	/** Every repetition of a text field, joined; one cut by the backend
+	 *  ends with '…', as a single value does (see `text`). */
 	allText(pos: number): Value {
 		const f = this.field(pos);
-		const shown = f?.repetitions.map((r) => r.text.trim()).filter(Boolean).join(' ');
+		const shown = f?.repetitions
+			.map((r) => (r.text.trim() ? r.text.trim() + (r.truncated ? '…' : '') : ''))
+			.filter(Boolean)
+			.join(' ');
 		return shown ? [{ text: shown, link: this.link(pos) }] : null;
 	}
 }

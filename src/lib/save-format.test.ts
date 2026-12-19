@@ -28,6 +28,18 @@ describe('saveFormatOf', () => {
 		expect(saveFormatOf(null, 'SH|^~\\&|typo').ext).toBe('hl7');
 		expect(saveFormatOf(null, '').ext).toBe('hl7');
 	});
+
+	it('takes an engine log for HL7 v2, whatever its lines start with', () => {
+		const msh = 'MSH|^~\\&|A|B|C|D|20240101||ADT^A01|1|P|2.5';
+		for (const prefix of ['[2026/03/02 08:00:07] [Lab In] Message 0-1 (inbound):', '{2026-03-02 08:00:07} Received:', '<134>Mar  2 08:00:07 engine:']) {
+			expect(saveFormatOf(null, `${prefix}\n${msh}\nPID|1\n`).ext, prefix).toBe('hl7');
+		}
+		expect(saveFormatOf(null, '{"resourceType":"Patient",').ext).toBe('json');
+		// JSON cut short, or a message pasted into a string by hand: no
+		// header outside its strings, so no log.
+		expect(saveFormatOf(null, '[\n  {"resourceType": "Patient", "id": "p1"},\n').ext).toBe('json');
+		expect(saveFormatOf(null, '{"resourceType": "Parameters", "parameter": [{"valueString": "MSH|^~\\&|A|B|C|D|1||ADT^A01|1|P|2.5\\rPID|1"}]}').ext).toBe('json');
+	});
 });
 
 describe('hasExtension', () => {

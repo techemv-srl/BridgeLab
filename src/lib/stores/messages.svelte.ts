@@ -1,7 +1,8 @@
-import type { ParseResult, TreeNode } from '$lib/types/hl7';
-import { t, subscribeLocale } from '$lib/i18n';
-import { baseName, samePath } from '$lib/paths';
+import type { ListInfo, MessageFocus, ParseResult, TreeNode } from '#lib/types/hl7.ts';
+import { t, subscribeLocale } from '#lib/i18n/index.ts';
+import { baseName, samePath } from '#lib/paths.ts';
 import { setLiveIds } from './message-gc';
+import type { ConversionMeta } from '#lib/convert/flow.ts';
 
 /** What a tab last knew of its file on disk (see file_stat). */
 export interface FileStamp {
@@ -10,7 +11,25 @@ export interface FileStamp {
 }
 
 /**
- * The parse result as a tab keeps it: without the texts it carries. The
+ * Rows the tabs' `$state` keeps as they are. Deep state makes a proxy, and
+ * a signal for each field, of every plain object and array read through
+ * it: a class instance is left alone. The tree's roots are replaced whole
+ * by each parse and never changed in place, and a message of 200,000
+ * short segments has 200,000 of them: read through the tab, the tree's
+ * first look at them held the window 2 to 3 seconds after every parse.
+ */
+class KeptRows<T> extends Array<T> {}
+
+/** `rows` as an array the tabs' state does not proxy (see KeptRows). */
+export function keptRows<T>(rows: T[]): T[] {
+	if (rows instanceof KeptRows) return rows;
+	Object.setPrototypeOf(rows, KeptRows.prototype);
+	return rows;
+}
+
+/**
+ * The parse result as a tab keeps it: without the texts it carries, and
+ * with its tree's roots out of the tab's deep state (see KeptRows). The
  * tab's content is the text; a second copy of a 10 MB message (open_file's
  * full_text, a FHIR resource's truncated_text) stayed in memory for as
  * long as the tab was open.
@@ -18,7 +37,9 @@ export interface FileStamp {
 export function leanResult(result: ParseResult): ParseResult | null {
 	// open_file's answer for a file that did not parse: no message.
 	if (result.parse_error) return null;
-	return { ...result, full_text: undefined, truncated_text: '' };
+	const lean = { ...result, full_text: undefined, truncated_text: '' };
+	if (Array.isArray(lean.tree_roots)) lean.tree_roots = keptRows(lean.tree_roots);
+	return lean;
 }
 
 /** A single open message tab. */
@@ -32,8 +53,15 @@ export interface MessageTab {
 	/** The file with symlinks resolved (canonical_path), when known: the
 	 *  same file opened under another spelling is this tab. */
 	realPath?: string | null;
-	/** The current editor text content */
+	/** The text: the editor's, folded runs expanded, with the document's
+	 *  own line endings. For a large text the editor hands its edits over
+	 *  after a pause in typing (see `textPending`): read it after
+	 *  `messageStore.flushEdits()` when the latest keys matter. */
 	content: string;
+	/** The editor holds edits of this tab that `content` does not have yet
+	 *  (a large text, handed over after a pause in typing, see
+	 *  editor/handoff.ts). Cleared when they are handed over. */
+	textPending?: boolean;
 	/** Parse result from Rust (null if not yet parsed) */
 	parseResult: ParseResult | null;
 	/** Whether the content has been modified since last save/parse */
@@ -72,6 +100,23 @@ export interface MessageTab {
 	 *  it was created in. Any other name (a file, a test case, a template,
 	 *  even one called "Untitled") clears it: see setLabel. */
 	labelKey?: string | null;
+	/** The list of the messages in the text, when it holds two or more:
+	 *  from the last parse, or from opening the file even when the text did
+	 *  not parse as a whole (a log that starts with a line of its own). */
+	messageList?: ListInfo | null;
+	/** The text changed after `messageList` was made: it describes an
+	 *  earlier version until the next parse. */
+	listStale?: boolean;
+	/** A text read one message at a time (`messageList.mode` is `current`):
+	 *  the message `parseResult` describes, and where it is in the text.
+	 *  Kept apart from the result: a current message whose header cannot
+	 *  be read has no parse result, and is still the current one. */
+	messageFocus?: MessageFocus | null;
+	/** A Bundle converted from an HL7 v2 message (Tools → Convert to FHIR
+	 *  R4): where it came from and the conversion's report, for the
+	 *  Conversion panel. In memory only: the session does not keep it, and
+	 *  after a restart the tab is an ordinary FHIR tab. */
+	conversion?: ConversionMeta | null;
 }
 
 /** Largest unedited file tab whose text the session stores itself. */
@@ -83,6 +128,53 @@ class MessageStore {
 	activeTabId = $state<string | null>(null);
 
 	private nextId = 1;
+
+	/** Hands the editor's waiting edits over (see `flushEdits`). */
+	private flusher: (() => boolean) | null = null;
+
+	/** Set by the host of the editor: how its waiting edits are handed
+	 *  over (they arrive through updateContent); true when there were. */
+	setFlusher(flush: (() => boolean) | null) {
+		this.flusher = flush;
+	}
+
+	/**
+	 * Bring `content` up to date with the editor: the edits of a large text
+	 * it has not handed over yet (it does so after a pause in typing) are
+	 * handed over now. Call before reading a tab's text for anything that
+	 * must see the latest keys: saving, the session, a parse, the tools,
+	 * sending, copying, comparing. Costs next to nothing when no edit is
+	 * waiting. Not from a $derived or a template: it writes the tab.
+	 * True when edits were waiting (the tab's text just changed).
+	 */
+	flushEdits(): boolean {
+		return this.flusher?.() ?? false;
+	}
+
+	/**
+	 * Tab `tabId` was edited in the editor, whose text follows after a
+	 * pause (`textPending`). `changed`: an edit that changes the text for
+	 * sure (typing, a paste): the tab is modified as of now, and its list
+	 * (made of the text before) out of date. An undo or a redo may only
+	 * take back the folding of a field, which changes nothing: the text,
+	 * once handed over, tells.
+	 */
+	markEdited(tabId: string, changed = true) {
+		const tab = this.tabs.find((t) => t.id === tabId);
+		if (!tab) return;
+		if (!tab.textPending) tab.textPending = true;
+		if (!changed) return;
+		if (!tab.isModified) tab.isModified = true;
+		if (tab.messageList && !tab.listStale) tab.listStale = true;
+	}
+
+	/** Whether tab `tabId`'s text is `value`, the latest edits included: a
+	 *  parse of `value` that returns while the editor still holds edits
+	 *  describes an earlier text. */
+	holds(tabId: string, value: string): boolean {
+		const tab = this.tabs.find((t) => t.id === tabId);
+		return !!tab && !tab.textPending && tab.content === value;
+	}
 
 	/** Reads of restored tabs' files in progress, by tab id. */
 	private loads = new Map<string, Promise<unknown>>();
@@ -145,6 +237,9 @@ class MessageStore {
 
 	/** Create a new empty tab. */
 	newTab(): string {
+		// The editor shows the new tab next: what it holds of the one shown
+		// now is handed over first.
+		this.flushEdits();
 		const id = `tab-${this.nextId++}`;
 		const tab: MessageTab = {
 			id,
@@ -165,6 +260,7 @@ class MessageStore {
 	/** Open a message in a new tab. A result with `parse_error` opens it
 	 *  unparsed (a file that is not a message BridgeLab can read). */
 	openMessage(parseResult: ParseResult, filePath: string | null, content: string, realPath: string | null = null): string {
+		this.flushEdits();
 		// Check if file is already open
 		if (filePath) {
 			const existing = this.findByPath(filePath, realPath);
@@ -188,6 +284,9 @@ class MessageStore {
 			cursorLine: 1,
 			cursorColumn: 1,
 			charset: parseResult.source_charset ?? null,
+			messageList: parseResult.list ?? null,
+			listStale: false,
+			messageFocus: parseResult.focus ?? null,
 		};
 		this.tabs.push(tab);
 		this.activeTabId = id;
@@ -202,12 +301,15 @@ class MessageStore {
 	}
 
 	/** Update the content of a tab. The same text again (the editor echoing
-	 *  Expand All, say) is not an edit. */
+	 *  Expand All, say) is not an edit. It is the tab's whole text: no edit
+	 *  is waiting any more. */
 	updateContent(tabId: string, content: string) {
 		const tab = this.tabs.find((t) => t.id === tabId);
+		if (tab?.textPending) tab.textPending = false;
 		if (tab && tab.content !== content) {
 			tab.content = content;
 			tab.isModified = true;
+			if (tab.messageList) tab.listStale = true;
 		}
 	}
 
@@ -216,10 +318,15 @@ class MessageStore {
 		const tab = this.tabs.find((t) => t.id === tabId);
 		if (tab) {
 			tab.content = content;
+			// The editor shows this text in place of its own, edits included.
+			tab.textPending = false;
 			tab.contentPending = false;
 			tab.notLoaded = false;
 			tab.parseResult = leanResult(parseResult);
 			tab.parseStale = null;
+			tab.messageList = parseResult.list ?? null;
+			tab.listStale = false;
+			tab.messageFocus = parseResult.focus ?? null;
 			tab.isModified = false;
 			tab.charset = parseResult.source_charset ?? null;
 			tab.diskStamp = stamp;
@@ -235,10 +342,14 @@ class MessageStore {
 		const tab = this.tabs.find((t) => t.id === tabId);
 		if (tab) {
 			tab.content = '';
+			tab.textPending = false;
 			tab.contentPending = true;
 			tab.notLoaded = true;
 			tab.parseResult = null;
 			tab.parseStale = null;
+			tab.messageList = null;
+			tab.listStale = false;
+			tab.messageFocus = null;
 			tab.diskStamp = undefined;
 		}
 	}
@@ -265,10 +376,58 @@ class MessageStore {
 		if (tab) {
 			tab.parseResult = leanResult(parseResult);
 			tab.parseStale = null;
+			// The parse is of the tab's text as it is now (callers check):
+			// so is the list that came with it, or the lack of one, and the
+			// message it describes when the text is read one at a time.
+			// Unless the editor holds edits made since (a large text hands
+			// them over after a pause): then the list is of the text before.
+			tab.messageList = parseResult.list ?? null;
+			tab.listStale = !!tab.textPending;
+			tab.messageFocus = parseResult.focus ?? null;
 			if (truncatedText !== undefined) {
 				tab.content = truncatedText;
+				tab.textPending = false;
+				tab.listStale = false;
 			}
 		}
+	}
+
+	/** The list of the tab's current text, made without a parse (a text
+	 *  the whole-text parse refuses); null when it holds fewer than two
+	 *  messages. */
+	setMessageList(tabId: string, list: ListInfo | null) {
+		const tab = this.tabs.find((t) => t.id === tabId);
+		if (tab) {
+			tab.messageList = list;
+			tab.listStale = !!tab.textPending;
+			// Made without a parse: no message of it is read on its own.
+			tab.messageFocus = null;
+		}
+	}
+
+	/**
+	 * Another message of list `listId` becomes the current one of a text
+	 * read one message at a time (`result`, from list_parse_message: the
+	 * caret moved to it, or it was chosen in the list). Refused (false)
+	 * when the tab no longer has that list, or its text changed since the
+	 * list was made (or edits of it wait in the editor): the message would
+	 * be of an earlier text, and its lines would not be the editor's. The
+	 * list itself stays.
+	 */
+	setCurrentMessage(tabId: string, listId: string, result: ParseResult): boolean {
+		const tab = this.tabs.find((t) => t.id === tabId);
+		if (!tab || tab.messageList?.id !== listId || tab.messageList.mode !== 'current' || tab.listStale || tab.textPending || !result.focus) return false;
+		tab.parseResult = leanResult(result);
+		tab.parseStale = null;
+		tab.messageFocus = result.focus;
+		return true;
+	}
+
+	/** The charset of the file a tab's text came from (a message opened
+	 *  from a list keeps its file's): Save As writes it back in it. */
+	setCharset(tabId: string, charset: string | null | undefined) {
+		const tab = this.tabs.find((t) => t.id === tabId);
+		if (tab) tab.charset = charset;
 	}
 
 	/** The tab's current text failed to parse (`reason`): what was parsed
@@ -288,11 +447,19 @@ class MessageStore {
 		}
 	}
 
-	/** Mark a tab as saved. */
-	markSaved(tabId: string, filePath?: string) {
+	/** The conversion tab `tabId` holds the result of (see `conversion`). */
+	setConversion(tabId: string, meta: ConversionMeta | null) {
+		const tab = this.tabs.find((t) => t.id === tabId);
+		if (tab) tab.conversion = meta;
+	}
+
+	/** Mark a tab as saved. `saved`: the text that was written; a tab
+	 *  edited while it was written (its text is another, or edits are
+	 *  waiting in the editor) stays modified. */
+	markSaved(tabId: string, filePath?: string, saved?: string) {
 		const tab = this.tabs.find((t) => t.id === tabId);
 		if (tab) {
-			tab.isModified = false;
+			if (saved === undefined || (!tab.textPending && tab.content === saved)) tab.isModified = false;
 			if (filePath) {
 				tab.filePath = filePath;
 				tab.label = baseName(filePath) || tab.label;
@@ -303,6 +470,7 @@ class MessageStore {
 
 	/** Close a tab. Returns the next active tab ID or null. */
 	closeTab(tabId: string): string | null {
+		this.flushEdits();
 		const idx = this.tabs.findIndex((t) => t.id === tabId);
 		if (idx === -1) return this.activeTabId;
 
@@ -322,18 +490,21 @@ class MessageStore {
 
 	/** Close all tabs except the specified one. */
 	closeOtherTabs(tabId: string) {
+		this.flushEdits();
 		this.tabs = this.tabs.filter((t) => t.id === tabId);
 		this.activeTabId = tabId;
 	}
 
 	/** Close all tabs. */
 	closeAllTabs() {
+		this.flushEdits();
 		this.tabs = [];
 		this.activeTabId = null;
 	}
 
 	/** Set the active tab. */
 	setActiveTab(tabId: string) {
+		if (tabId !== this.activeTabId) this.flushEdits();
 		if (this.tabs.some((t) => t.id === tabId)) {
 			this.activeTabId = tabId;
 		}
@@ -341,7 +512,8 @@ class MessageStore {
 
 	/**
 	 * Serialize the current session for persistence. Excludes parseResult
-	 * (it is re-derived from content on restore).
+	 * (it is re-derived from content on restore). The texts as handed over
+	 * so far: call flushEdits first for the latest keys of a large text.
 	 */
 	serializeSession(): Array<{
 		tab_order: number;
@@ -457,5 +629,5 @@ class MessageStore {
 
 /** Singleton message store. */
 export const messageStore = new MessageStore();
-setLiveIds(() => messageStore.tabs.map((t) => t.parseResult?.message_id));
+setLiveIds(() => messageStore.tabs.flatMap((t) => [t.parseResult?.message_id, t.messageList?.id]));
 subscribeLocale(() => messageStore.relabelForLocale());

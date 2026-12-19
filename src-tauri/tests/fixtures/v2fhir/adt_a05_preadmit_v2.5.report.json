@@ -1,0 +1,484 @@
+{
+  "map": "ADT_A05",
+  "message_type": "ADT^A05",
+  "not_converted": [
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Field Separator",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "|"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 2,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Encoding Characters",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "^~\\&"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 12,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Version ID",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "2.5"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 15,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Accept Acknowledgment Type",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "AL"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 16,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Application Acknowledgment Type",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "NE"
+    },
+    {
+      "detail": "MSH[MessageHeader]:31: the guide maps it to an extension it does not define (extension??-characterSet)",
+      "location": {
+        "component": 0,
+        "field": 18,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Character Set",
+      "reason": "ig_extension_undefined",
+      "technical": false,
+      "value": "8859/1"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "EVN",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "name": "Event Type Code",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "A05"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 3,
+        "repetition": 1,
+        "segment": "EVN",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "name": "Date/Time Planned Event",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "20261010080000"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 2,
+        "subcomponent": 0
+      },
+      "name": "Set ID - PID",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "1"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "NK1",
+        "segment_index": 3,
+        "subcomponent": 0
+      },
+      "name": "Set ID - NK1",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "1"
+    },
+    {
+      "detail": "'NET' has no translation in the guide's TelecommunicationUseCode map",
+      "location": {
+        "component": 2,
+        "field": 5,
+        "repetition": 2,
+        "segment": "NK1",
+        "segment_index": 3,
+        "subcomponent": 0
+      },
+      "name": "Phone Number: Telecommunication Use Code",
+      "reason": "vocab_miss",
+      "technical": false,
+      "value": "NET"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "NK1",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Set ID - NK1",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "2"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "PV1",
+        "segment_index": 5,
+        "subcomponent": 0
+      },
+      "name": "Set ID - PV1",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "1"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 18,
+        "repetition": 1,
+        "segment": "PV1",
+        "segment_index": 5,
+        "subcomponent": 0
+      },
+      "name": "Patient Type",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "PRE"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "AL1",
+        "segment_index": 7,
+        "subcomponent": 0
+      },
+      "name": "Set ID - AL1",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "1"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "AL1",
+        "segment_index": 8,
+        "subcomponent": 0
+      },
+      "name": "Set ID - AL1",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "2"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "DG1",
+        "segment_index": 9,
+        "subcomponent": 0
+      },
+      "name": "Set ID - DG1",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "1"
+    },
+    {
+      "detail": "DG1[Encounter] applies only \"If in context of an encounter\"",
+      "location": {
+        "component": 0,
+        "field": 6,
+        "repetition": 1,
+        "segment": "DG1",
+        "segment_index": 9,
+        "subcomponent": 0
+      },
+      "name": "Diagnosis Type",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "A"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "IN1",
+        "segment_index": 10,
+        "subcomponent": 0
+      },
+      "name": "Set ID - IN1",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "1"
+    },
+    {
+      "detail": "CWE[Identifier]:5: the guide's row cannot be used (invalidpath: [1].name: Identifier has no element \"name\")",
+      "location": {
+        "component": 2,
+        "field": 2,
+        "repetition": 1,
+        "segment": "IN1",
+        "segment_index": 10,
+        "subcomponent": 0
+      },
+      "name": "Insurance Plan ID: Text",
+      "reason": "dropped_by_quality",
+      "technical": false,
+      "value": "Servizio Sanitario Nazionale"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 3,
+        "repetition": 1,
+        "segment": "IN1",
+        "segment_index": 10,
+        "subcomponent": 0
+      },
+      "name": "Insurance Company ID",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "SSN"
+    },
+    {
+      "detail": "XON[Organization]:5: the guide maps it to an extension it does not define (extension??-nameType)",
+      "location": {
+        "component": 2,
+        "field": 4,
+        "repetition": 1,
+        "segment": "IN1",
+        "segment_index": 10,
+        "subcomponent": 0
+      },
+      "name": "Insurance Company Name: Organization Name Type Code",
+      "reason": "ig_extension_undefined",
+      "technical": false,
+      "value": "L"
+    },
+    {
+      "detail": "XON[Organization]:11 maps it only \"If organization\"",
+      "location": {
+        "component": 6,
+        "field": 4,
+        "repetition": 1,
+        "segment": "IN1",
+        "segment_index": 10,
+        "subcomponent": 1
+      },
+      "name": "Insurance Company Name: Assigning Authority",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "MEF"
+    },
+    {
+      "detail": "an identifier without its value",
+      "location": {
+        "component": 6,
+        "field": 4,
+        "repetition": 1,
+        "segment": "IN1",
+        "segment_index": 10,
+        "subcomponent": 2
+      },
+      "name": "Insurance Company Name: Assigning Authority",
+      "reason": "required_missing",
+      "technical": false,
+      "value": "2.16.840.1.113883.2.9"
+    },
+    {
+      "detail": "XON[Organization]:11 maps it only \"If organization\"",
+      "location": {
+        "component": 6,
+        "field": 4,
+        "repetition": 1,
+        "segment": "IN1",
+        "segment_index": 10,
+        "subcomponent": 3
+      },
+      "name": "Insurance Company Name: Assigning Authority",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "ISO"
+    },
+    {
+      "detail": "IN1[Coverage]:21: the guide's row cannot be used (typemismatch: subscriber(RelatedPerson): a resource with nothing to fill it (no data type map))",
+      "location": {
+        "component": 0,
+        "field": 16,
+        "repetition": 1,
+        "segment": "IN1",
+        "segment_index": 10,
+        "subcomponent": 0
+      },
+      "name": "Name Of Insured",
+      "reason": "dropped_by_quality",
+      "technical": false,
+      "value": "Rossi^Giovanni"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 18,
+        "repetition": 1,
+        "segment": "IN1",
+        "segment_index": 10,
+        "subcomponent": 0
+      },
+      "name": "Insured's Date Of Birth",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "19580611"
+    }
+  ],
+  "notes": [
+    {
+      "code": "timezone_assumed",
+      "location": {
+        "component": 0,
+        "field": 7,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "message": "Times without a time zone (MSH-7 has none either) were read in UTC+01:00",
+      "params": {
+        "zone": "UTC+01:00"
+      },
+      "severity": "info"
+    },
+    {
+      "code": "vocab_miss",
+      "location": {
+        "component": 1,
+        "field": 10,
+        "repetition": 1,
+        "segment": "PV1",
+        "segment_index": 5,
+        "subcomponent": 0
+      },
+      "message": "'ORT' has no translation in the guide's HospitalService map and the message names no coding system for it: it is kept as sent, without a system",
+      "params": {
+        "code": "ORT",
+        "map": "HospitalService"
+      },
+      "severity": "info"
+    },
+    {
+      "code": "required_fallback",
+      "location": {
+        "component": 0,
+        "field": 0,
+        "repetition": 0,
+        "segment": "IN1",
+        "segment_index": 10,
+        "subcomponent": 0
+      },
+      "message": "Coverage.status is required and the message gives no value for it that FHIR can use: set to 'active'",
+      "params": {
+        "element": "status",
+        "resource": "Coverage",
+        "value": "active"
+      },
+      "severity": "warning"
+    }
+  ],
+  "stats": {
+    "deduplicated": 4,
+    "entries": 19,
+    "resources": {
+      "AllergyIntolerance": 2,
+      "Condition": 1,
+      "Coverage": 1,
+      "Device": 2,
+      "Encounter": 1,
+      "Location": 2,
+      "MessageHeader": 1,
+      "Organization": 2,
+      "Patient": 1,
+      "Practitioner": 1,
+      "Provenance": 3,
+      "RelatedPerson": 2
+    },
+    "segments": 11
+  },
+  "version": "2.5"
+}

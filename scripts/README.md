@@ -17,6 +17,44 @@ file).
 node scripts/gen-license-bundle.mjs
 ```
 
+## `fetch-v2-to-fhir.sh` and `refresh-v2-to-fhir-maps.sh`
+
+The HL7 v2 to FHIR R4 converter's data is compiled from the mapping tables
+of the HL7 v2-to-FHIR implementation guide by `tools/v2-fhir-importer`.
+`fetch-v2-to-fhir.sh` downloads the guide's repository at the pinned commit
+into the gitignored `.v2-to-fhir/` and checks the content of its mapping
+files; `refresh-v2-to-fhir-maps.sh` fetches them if needed and runs the
+importer, which rewrites `src-tauri/resources/v2-to-fhir/` and
+`tools/v2-fhir-importer/REPORT.md`. With `--check` it only reports whether
+those are up to date.
+
+```bash
+./scripts/refresh-v2-to-fhir-maps.sh
+./scripts/refresh-v2-to-fhir-maps.sh --check
+```
+
+## `make-message-log.mjs`
+
+Writes a synthetic file of many HL7 v2 messages in the layouts interface
+engines produce, for trying the message list on large files without real
+logs (which must not go into the repository): plain files with CR, LF or
+CR LF, an MLLP capture, an FHS/BHS batch, messages with different
+delimiters, and logs in the style of Mirth Connect, Rhapsody, Cloverleaf
+and Iguana. The content is made up and fixed by `--seed`. Node 18 or
+later, no dependencies.
+
+```bash
+# 50,000 messages, about 64 MB
+node scripts/make-message-log.mjs --mode cr --count 50000 --out /tmp/big.hl7
+# a log with the message after a time stamp, up to 20 MB
+node scripts/make-message-log.mjs --mode mirth --size 20M --out /tmp/mirth.log
+node scripts/make-message-log.mjs --help    # every mode, and what it rests on
+```
+
+The Mirth layout follows the log4j pattern Mirth Connect documents; the
+Rhapsody and Iguana ones are assumptions, the Cloverleaf one is its
+newline-separated file protocol. Write the files outside the repository.
+
 ## `test_plan_to_excel.py`
 
 Export the TEST_PLAN.md file to a formatted Excel workbook.

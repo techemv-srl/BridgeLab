@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { evaluateFhirPath, type FhirPathResult } from '$lib/ipc/fhirpath';
-	import { parseUpgradeError } from '$lib/ipc/licensing';
-	import { t, subscribeLocale } from '$lib/i18n';
+	import { evaluateFhirPath, type FhirPathResult } from '#lib/ipc/fhirpath.ts';
+	import { indentJson } from '#lib/fhirpath-shown.ts';
+	import { parseUpgradeError } from '#lib/ipc/licensing.ts';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }
 	function tr(key: string, params?: Record<string, string | number>): string { void localeVersion; return t(key, params); }
@@ -45,7 +46,7 @@
 		} catch (e) {
 			const up = parseUpgradeError(e);
 			result = {
-				expression, results: [], count: 0,
+				expression, shown: [], count: 0,
 				error: up ? t('upgrade.required', { tier: up.tier }) : String(e),
 			};
 		}
@@ -64,12 +65,6 @@
 		evaluate();
 	}
 
-	function formatResult(val: unknown): string {
-		if (val === null || val === undefined) return 'null';
-		if (typeof val === 'string') return JSON.stringify(val);
-		if (typeof val === 'number' || typeof val === 'boolean') return String(val);
-		return JSON.stringify(val, null, 2);
-	}
 </script>
 
 <div class="fp-panel">
@@ -127,10 +122,10 @@
 					<div class="result-empty">{tr('fp.noResults')}</div>
 				{:else}
 					<div class="result-list">
-						{#each result.results as val, i}
+						{#each result.shown as text, i}
 							<div class="result-item">
 								<span class="result-idx">[{i}]</span>
-								<pre class="result-value">{formatResult(val)}</pre>
+								<pre class="result-value">{indentJson(text)}</pre>
 							</div>
 						{/each}
 					</div>
@@ -142,8 +137,8 @@
 						{#each result.trace as entry}
 							<div class="trace-entry">
 								<span class="trace-name">{entry.name}</span>
-								<span class="trace-count">{entry.values.length}</span>
-								<pre class="trace-values">{formatResult(entry.values)}</pre>
+								<span class="trace-count">{entry.count}</span>
+								<pre class="trace-values">{indentJson(entry.shown)}</pre>
 							</div>
 						{/each}
 					</div>

@@ -1,0 +1,39 @@
+# OBX-5's data type map by OBX-2.
+#
+# OBX-2 says which v2 data type OBX-5 holds; a row reading OBX-5 under a
+# condition that fixes OBX-2 must apply that type's data type map. The
+# importer refuses any other, and compiles once without this file to list
+# in REPORT.md what the entries here resolve. See messages.toml for the
+# format.
+
+[[patch]]
+map = "segment:OBX[Observation]"
+match = { identifier = "OBX-5", condition = "IF OBX-2 EQUALS \"RP\"", attribute = "extension[1].valueAttachment", datatype_map = "ED[Attachment]" }
+set = { datatype_map = "RP[Attachment]" }
+reason = "An RP value is a reference pointer: RP[Attachment] puts its pointer in Attachment.url and its type and subtype in contentType. ED[Attachment] would read the pointer as encapsulated data and the application id as a subtype, and lose the URL. OBX[Observation-Component] already applies RP[Attachment] here."
+
+[[patch]]
+map = "segment:OBX[Observation]"
+match = { identifier = "OBX-5", condition = "IF OBX-2 IN (\"DTM\", \"DT\")", attribute = "valueDateTime" }
+set = { condition = "IF OBX-2 IN (\"DTM\", \"DT\", \"TS\")" }
+reason = "TS (time stamp) is the OBX value type for a date and time up to v2.5, when DTM replaced it; its first component is the DTM. The guide maps from v2.9 and lists only DTM and DT, so a TS result had no value."
+
+[[patch]]
+map = "segment:OBX[Observation-Component]"
+match = { identifier = "OBX-5", condition = "IF OBX-2 IN (\"DTM\", \"DT\")", attribute = "component[each].valueDateTime" }
+set = { condition = "IF OBX-2 IN (\"DTM\", \"DT\", \"TS\")" }
+reason = "TS (time stamp) is the OBX value type for a date and time up to v2.5, when DTM replaced it; its first component is the DTM. The guide maps from v2.9 and lists only DTM and DT, so a TS result had no value."
+
+[[patch]]
+map = "segment:OBX[Observation]"
+match = { identifier = "OBX-5", condition = "IF OBX-2 EQUALS \"ED\" AND IF OBX-5.4 EQUALS \"Base64\"" }
+expect = 2
+set = { condition = "IF OBX-2 EQUALS \"ED\" AND OBX-5.4 IN (\"Base64\", \"BASE64\", \"base64\", \"Hex\", \"HEX\", \"hex\", \"A\")" }
+reason = "ED.4 names the encoding of ED.5 (HL7 table 0299: A, Hex, Base64); ED[Attachment] asks the converter to turn A and Hex into base64, which it does, so an ED value in either is converted too, not only one already in base64. The names are also taken in upper and lower case, as senders write them (BASE64): the encoding they name is the same, and the converter reads them so."
+
+[[patch]]
+map = "segment:OBX[Observation-Component]"
+match = { identifier = "OBX-5", condition = "IF OBX-2 EQUALS \"ED\" AND IF OBX-5.4 EQUALS \"Base64\"" }
+expect = 3
+set = { condition = "IF OBX-2 EQUALS \"ED\" AND OBX-5.4 IN (\"Base64\", \"BASE64\", \"base64\", \"Hex\", \"HEX\", \"hex\", \"A\")" }
+reason = "As in OBX[Observation]: the converter turns ED.5 in A or Hex into base64 as ED[Attachment] asks, so the rows apply to all three encodings, in the spellings senders use."

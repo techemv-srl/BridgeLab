@@ -1,0 +1,508 @@
+{
+  "resourceType": "Bundle",
+  "id": "294b7c8e-555d-8d26-852b-64402b6b1257",
+  "identifier": {
+    "value": "L0509"
+  },
+  "type": "message",
+  "timestamp": "2026-10-09T10:15:00+02:00",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:4fe9c723-3ed7-85e3-b8a0-fe0a3a7b0998",
+      "resource": {
+        "resourceType": "MessageHeader",
+        "id": "4fe9c723-3ed7-85e3-b8a0-fe0a3a7b0998",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0103",
+              "code": "P",
+              "display": "Production"
+            }
+          ]
+        },
+        "eventCoding": {
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0003",
+          "code": "R01",
+          "display": "ORU^R01^ORU_R01"
+        },
+        "destination": [
+          {
+            "name": "HIS",
+            "target": {
+              "reference": "urn:uuid:46b946e5-34e7-88b9-915e-10d2d3aee0bc"
+            },
+            "_endpoint": {
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                  "valueCode": "unknown"
+                }
+              ]
+            },
+            "receiver": {
+              "reference": "urn:uuid:fb2c9c98-a294-8937-abd9-ef6199a09883"
+            }
+          }
+        ],
+        "sender": {
+          "reference": "urn:uuid:a774bc2d-0722-8a14-bb01-b841b0495ef4"
+        },
+        "source": {
+          "name": "LIS",
+          "_endpoint": {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                "valueCode": "unknown"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:a774bc2d-0722-8a14-bb01-b841b0495ef4",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "a774bc2d-0722-8a14-bb01-b841b0495ef4",
+        "identifier": [
+          {
+            "value": "LAB"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:46b946e5-34e7-88b9-915e-10d2d3aee0bc",
+      "resource": {
+        "resourceType": "Device",
+        "id": "46b946e5-34e7-88b9-915e-10d2d3aee0bc",
+        "identifier": [
+          {
+            "value": "HIS"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:fb2c9c98-a294-8937-abd9-ef6199a09883",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "fb2c9c98-a294-8937-abd9-ef6199a09883",
+        "identifier": [
+          {
+            "value": "RGH"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:20e4a37e-9c3c-81dd-92e1-be28f356f507",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "20e4a37e-9c3c-81dd-92e1-be28f356f507",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "L0509"
+            }
+          },
+          {
+            "reference": "urn:uuid:4fe9c723-3ed7-85e3-b8a0-fe0a3a7b0998"
+          }
+        ],
+        "occurredDateTime": "2026-10-09T10:15:00+02:00",
+        "recorded": "2026-10-09T10:15:00+02:00",
+        "activity": {
+          "coding": [
+            {
+              "display": "message - ORU^R01^ORU_R01"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "author"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:a774bc2d-0722-8a14-bb01-b841b0495ef4"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:72ecf32c-3948-84dd-9786-31370e2f1952",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "72ecf32c-3948-84dd-9786-31370e2f1952",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "L0509"
+            }
+          }
+        ],
+        "recorded": "2026-12-17T10:00:00+01:00",
+        "policy": [
+          "http://hl7.org/fhir/uv/v2mappings/ImplementationGuide/hl7.fhir.uv.v2mappings|1.0.0"
+        ],
+        "activity": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/uv/v2mappings/CodeSystem/provenance-activity-type-v2-to-fhir",
+              "code": "v2-fhir-transformation"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "assembler"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:32c60607-5148-8e26-94e6-fe5a262aa3c6"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:32c60607-5148-8e26-94e6-fe5a262aa3c6",
+      "resource": {
+        "resourceType": "Device",
+        "id": "32c60607-5148-8e26-94e6-fe5a262aa3c6",
+        "manufacturer": "TECHEMV SRL",
+        "deviceName": [
+          {
+            "name": "BridgeLab",
+            "type": "manufacturer-name"
+          }
+        ],
+        "version": [
+          {
+            "value": "2.2.0"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:a3b5810d-9cf2-8a37-9c40-ab7482abacfa",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "a3b5810d-9cf2-8a37-9c40-ab7482abacfa",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "MR",
+                  "display": "Medical record number"
+                }
+              ]
+            },
+            "value": "MRN900900",
+            "assigner": {
+              "reference": "urn:uuid:fb2c9c98-a294-8937-abd9-ef6199a09883"
+            }
+          }
+        ],
+        "name": [
+          {
+            "family": "Fontana",
+            "given": [
+              "Irene"
+            ]
+          }
+        ],
+        "gender": "female",
+        "birthDate": "1983-02-14"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:9ea6ab60-0fd6-8d25-addb-b167b0ee224c",
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "9ea6ab60-0fd6-8d25-addb-b167b0ee224c",
+        "status": "in-progress",
+        "class": {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "urn:uuid:a3b5810d-9cf2-8a37-9c40-ab7482abacfa"
+        },
+        "location": [
+          {
+            "location": {
+              "reference": "urn:uuid:229c1fdc-b158-82a2-a13f-0588cd86a63b"
+            },
+            "status": "active"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:229c1fdc-b158-82a2-a13f-0588cd86a63b",
+      "resource": {
+        "resourceType": "Location",
+        "id": "229c1fdc-b158-82a2-a13f-0588cd86a63b",
+        "identifier": [
+          {
+            "value": "AMB"
+          }
+        ],
+        "mode": "instance",
+        "partOf": {
+          "reference": "urn:uuid:1ccb68b7-4d68-8662-87ce-f365f8c6cedc"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:1ccb68b7-4d68-8662-87ce-f365f8c6cedc",
+      "resource": {
+        "resourceType": "Location",
+        "id": "1ccb68b7-4d68-8662-87ce-f365f8c6cedc",
+        "identifier": [
+          {
+            "value": "RGH"
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "si"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:8437ef76-3c82-8977-a67f-413ca93c90d7",
+      "resource": {
+        "resourceType": "DiagnosticReport",
+        "id": "8437ef76-3c82-8977-a67f-413ca93c90d7",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "PLAC"
+                }
+              ]
+            },
+            "value": "ORD9901"
+          },
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "FILL"
+                }
+              ]
+            },
+            "value": "FIL9901"
+          }
+        ],
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "18748-4",
+              "display": "Diagnostic imaging study"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:a3b5810d-9cf2-8a37-9c40-ab7482abacfa"
+        },
+        "encounter": {
+          "reference": "urn:uuid:9ea6ab60-0fd6-8d25-addb-b167b0ee224c"
+        },
+        "effectiveDateTime": "2026-10-09T08:00:00+02:00",
+        "issued": "2026-10-09T10:10:00+02:00",
+        "specimen": [
+          {
+            "reference": "urn:uuid:9d352391-b7b9-828d-9ad1-d5d7ec0b3bcb"
+          }
+        ],
+        "result": [
+          {
+            "reference": "urn:uuid:7081d2e1-a6d5-8a13-9fb0-ae4209e8c9f9"
+          },
+          {
+            "reference": "urn:uuid:4eb2f424-79f7-863f-ba3d-ce4b2d40c798"
+          },
+          {
+            "reference": "urn:uuid:2019abda-f72e-84fa-aded-b8eb42b8dad5"
+          },
+          {
+            "reference": "urn:uuid:b5ef24e4-1474-8427-885c-a3e10b49995e"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:9d352391-b7b9-828d-9ad1-d5d7ec0b3bcb",
+      "resource": {
+        "resourceType": "Specimen",
+        "id": "9d352391-b7b9-828d-9ad1-d5d7ec0b3bcb",
+        "subject": {
+          "reference": "urn:uuid:a3b5810d-9cf2-8a37-9c40-ab7482abacfa"
+        },
+        "collection": {
+          "collectedDateTime": "2026-10-09T08:00:00+02:00"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:7081d2e1-a6d5-8a13-9fb0-ae4209e8c9f9",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "7081d2e1-a6d5-8a13-9fb0-ae4209e8c9f9",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/5.0/StructureDefinition/extension-Observation.valueAttachment",
+            "valueAttachment": {
+              "contentType": "application/pdf",
+              "data": "JVBERi0xLjQKMSAwIG9iaiA8PCAvVHlwZSAvQ2F0YWxvZyA+PiBlbmRvYmoKdHJhaWxlciA8PCAvUm9vdCAxIDAgUiA+PgolJUVPRgo="
+            }
+          }
+        ],
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "18748-4",
+              "display": "Diagnostic imaging study"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:a3b5810d-9cf2-8a37-9c40-ab7482abacfa"
+        },
+        "encounter": {
+          "reference": "urn:uuid:9ea6ab60-0fd6-8d25-addb-b167b0ee224c"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:4eb2f424-79f7-863f-ba3d-ce4b2d40c798",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "4eb2f424-79f7-863f-ba3d-ce4b2d40c798",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/5.0/StructureDefinition/extension-Observation.valueAttachment",
+            "valueAttachment": {
+              "contentType": "image/png",
+              "data": "iVBORw0KGgo="
+            }
+          }
+        ],
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "18748-4",
+              "display": "Diagnostic imaging study"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:a3b5810d-9cf2-8a37-9c40-ab7482abacfa"
+        },
+        "encounter": {
+          "reference": "urn:uuid:9ea6ab60-0fd6-8d25-addb-b167b0ee224c"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:2019abda-f72e-84fa-aded-b8eb42b8dad5",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "2019abda-f72e-84fa-aded-b8eb42b8dad5",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/5.0/StructureDefinition/extension-Observation.valueAttachment",
+            "valueAttachment": {
+              "contentType": "text/plain",
+              "data": "SW1wcmVzc2lvbjogbm8gYWN1dGUgZmluZGluZ3Mu"
+            }
+          }
+        ],
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "18748-4",
+              "display": "Diagnostic imaging study"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:a3b5810d-9cf2-8a37-9c40-ab7482abacfa"
+        },
+        "encounter": {
+          "reference": "urn:uuid:9ea6ab60-0fd6-8d25-addb-b167b0ee224c"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:b5ef24e4-1474-8427-885c-a3e10b49995e",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "b5ef24e4-1474-8427-885c-a3e10b49995e",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/5.0/StructureDefinition/extension-Observation.valueAttachment",
+            "valueAttachment": {
+              "contentType": "application/pdf",
+              "url": "https://pacs.example.it/studies/9901"
+            }
+          }
+        ],
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "18748-4",
+              "display": "Diagnostic imaging study"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:a3b5810d-9cf2-8a37-9c40-ab7482abacfa"
+        },
+        "encounter": {
+          "reference": "urn:uuid:9ea6ab60-0fd6-8d25-addb-b167b0ee224c"
+        }
+      }
+    }
+  ]
+}

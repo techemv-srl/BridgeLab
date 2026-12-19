@@ -1,4 +1,4 @@
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 
 /**
  * The name of a licence feature as the user reads it: the backend's tags

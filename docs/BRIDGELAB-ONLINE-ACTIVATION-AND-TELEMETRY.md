@@ -49,6 +49,8 @@ pub fn license_server_base() -> String {
 
 > The final hostname is decided server-side (custom domain on the existing API Gateway). Until DNS is live, point `BRIDGELAB_LICENSE_SERVER` at the raw `https://<id>.execute-api.eu-south-1.amazonaws.com/prod/api/v1` URL. Keep the constant in one place only.
 
+Since 2.2, `license_server_base()` returns a `Result`: a release build takes `BRIDGELAB_LICENSE_SERVER` only with an `https://` URL, or an `http://` one to this computer (`localhost`, `127.0.0.0/8`, `::1`) for a local test server. Any other value is an error that names the variable; activation, deactivation, the re-check and telemetry then send nothing. Over plain http to another machine the activation code and the hardware ID would cross the network readable, and anyone on the way could answer that the license was revoked. A debug build takes any URL. The variable is for testing and staging; it is not a user setting.
+
 HTTP client: `reqwest` is already a dependency (`json`, `rustls-tls`). Use a single lazily-built client with `timeout(10s)` for activation and `timeout(5s)` for telemetry, `User-Agent: BridgeLab/<version> (<os>; <arch>)`.
 
 Proxy (2.1): the clients are built with `communication::proxy::client_builder`. They use `HTTPS_PROXY`/`HTTP_PROXY` with `NO_PROXY`, and when those are not set the manual proxy of the Windows or macOS network settings (reqwest's `system-proxy` feature, enabled by the `desktop` feature). Proxy auto-configuration is not read: no PAC script, no WPAD. On a PAC-only network activation, renewal and telemetry go direct unless `HTTPS_PROXY` is set or a manual proxy is configured. Loopback (`localhost`, `127.0.0.0/8`, `::1`) never goes through a proxy, so `BRIDGELAB_LICENSE_SERVER=http://127.0.0.1:…` reaches a local test server even behind a proxy. The activation client is built once per process: a proxy change applies after a restart.
@@ -191,6 +193,7 @@ http_requests          commands::communication::http_request
 anonymizations         commands::anonymization::anonymize_message
 exports                export_as_json + export_as_csv
 xsd_exports            commands::schema_export::hl7_schema_export_xsd
+v2_fhir_conversions    commands::convert::convert_v2_to_fhir (count only: nothing of the message)
 batch_runs             batch_validate + batch_anonymize
 sessions               +1 per app start
 ```

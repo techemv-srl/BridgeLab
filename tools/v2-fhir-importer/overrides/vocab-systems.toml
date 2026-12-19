@@ -1,0 +1,21 @@
+# Translations into a `code` R4 binds as required.
+#
+# Such an element takes the codes of one value set: a concept map
+# translating into it must give codes of that value set's code system and
+# no other, or the converter would write invalid FHIR (the app's validator
+# does not check terminology, so nothing downstream would catch it). The
+# importer refuses any other translation, and compiles once without this
+# file to list in REPORT.md what the entries here resolve. See
+# messages.toml for the format.
+
+[[patch]]
+map = "vocab:TelecommunicationEquipmentType"
+match = { code = "CP", fhir_code = "mobile", fhir_system = "http://hl7.org/fhir/contact-point-use" }
+set = { fhir_code = "phone", fhir_system = "http://hl7.org/fhir/contact-point-system", display = "Phone" }
+reason = "XTN[ContactPoint] writes this map into ContactPoint.system, whose required value set has no 'mobile': that is a ContactPoint.use code. A cellular phone is a phone; the row added below records that it is a mobile one."
+
+[[add_row]]
+map = "datatype:XTN[ContactPoint]"
+after_line = 6
+cells = { sort = "3", identifier = "XTN.3", condition = "IF XTN.3 EQUALS \"CP\" AND XTN.2 NOT VALUED", attribute = "use", fhir_type = "code", assignment = "\"mobile\"" }
+reason = "The guide's translation of CP (cellular phone) is the ContactPoint use 'mobile'. With the system corrected to phone, the use says it is a mobile number, unless XTN.2 gives the use (home, work), which ContactPoint.use holds alone."

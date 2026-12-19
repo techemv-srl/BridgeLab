@@ -14,6 +14,9 @@ Shipped and available:
 - Modern desktop UI (Svelte 5 + Monaco) on Windows, macOS (Intel/ARM) and Linux
 - Native HL7 v2 and FHIR (JSON/XML) parsing, tree view and field inspector
 - 10 MB+ message handling, long fields (base64 payloads included) folded in the editor while the text stays whole
+- Message list for files of several messages (interface engine logs,
+  FHS/BHS batches): search, conditions on fields, columns, export; large
+  logs read one message at a time
 - HL7 v2 schema catalogue for ten versions, v2.1 through v2.7.1 —
   2,320 selectable message structures behind the tree, the Field
   Inspector and the XSD export
@@ -30,10 +33,13 @@ Shipped and available:
 - Anonymization engine (89 built-in PHI fields, extensible via plugins)
 - MLLP client/listener, HTTP client, SOAP 1.1/1.2 client (Enterprise)
 - FHIR Bundle visualizer
+- HL7 v2 to FHIR R4 conversion with the mappings of the official HL7
+  Version 2 to FHIR implementation guide (ADT and ORU^R01)
 - XSD schema export for HL7 v2 message types
 - Test-message generator, batch validation and batch anonymization
 - Test case library, message templates, side-by-side compare
-- `bridgelab-cli` — the app's own HL7 v2 and FHIR validators, headless, for CI
+- `bridgelab-cli` — the app's own HL7 v2 and FHIR validators and HL7 v2
+  to FHIR converter, headless, for CI
 - 5-language UI (EN, IT, FR, ES, DE)
 - Offline Ed25519 license verification, online activation codes
 
@@ -78,6 +84,13 @@ Shipped and available:
       table (the forty OBX of an ORU, one row each, the populated fields as
       named columns, coded values explained), in a bottom panel with a row
       filter; a cell selects its field in the editor
+- [x] Message list — a file of several messages (an interface engine's
+      log, an FHS/BHS batch, an MLLP capture) gets one row per message:
+      date, type, control ID, sender, patient, the log line. Search,
+      conditions on any field (`PID-8 = F`, `MSH-7 <= 2026-03-02`),
+      columns for any field, sorting; a message opens on its own, and the
+      messages or the rows shown export to a file or to CSV. A large log
+      is read one message at a time, the one the caret is in
 - [ ] Theme editor — custom colour schemes beyond the built-in dark/light
 - [ ] Open-source the HL7 parser core as a separate crate on crates.io
 - [ ] Documentation site and short video tutorials
@@ -91,18 +104,29 @@ Shipped and available:
       three-valued logic, partial-precision dates, quantities with unit
       conversion, ~70 functions, and `resolve()` against contained and
       bundled resources. Verified against the official HL7 FHIRPath test
-      suite (984 of 1,053 runnable cases)
+      suite (1,327 of 1,521 runnable cases)
 - [x] `lowBoundary()` / `highBoundary()` on decimals, quantities, dates,
       dateTimes and times, computed exactly from the precision written in
       the literal or in the resource, JSON or XML (`12.500` counts three
       digits, `9.5e2` is known to the tens), and `precision()` on decimals
-- [ ] Close the remaining FHIRPath gap: compound UCUM units, and the cases
-      that need the element definitions at evaluation time: the declared
-      type of ordinary primitives (`Patient.gender.is(id)`, `ofType(string)`
-      and `type()` on a `code`, `@T14:34:28Z.is(Time)`), the semantic
-      checks of `is`/`as`, rejecting unknown element names (`name.given1`,
-      `Encounter.name.given`), strict-mode errors (`children().skip(1)`)
-      and `conformsTo()`
+- [ ] Close the remaining FHIRPath gap: telling FHIR types from System
+      types (`Patient.active is boolean`, but `'abc' is string` is false),
+      with case-sensitive type names; the semantic checks of `is`/`as`
+      against a declared context type; the cases that need the element
+      definitions at evaluation time (the declared type of ordinary
+      primitives such as `Patient.gender.is(id)`, rejecting unknown
+      element names such as `name.given1` or `Encounter.name.given`,
+      strict-mode errors such as `children().skip(1)`, and `conformsTo()`);
+      quantities (a plain number added to or compared with one, as in
+      `1 'mg' + 1`, the result in the more granular unit, calendar
+      durations, compound UCUM units); function arguments evaluated against
+      `$this`; `toDate()` on a DateTime; operands to reject, such as
+      `1 & 'a'`; an empty argument, as in `skip({})` or `substring(3, {})`;
+      a time literal with a timezone; expressions written to break engines
+      (`repeat()` that never ends, `power()` and `lowBoundary()` with a huge
+      argument); and single cases: the 32-bit range of `convertsToInteger()`,
+      `\u` in `unescape('json')`, `join()` on an empty collection, and the
+      types of `5.5 div 2` and `1.toDecimal()`
 - [x] Custom FHIR validation rules builder — declarative packs with
       FHIRPath invariants or selector-plus-check rules, an in-app editor
       that tests a rule against the open resource before saving it, and no
@@ -118,6 +142,12 @@ Shipped and available:
       (fullUrl, identity, references that must resolve). A Rust
       implementation rather than the official HL7 validator, which is a
       Java tool and would not fit an offline desktop app
+- [x] HL7 v2 → FHIR R4 conversion with the mappings of the official HL7
+      Version 2 to FHIR implementation guide (1.0.0): ADT (A01, A02, A05,
+      A06, A09, A11, A17 and the events that use them, A03 with the A01
+      map) and ORU^R01. In the app (Pro) the Bundle opens validated, with
+      a Conversion panel listing every value not converted and why;
+      `bridgelab-cli convert` does the same from the command line, free
 - [ ] Package dependencies — say at install time which `dependencies` of a
       package are not installed, and during validation which types no
       installed package defines; then an explicit, off-by-default fetch
@@ -152,12 +182,16 @@ Shipped and available:
 - [x] Run test case packs from the CLI (`bridgelab-cli test`, JUnit output
       for CI), plus `fhirpath`, `send` (MLLP) and `xsd` commands and
       standard input for every command
+- [x] `bridgelab-cli convert` — HL7 v2 to FHIR R4 Bundles, one per
+      message, validated as `validate` does, with a report of what was not
+      converted; free, no licence read
 - [ ] Git integration (save messages to a repo, diff across commits)
 
 ### Collaboration
 
 - [ ] Team workspaces: shared test case libraries, field-level comments, review workflows
-- [ ] HL7 v2 → FHIR converter based on the official v2-to-FHIR implementation guide, with a visual mapping editor and round-trip testing
+- [ ] Visual mapping editor and round-trip testing for the HL7 v2 → FHIR
+      conversion (the conversion itself is under FHIR above)
 - [ ] Audit trail logging
 - [ ] Anonymization rules editor — extra PHI fields can already be added
       through a declarative plugin pack; this is the in-app editor for them

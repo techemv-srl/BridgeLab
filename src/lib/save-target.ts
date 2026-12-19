@@ -1,7 +1,7 @@
-import { allowSaveWithExtension, fileStat } from '$lib/ipc/parser';
-import { dialogStore } from '$lib/stores/dialog.svelte';
-import { t } from '$lib/i18n';
-import { baseName, withExtension } from '$lib/paths';
+import { allowSaveWithExtension, checkExportTarget, fileStat } from '#lib/ipc/parser.ts';
+import { dialogStore } from '#lib/stores/dialog.svelte.ts';
+import { t } from '#lib/i18n/index.ts';
+import { baseName, withExtension } from '#lib/paths.ts';
 
 export interface SaveTargetOptions {
 	/** Other endings that count as the right extension (`.json` for a pack). */
@@ -35,4 +35,18 @@ export async function saveTarget(path: string, ext: string, opts: SaveTargetOpti
 	// ("forbidden path") and nothing was saved. The backend allows that
 	// one file, and returns it.
 	return await allowSaveWithExtension(path, ext.replace(/^\./, ''));
+}
+
+/**
+ * Writes an export the frontend writes itself (Export JSON and CSV, the
+ * conversion report, the XSD dialog's Save as, the batch validation CSV)
+ * to `target`, the path `saveTarget` returned. Rejects, writing nothing,
+ * when something other than a regular file is there: the fs plugin opened
+ * a named pipe and waited until something read from it, then wrote the
+ * export into it, and a device took the export without a word.
+ */
+export async function writeExportText(target: string, text: string): Promise<void> {
+	await checkExportTarget(target);
+	const { writeTextFile } = await import('@tauri-apps/plugin-fs');
+	await writeTextFile(target, text);
 }

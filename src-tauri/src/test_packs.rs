@@ -612,6 +612,27 @@ mod tests {
         assert_eq!(pack.test_cases[1].content, fhir);
     }
 
+    /// A case that holds two messages, the second declaring `*` as its
+    /// field separator: the second patient went into the pack in clear,
+    /// and the export warning did not name its fields. A case whose only
+    /// PHI is there counted as clean and was not masked at all.
+    #[test]
+    fn every_message_of_a_case_is_masked_with_its_own_delimiters() {
+        let first = "MSH|^~\\&|A|B|C|D|20260101||ADT^A01|1|P|2.5\rEVN|A01\r";
+        let second = "MSH*^~\\&*A*B*C*D*20260101**ADT^A01*2*P*2.5\rPID*1**222^^^H^MR**BRAVO^BORIS**19900202\r";
+        let both = format!("{first}{second}");
+        let scan = scan_phi(&[tc("a", "Two", &both)], &[]);
+        assert_eq!(scan.len(), 1, "the second patient's fields must be listed");
+        assert!(scan[0].fields.iter().any(|f| f.starts_with("PID-5")), "{:?}", scan[0].fields);
+        let mut pack = build_pack(&[tc("a", "Two", &both)], "", "");
+        assert_eq!(anonymize_pack(&mut pack, &[]), 1);
+        let masked = &pack.test_cases[0].content;
+        for value in ["222", "BRAVO", "BORIS", "19900202"] {
+            assert!(!masked.contains(value), "{value} left in clear: {masked}");
+        }
+        assert!(masked.starts_with(first) && masked.ends_with("PID*1**000^^^H^MR**REDACTED^REDACTED**19000101\r"), "{masked:?}");
+    }
+
     /// Cases with no PHI were counted and rewritten (CR joins, final CR
     /// dropped): "personal data masked in 2 of them" when one held PHI.
     #[test]

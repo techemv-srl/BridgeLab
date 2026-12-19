@@ -1,5 +1,38 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('#lib/ipc/database.ts', () => ({
+	getPreference: vi.fn(async () => null),
+	setPreference: vi.fn(async () => undefined),
+}));
+
+import { SHORTCUTS } from '#lib/stores/shortcuts.svelte.ts';
 import { generateManualHtml, generateManualParts, manualRoute, parseManualQuery } from './helpContent';
+
+describe('the defaults table written in each manual', () => {
+	// The page keys as each manual names them, like the keyboard.
+	const keyNames: Record<string, Record<string, string>> = {
+		en: { PageDown: 'PgDn', PageUp: 'PgUp' },
+		it: { PageDown: 'PgGiù', PageUp: 'PgSu' },
+		fr: { PageDown: 'Pg suiv', PageUp: 'Pg préc' },
+		es: { PageDown: 'AvPág', PageUp: 'RePág' },
+		de: { PageDown: 'Bild↓', PageUp: 'Bild↑' },
+	};
+
+	// The exported Word manual, and the manual opened before the live
+	// bindings are known, show this table as written.
+	it('lists every app shortcut that has a default key', () => {
+		for (const lang of Object.keys(keyNames)) {
+			const body = generateManualParts(lang).body;
+			const table = body.match(/<section id="shortcuts">[\s\S]*?<\/table>/)?.[0] ?? '';
+			expect(table, lang).toContain('<table>');
+			for (const s of SHORTCUTS) {
+				if (s.isMonaco || !s.defaultKeys) continue;
+				const keys = s.defaultKeys.split('+').map((k) => `<kbd>${keyNames[lang][k] ?? k}</kbd>`).join('+');
+				expect(table, `${lang}: ${s.id}`).toContain(keys);
+			}
+		}
+	});
+});
 
 describe('manual route', () => {
 	const live = [

@@ -1,0 +1,252 @@
+{
+  "map": "ORU_R01",
+  "message_type": "ORU^R01",
+  "not_converted": [
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Field Separator",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "|"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 2,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Encoding Characters",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "^~\\&"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 12,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Version ID",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "2.3"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "name": "Set ID - Patient ID",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "1"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "OBR",
+        "segment_index": 2,
+        "subcomponent": 0
+      },
+      "name": "Set ID - Observation Request",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "1"
+    },
+    {
+      "detail": "OBR[ServiceRequest] applies only if ORC VALUED",
+      "location": {
+        "component": 0,
+        "field": 16,
+        "repetition": 1,
+        "segment": "OBR",
+        "segment_index": 2,
+        "subcomponent": 0
+      },
+      "name": "Ordering Provider",
+      "reason": "condition_false",
+      "technical": false,
+      "value": "DOC5120^Gallo^Chiara"
+    },
+    {
+      "detail": "OBR[ServiceRequest] applies only if ORC VALUED",
+      "location": {
+        "component": 0,
+        "field": 27,
+        "repetition": 1,
+        "segment": "OBR",
+        "segment_index": 2,
+        "subcomponent": 0
+      },
+      "name": "Quantity/Timing",
+      "reason": "condition_false",
+      "technical": false,
+      "value": "1^^^20260915100000^^R"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "OBX",
+        "segment_index": 3,
+        "subcomponent": 0
+      },
+      "name": "Set ID - OBX",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "1"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "OBX",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Set ID - OBX",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "2"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "OBX",
+        "segment_index": 5,
+        "subcomponent": 0
+      },
+      "name": "Set ID - OBX",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "3"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "OBX",
+        "segment_index": 6,
+        "subcomponent": 0
+      },
+      "name": "Set ID - OBX",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "4"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "OBX",
+        "segment_index": 7,
+        "subcomponent": 0
+      },
+      "name": "Set ID - OBX",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "5"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "OBX",
+        "segment_index": 8,
+        "subcomponent": 0
+      },
+      "name": "Set ID - OBX",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "6"
+    }
+  ],
+  "notes": [
+    {
+      "code": "timezone_assumed",
+      "location": {
+        "component": 0,
+        "field": 7,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "message": "Times without a time zone (MSH-7 has none either) were read in UTC+01:00",
+      "params": {
+        "zone": "UTC+01:00"
+      },
+      "severity": "info"
+    },
+    {
+      "code": "reference_target_missing",
+      "location": {
+        "component": 0,
+        "field": 0,
+        "repetition": 0,
+        "segment": "OBX",
+        "segment_index": 3,
+        "subcomponent": 0
+      },
+      "message": "Observation[2] is not linked to Encounter[1]: the message made no Encounter",
+      "params": {
+        "from": "Observation[2]",
+        "to": "Encounter[1]"
+      },
+      "severity": "info"
+    }
+  ],
+  "stats": {
+    "deduplicated": 1,
+    "entries": 17,
+    "resources": {
+      "Device": 2,
+      "DiagnosticReport": 1,
+      "MessageHeader": 1,
+      "Observation": 6,
+      "Organization": 3,
+      "Patient": 1,
+      "Provenance": 2,
+      "Specimen": 1
+    },
+    "segments": 9
+  },
+  "version": "2.3"
+}

@@ -2,11 +2,11 @@
 	// Interpretation panel: the open HL7 v2 message read as sentences
 	// ("Patient DOE, JOHN, Male, born 1980-01-01…"), one block per segment.
 	// Every value links to its field: a click selects it in the editor.
-	import { getMessageReading } from '$lib/ipc/parser';
-	import { interpretMessage, type Part, type SegmentSentences } from '$lib/hl7/interpretation';
-	import type { FieldTarget } from '$lib/hl7/segment-lines';
-	import { t, subscribeLocale } from '$lib/i18n';
-	import type { Reading } from '$lib/hl7/interpretation';
+	import { getMessageReading } from '#lib/ipc/parser.ts';
+	import { interpretMessage, type Part, type SegmentSentences } from '#lib/hl7/interpretation.ts';
+	import type { FieldTarget } from '#lib/hl7/segment-lines.ts';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
+	import type { Reading } from '#lib/hl7/interpretation.ts';
 
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }

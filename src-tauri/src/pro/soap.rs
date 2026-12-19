@@ -67,6 +67,14 @@ pub struct SoapResult {
     /// Why no answer came, for the frontend to say in the user's language
     /// (see `communication::send_error`).
     pub failure: Option<crate::communication::send_error::Failure>,
+    /// The proxy the request went through, as in the HTTP tool's result;
+    /// `None` when it went direct or was not sent.
+    pub proxy: Option<String>,
+    /// The custom envelope template starts with a document type
+    /// declaration (see [`template_declares_doctype`]). The envelope was
+    /// built from it as written, and the panel warns. `false` when no
+    /// envelope was built.
+    pub template_doctype: bool,
 }
 
 const NS_11: &str = "http://schemas.xmlsoap.org/soap/envelope/";
@@ -289,7 +297,54 @@ fn payload_xml_len(payload: &str) -> usize {
 /// WS-Addressing headers, when asked for, are added to its SOAP Header;
 /// otherwise a standard envelope with those headers is produced.
 pub fn build_envelope(req: &SoapRequest) -> Result<String, String> {
+    if has_doctype(without_xml_declaration(&req.payload)) {
+        return Err("Not sent: the payload starts with a document type declaration (<!DOCTYPE …>), which a SOAP \
+                    message must not contain: inside the Body it is not well-formed XML, and SOAP 1.1 and 1.2 \
+                    forbid it. Remove it from the payload (and replace any entity it declares with its text), \
+                    then send again."
+            .into());
+    }
     build_envelope_with(req, &payload_xml(&req.payload))
+}
+
+/// Whether XML text (past its declaration) declares a document type
+/// before its root element, comments and processing instructions aside.
+/// Inside the Body such a declaration makes the envelope malformed XML,
+/// which a conformant receiver refuses, and SOAP 1.1 and 1.2 forbid one in
+/// a message: such an envelope could never be accepted. It is not removed
+/// instead: the payload may use what it declares (entities, default
+/// attributes), and the receiver would get another document than the one
+/// in the tab. A custom envelope template is sent as written, a
+/// declaration at its start included, and the result warns (see
+/// [`template_declares_doctype`]).
+fn has_doctype(xml: &str) -> bool {
+    let mut rest = xml.trim_start();
+    loop {
+        let skip = if rest.starts_with("<!--") {
+            rest.find("-->").map(|i| i + 3)
+        } else if rest.starts_with("<?") {
+            rest.find("?>").map(|i| i + 2)
+        } else {
+            return rest.get(..9).is_some_and(|start| start.eq_ignore_ascii_case("<!DOCTYPE"));
+        };
+        match skip {
+            Some(end) => rest = rest[end..].trim_start(),
+            None => return false,
+        }
+    }
+}
+
+/// Whether the request's custom envelope template, past its XML
+/// declaration, comments and processing instructions, starts with a
+/// document type declaration. Such a template is still sent as written:
+/// it is the user's own, and a lenient receiver may take it. But SOAP 1.1
+/// and 1.2 forbid a document type declaration in a message, and a receiver
+/// whose parser processes it takes what it declares, external entities
+/// included, so the result says so ([`SoapResult::template_doctype`]).
+fn template_declares_doctype(req: &SoapRequest) -> bool {
+    req.envelope_template
+        .as_deref()
+        .is_some_and(|tpl| has_doctype(without_xml_declaration(tpl)))
 }
 
 /// Bytes of the envelope [`build_envelope`] builds, counted without
@@ -522,10 +577,16 @@ pub async fn send(req: SoapRequest) -> SoapResult {
                 response_time_ms: 0,
                 error: Some(e),
                 failure: None,
+                proxy: None,
+                template_doctype: false,
             }
         }
     };
+    // Built: from here on, every result says whether the template it came
+    // from declares a document type.
+    let template_doctype = template_declares_doctype(&req);
 
+    let proxy = crate::communication::proxy::proxy_for(&req.endpoint);
     // No redirects: a 307/308 would re-post the envelope, WS-Security
     // password included, to whatever host the Location names. A redirect
     // is shown as the non-SOAP reply it is.
@@ -547,11 +608,13 @@ pub async fn send(req: SoapRequest) -> SoapResult {
         } else {
             format!("application/soap+xml; charset=utf-8; action=\"{}\"", req.action)
         };
-        builder = builder.header("Content-Type", ct);
+        // As bytes: http 1.6 refuses a header value with non-ASCII
+        // letters when it is given as text; the action is sent as UTF-8.
+        builder = builder.header("Content-Type", ct.into_bytes());
     } else {
         builder = builder
             .header("Content-Type", "text/xml; charset=utf-8")
-            .header("SOAPAction", format!("\"{}\"", req.action));
+            .header("SOAPAction", format!("\"{}\"", req.action).into_bytes());
     }
 
     match builder.send().await {
@@ -582,6 +645,8 @@ pub async fn send(req: SoapRequest) -> SoapResult {
                         response_time_ms: elapsed,
                         error,
                         failure: None,
+                        proxy,
+                        template_doctype,
                     }
                 }
                 Err(e) => SoapResult {
@@ -592,6 +657,8 @@ pub async fn send(req: SoapRequest) -> SoapResult {
                     response_time_ms: started.elapsed().as_millis() as u64,
                     error: Some(format!("Failed to read response body: {}", e)),
                     failure: None,
+                    proxy,
+                    template_doctype,
                 },
             }
         }
@@ -606,6 +673,8 @@ pub async fn send(req: SoapRequest) -> SoapResult {
                 response_time_ms: started.elapsed().as_millis() as u64,
                 error: Some(error),
                 failure,
+                proxy,
+                template_doctype,
             }
         }
     }
@@ -635,6 +704,97 @@ mod tests {
         // The one segment ends with CR, as on the wire.
         assert!(env.contains("<payload>MSH|^~\\&amp;|A|B&#13;</payload>"));
         assert!(!env.contains("<soap:Header>"));
+    }
+
+    /// A payload with a document type declaration is refused, not sent
+    /// in an envelope no XML parser accepts. One that only mentions
+    /// DOCTYPE, in its text or after its root, is sent as before.
+    #[test]
+    fn a_payload_with_a_doctype_is_refused() {
+        let doctypes = [
+            "<!DOCTYPE note SYSTEM \"note.dtd\"><note/>",
+            "\u{feff}<?xml version=\"1.0\"?>\n<!-- CDA -->\n<?xml-stylesheet href=\"cda.xsl\"?>\n<!DOCTYPE a [<!ENTITY e \"x\">]><a>&e;</a>",
+            "  <!doctype html><html/>",
+        ];
+        for payload in doctypes {
+            let mut r = base_req();
+            r.payload = payload.into();
+            let error = build_envelope(&r).unwrap_err();
+            assert!(error.starts_with("Not sent: the payload starts with a document type declaration"), "{error}");
+        }
+        for payload in ["<a>&lt;!DOCTYPE x&gt;</a>", "<!-- <!DOCTYPE x> --><a/>", "MSH|^~\\&|A|B\rNTE|1||<!DOCTYPE x>\r"] {
+            let mut r = base_req();
+            r.payload = payload.into();
+            assert!(build_envelope(&r).is_ok(), "{payload}");
+        }
+    }
+
+    /// Custom envelope templates that start with a document type
+    /// declaration, after an XML declaration, a byte-order mark, comments
+    /// or processing instructions.
+    const DOCTYPE_TEMPLATES: [&str; 5] = [
+        "<!DOCTYPE s:Envelope><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body>{payload}</s:Body></s:Envelope>",
+        "<?xml version=\"1.0\"?><!-- c --><!DOCTYPE s:Envelope [<!ENTITY org \"ACME\">]><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body>{payload}</s:Body></s:Envelope>",
+        "\u{feff}<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<?xml-stylesheet href=\"a.xsl\"?>\n<!-- one -->\n<!-- two -->\n<!DOCTYPE Envelope SYSTEM \"http://example/soap.dtd\">\n<Envelope xmlns=\"http://schemas.xmlsoap.org/soap/envelope/\"><Body>{payload}</Body></Envelope>",
+        "  <!doctype e><e><b>{payload}</b></e>",
+        "<?xml version='1.0'?>\r\n<!DOCTYPE e><e><b>{payload}</b></e>",
+    ];
+
+    /// A template that declares a document type is sent as written, the
+    /// declaration included, and the result is flagged for the panel to
+    /// warn. The WS-* headers still reach its Header.
+    #[test]
+    fn a_template_with_a_doctype_is_built_and_flagged() {
+        for tpl in DOCTYPE_TEMPLATES {
+            let mut r = base_req();
+            r.envelope_template = Some(tpl.into());
+            assert!(template_declares_doctype(&r), "{tpl}");
+            let env = build_envelope(&r).unwrap();
+            assert_eq!(env, tpl.replace("{payload}", "<payload>MSH|^~\\&amp;|A|B&#13;</payload>"));
+        }
+        for tpl in &DOCTYPE_TEMPLATES[..3] {
+            let mut r = base_req();
+            r.envelope_template = Some((*tpl).into());
+            r.ws_security = Some(WsSecurity { username: "u".into(), password: "p".into() });
+            r.ws_addressing = true;
+            let env = build_envelope(&r).unwrap();
+            assert!(env.contains("<!DOCTYPE") && env.contains("<wsse:Security") && env.contains("<wsa:Action"), "{env}");
+            assert!(template_declares_doctype(&r), "{tpl}");
+        }
+    }
+
+    /// No warning for the default envelope, a blank template (the default
+    /// envelope is sent), or a template that only mentions DOCTYPE in a
+    /// comment, its text or after its root.
+    #[test]
+    fn a_template_without_a_doctype_is_not_flagged() {
+        let mut r = base_req();
+        assert!(!template_declares_doctype(&r));
+        assert!(!build_envelope(&r).unwrap().contains("DOCTYPE"));
+        for tpl in [
+            "",
+            "  \n ",
+            "<s:Envelope xmlns:s=\"x\"><s:Body>{payload}</s:Body></s:Envelope>",
+            "<?xml version=\"1.0\"?><!-- <!DOCTYPE e> --><e><b>{payload}</b></e>",
+            "<e><b>&lt;!DOCTYPE x&gt;{payload}</b></e><!DOCTYPE x>",
+            "<?xml version=\"1.0\"?><!-- unterminated <!DOCTYPE e><e>{payload}</e>",
+        ] {
+            r.envelope_template = Some(tpl.into());
+            assert!(!template_declares_doctype(&r), "{tpl:?}");
+        }
+    }
+
+    /// The template's declaration changes nothing for the payload: one
+    /// with a document type declaration is refused as before.
+    #[test]
+    fn a_payload_with_a_doctype_is_refused_with_any_template() {
+        for tpl in [None, Some(DOCTYPE_TEMPLATES[1]), Some("<e><b>{payload}</b></e>")] {
+            let mut r = base_req();
+            r.payload = "<!DOCTYPE a [<!ENTITY e \"x\">]><a>&e;</a>".into();
+            r.envelope_template = tpl.map(Into::into);
+            let error = build_envelope(&r).unwrap_err();
+            assert!(error.starts_with("Not sent: the payload starts with a document type declaration"), "{error}");
+        }
     }
 
     #[test]
@@ -922,6 +1082,110 @@ mod tests {
         assert!(out.success, "roundtrip failed: {:?}", out.error);
         assert_eq!(out.status_code, 200);
         assert_eq!(out.body.unwrap(), "<ok>1</ok>");
+        // This computer is reached directly, and the result says so.
+        assert_eq!(out.proxy, None);
+        assert!(!out.template_doctype, "the default envelope declares no document type");
+    }
+
+    /// An HTTP/1.1 reply with `body`, for [`serve_once`].
+    fn http_reply(body: &str) -> String {
+        format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            body.len(),
+            body
+        )
+    }
+
+    /// Serve one HTTP exchange on a local port: read the whole request
+    /// (headers, then as many body bytes as its Content-Length says),
+    /// write `reply` as it is and close. The endpoint, and the request as
+    /// received through the handle.
+    async fn serve_once(reply: String) -> (String, tokio::task::JoinHandle<String>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint = format!("http://{}/", listener.local_addr().unwrap());
+        let handle = tokio::spawn(async move {
+            let (mut sock, _) = listener.accept().await.unwrap();
+            let mut received = Vec::new();
+            let mut buf = [0u8; 8192];
+            loop {
+                let n = sock.read(&mut buf).await.unwrap();
+                if n == 0 {
+                    break;
+                }
+                received.extend_from_slice(&buf[..n]);
+                if let Some(end) = received.windows(4).position(|w| w == b"\r\n\r\n") {
+                    let length = String::from_utf8_lossy(&received[..end])
+                        .lines()
+                        .find_map(|line| {
+                            let (name, value) = line.split_once(':')?;
+                            name.eq_ignore_ascii_case("content-length").then(|| value.trim().parse::<usize>().ok())?
+                        })
+                        .unwrap_or(0);
+                    if received.len() >= end + 4 + length {
+                        break;
+                    }
+                }
+            }
+            sock.write_all(reply.as_bytes()).await.unwrap();
+            let _ = sock.shutdown().await;
+            String::from_utf8_lossy(&received).into_owned()
+        });
+        (endpoint, handle)
+    }
+
+    /// A template that declares a document type goes on the wire as
+    /// written, and the result of the exchange says so.
+    #[tokio::test]
+    async fn a_doctype_template_is_sent_as_written_and_the_result_says_so() {
+        let reply = http_reply(concat!(
+            "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\">",
+            "<soap:Body><ok>1</ok></soap:Body></soap:Envelope>"
+        ));
+        let (endpoint, received) = serve_once(reply).await;
+        let mut r = base_req();
+        r.endpoint = endpoint;
+        r.envelope_template = Some(DOCTYPE_TEMPLATES[1].into());
+        let out = send(r.clone()).await;
+        assert!(out.success, "{:?}", out.error);
+        assert_eq!(out.body.as_deref(), Some("<ok>1</ok>"));
+        assert!(out.template_doctype);
+        let request = received.await.unwrap();
+        let envelope = build_envelope(&r).unwrap();
+        assert!(envelope.contains("<!DOCTYPE s:Envelope [<!ENTITY org \"ACME\">]>"), "{envelope}");
+        assert!(request.ends_with(&envelope), "{request}");
+    }
+
+    /// Every result once the envelope is built carries the flag: a reply
+    /// that is read, a reply cut short, no connection. A payload refused
+    /// before the envelope is built gives no flag.
+    #[tokio::test]
+    async fn every_result_after_the_build_carries_the_flag() {
+        for (tpl, flagged) in [(Some(DOCTYPE_TEMPLATES[2]), true), (Some("<e><b>{payload}</b></e>"), false), (None, false)] {
+            let mut r = base_req();
+            r.envelope_template = tpl.map(Into::into);
+            r.timeout_secs = 2;
+
+            let (endpoint, _) = serve_once(http_reply("<html><body>Please sign in</body></html>")).await;
+            let out = send(SoapRequest { endpoint, ..r.clone() }).await;
+            assert!(out.error.unwrap().contains("not a SOAP envelope"));
+            assert_eq!(out.template_doctype, flagged, "reply read: {tpl:?}");
+
+            let cut_short = "HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\nContent-Length: 1000\r\nConnection: close\r\n\r\n<soap:Env";
+            let (endpoint, _) = serve_once(cut_short.into()).await;
+            let out = send(SoapRequest { endpoint, ..r.clone() }).await;
+            assert!(out.error.unwrap().starts_with("Failed to read response body"));
+            assert_eq!(out.template_doctype, flagged, "reply cut short: {tpl:?}");
+
+            let out = send(SoapRequest { endpoint: "http://127.0.0.1:1/".into(), ..r.clone() }).await;
+            assert_eq!(out.status_code, 0);
+            assert!(out.error.is_some());
+            assert_eq!(out.template_doctype, flagged, "no connection: {tpl:?}");
+
+            let out = send(SoapRequest { payload: "<!DOCTYPE a><a/>".into(), ..r.clone() }).await;
+            assert!(out.error.unwrap().starts_with("Not sent: the payload starts with a document type declaration"));
+            assert!(!out.template_doctype, "nothing built: {tpl:?}");
+        }
     }
 
     #[tokio::test]

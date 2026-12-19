@@ -171,6 +171,100 @@ pub enum FhirCheck {
     },
 }
 
+impl FhirCheck {
+    /// The keys this kind of check reads, besides its `type`.
+    fn keys(&self) -> &'static [&'static str] {
+        match self {
+            FhirCheck::NotEmpty => &[],
+            FhirCheck::Regex { .. } => &["pattern"],
+            FhirCheck::MaxLength { .. } => &["max"],
+            FhirCheck::MinLength { .. } => &["min"],
+            FhirCheck::OneOf { .. } => &["values"],
+            FhirCheck::Contains { .. } => &["value"],
+            FhirCheck::Cardinality { .. } => &["min", "max"],
+        }
+    }
+}
+
+impl FhirRule {
+    /// Whether the rule runs on `resource`: on every resource when it names
+    /// no type, else on one of that type. The type is matched whatever its
+    /// case and the spaces around it (a rule on "patient" runs on a
+    /// Patient, and the pack's lint says to write it so), as HL7 rules
+    /// match segment names.
+    pub fn applies_to(&self, resource: &serde_json::Value) -> bool {
+        match &self.resource {
+            None => true,
+            Some(wanted) => resource
+                .get("resourceType")
+                .and_then(|v| v.as_str())
+                .is_some_and(|t| t.eq_ignore_ascii_case(wanted.trim())),
+        }
+    }
+
+    /// Why the rule cannot check anything, if it cannot: no FHIRPath to
+    /// evaluate, or a path with no check to apply to what it selects.
+    /// Such a rule is listed when its pack loads and reported on every
+    /// validation, never passed in silence.
+    fn cannot_run(&self) -> Option<&'static str> {
+        match (&self.expression, &self.path, &self.check) {
+            (Some(_), _, _) | (None, Some(_), Some(_)) => None,
+            (None, Some(_), None) => Some("it has a \"path\" but no \"check\" to apply to what it selects"),
+            (None, None, _) => Some("it has neither an \"expression\" nor a \"path\""),
+        }
+    }
+}
+
+/// The keys a FHIR rule is read from; any other is kept as the author's
+/// own, and named when it looks like one of these misspelt.
+const FHIR_RULE_KEYS: [&str; 7] = ["rule_id", "severity", "resource", "expression", "path", "check", "message"];
+
+/// The resource types of FHIR R4, R4B and R5. A rule scoped to another
+/// name runs on no standard resource, so the pack's lint names it.
+const FHIR_RESOURCE_TYPES: &[&str] = &[
+    "Account", "ActivityDefinition", "ActorDefinition", "AdministrableProductDefinition",
+    "AdverseEvent", "AllergyIntolerance", "Appointment", "AppointmentResponse",
+    "ArtifactAssessment", "AuditEvent", "Basic", "Binary", "BiologicallyDerivedProduct",
+    "BiologicallyDerivedProductDispense", "BodyStructure", "Bundle", "CapabilityStatement",
+    "CarePlan", "CareTeam", "CatalogEntry", "ChargeItem", "ChargeItemDefinition", "Citation",
+    "Claim", "ClaimResponse", "ClinicalImpression", "ClinicalUseDefinition", "CodeSystem",
+    "Communication", "CommunicationRequest", "CompartmentDefinition", "Composition",
+    "ConceptMap", "Condition", "ConditionDefinition", "Consent", "Contract", "Coverage",
+    "CoverageEligibilityRequest", "CoverageEligibilityResponse", "DetectedIssue", "Device",
+    "DeviceAssociation", "DeviceDefinition", "DeviceDispense", "DeviceMetric", "DeviceRequest",
+    "DeviceUsage", "DeviceUseStatement", "DiagnosticReport", "DocumentManifest",
+    "DocumentReference", "EffectEvidenceSynthesis", "Encounter", "EncounterHistory", "Endpoint",
+    "EnrollmentRequest", "EnrollmentResponse", "EpisodeOfCare", "EventDefinition", "Evidence",
+    "EvidenceReport", "EvidenceVariable", "ExampleScenario", "ExplanationOfBenefit",
+    "FamilyMemberHistory", "Flag", "FormularyItem", "GenomicStudy", "Goal", "GraphDefinition",
+    "Group", "GuidanceResponse", "HealthcareService", "ImagingSelection", "ImagingStudy",
+    "Immunization", "ImmunizationEvaluation", "ImmunizationRecommendation",
+    "ImplementationGuide", "Ingredient", "InsurancePlan", "InventoryItem", "InventoryReport",
+    "Invoice", "Library", "Linkage", "List", "Location", "ManufacturedItemDefinition",
+    "Measure", "MeasureReport", "Media", "Medication", "MedicationAdministration",
+    "MedicationDispense", "MedicationKnowledge", "MedicationRequest", "MedicationStatement",
+    "MedicinalProduct", "MedicinalProductAuthorization", "MedicinalProductContraindication",
+    "MedicinalProductDefinition", "MedicinalProductIndication", "MedicinalProductIngredient",
+    "MedicinalProductInteraction", "MedicinalProductManufactured", "MedicinalProductPackaged",
+    "MedicinalProductPharmaceutical", "MedicinalProductUndesirableEffect", "MessageDefinition",
+    "MessageHeader", "MolecularSequence", "NamingSystem", "NutritionIntake", "NutritionOrder",
+    "NutritionProduct", "Observation", "ObservationDefinition", "OperationDefinition",
+    "OperationOutcome", "Organization", "OrganizationAffiliation", "PackagedProductDefinition",
+    "Parameters", "Patient", "PaymentNotice", "PaymentReconciliation", "Permission", "Person",
+    "PlanDefinition", "Practitioner", "PractitionerRole", "Procedure", "Provenance",
+    "Questionnaire", "QuestionnaireResponse", "RegulatedAuthorization", "RelatedPerson",
+    "RequestGroup", "RequestOrchestration", "Requirements", "ResearchDefinition",
+    "ResearchElementDefinition", "ResearchStudy", "ResearchSubject", "RiskAssessment",
+    "RiskEvidenceSynthesis", "Schedule", "SearchParameter", "ServiceRequest", "Slot",
+    "Specimen", "SpecimenDefinition", "StructureDefinition", "StructureMap", "Subscription",
+    "SubscriptionStatus", "SubscriptionTopic", "Substance", "SubstanceDefinition",
+    "SubstanceNucleicAcid", "SubstancePolymer", "SubstanceProtein",
+    "SubstanceReferenceInformation", "SubstanceSourceMaterial", "SubstanceSpecification",
+    "SupplyDelivery", "SupplyRequest", "Task", "TerminologyCapabilities", "TestPlan",
+    "TestReport", "TestScript", "Transport", "ValueSet", "VerificationResult",
+    "VisionPrescription",
+];
+
 /// An extra PHI field contributed by a plugin.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PhiRule {
@@ -376,6 +470,10 @@ impl PluginNotice {
                 "the pack has no \"{}\": it checks nothing (unknown key {}: a misspelling?)",
                 a("key"), a("unknown")
             ),
+            "unknown_rules_key" => format!(
+                "unknown key {}: the rules under it do not run (a misspelling of \"validation_rules\", \"fhir_rules\" or \"phi_rules\"?)",
+                a("unknown")
+            ),
             "empty_id" => "the pack has an empty \"id\": give it one, the pack's on/off switch is saved under it".to_string(),
             "empty_name" => "the pack has an empty \"name\": Settings shows it as the pack's title".to_string(),
             "unknown_severity" => format!("unknown severity \"{}\", reported as a warning", a("value")),
@@ -399,6 +497,18 @@ impl PluginNotice {
             "pattern_invalid" => format!(
                 "the pattern does not compile ({}); the rule reports this on every validation",
                 a("reason")
+            ),
+            "no_form" => "the rule has neither an \"expression\" nor a \"path\": it checks nothing, and every validation reports it".to_string(),
+            "path_without_check" => "the rule has a \"path\" but no \"check\": it checks nothing, and every validation reports it".to_string(),
+            "both_forms" => "the rule has both an \"expression\" and a \"path\": only the expression is checked".to_string(),
+            "check_without_path" => "the rule has a \"check\" but no \"path\": only the expression is checked, the check is ignored".to_string(),
+            "cardinality_unbounded" => "the cardinality check has neither \"min\" nor \"max\": it never fails".to_string(),
+            "misspelt_key" => format!("unknown key \"{}\", ignored: a misspelling of \"{}\"?", a("key"), a("known")),
+            "check_key_unknown" => format!("unknown key \"{}\" in the \"{}\" check, ignored", a("key"), a("type")),
+            "resource_case" => format!("resource \"{}\" is read as {}; write it as {}", a("resource"), a("key"), a("key")),
+            "resource_unknown" => format!(
+                "no FHIR R4 or R5 resource has the type \"{}\", so the rule runs on none of them (a misspelling?)",
+                a("resource")
             ),
             "pattern_heavy" => format!(
                 "the pattern compiles to over {} MB, which slows every load of the pack and takes as much memory; {}",
@@ -935,35 +1045,57 @@ fn load_pack(path: &Path, kind: PluginKind) -> LoadedPlugin {
             // Compiled here, once for all the rules that spell a pattern,
             // and kept with the pack for every validation that follows.
             let patterns = compile_patterns(&pack);
-            let mut warnings = lint(&pack);
-            // A misspelt key ("rules") loads as an empty pack: say so, or a
-            // CI run with the pack looks like a run where every rule passed.
-            let (key, count) = match kind {
-                PluginKind::Validation => ("validation_rules", pack.validation_rules.len()),
-                PluginKind::Fhir => ("fhir_rules", pack.fhir_rules.len()),
-                PluginKind::Anonymization => ("phi_rules", pack.phi_rules.len()),
+            // The keys of each check, which the typed rule does not keep:
+            // read again only when a FHIR rule has a check.
+            let raw = if pack.fhir_rules.iter().any(|r| r.check.is_some()) {
+                serde_json::from_str(strip_bom(&text)).unwrap_or_default()
+            } else {
+                serde_json::Value::Null
             };
-            if count == 0 {
-                let unknown: Vec<String> =
-                    pack.extra.keys().filter(|k| !k.starts_with('$')).map(|k| format!("\"{}\"", k)).collect();
-                warnings.insert(
-                    0,
-                    if unknown.is_empty() {
-                        PluginNotice::new("no_rules").arg("key", key)
-                    } else {
-                        PluginNotice::new("no_rules_unknown_key").arg("key", key).arg("unknown", unknown.join(", "))
-                    },
-                );
-            }
+            let mut warnings = lint(&pack, &raw);
+            warnings.splice(0..0, key_warning(&pack, kind));
             LoadedPlugin { warnings, pack, kind, path: path.to_path_buf(), error: None, patterns }
         }
         Err(e) => failed("(parse error)", PluginNotice::new("parse_error").arg("reason", e)),
     }
 }
 
+/// The warning for rules under a key BridgeLab does not read. A misspelt
+/// key ("rules") loads as an empty pack, and one beside the right key
+/// ("fhir_rule" next to "validation_rules") drops its rules: say so, or a
+/// CI run with the pack looks like a run where every rule passed.
+fn key_warning(pack: &PluginPack, kind: PluginKind) -> Option<PluginNotice> {
+    let quoted = |k: &String| format!("\"{}\"", k);
+    if pack.rule_count() == 0 {
+        let key = match kind {
+            PluginKind::Validation => "validation_rules",
+            PluginKind::Fhir => "fhir_rules",
+            PluginKind::Anonymization => "phi_rules",
+        };
+        let unknown: Vec<String> = pack.extra.keys().filter(|k| !k.starts_with('$')).map(quoted).collect();
+        return Some(if unknown.is_empty() {
+            PluginNotice::new("no_rules").arg("key", key)
+        } else {
+            PluginNotice::new("no_rules_unknown_key").arg("key", key).arg("unknown", unknown.join(", "))
+        });
+    }
+    // The pack checks something, from whichever folder (its rules of every
+    // kind run). Other keys are the author's own (an owner, a note), unless
+    // one holds a list and names rules.
+    let lists: Vec<String> = pack
+        .extra
+        .iter()
+        .filter(|(k, v)| !k.starts_with('$') && v.is_array() && k.to_ascii_lowercase().contains("rule"))
+        .map(|(k, _)| quoted(k))
+        .collect();
+    (!lists.is_empty()).then(|| PluginNotice::new("unknown_rules_key").arg("unknown", lists.join(", ")))
+}
+
 /// Values a pack spells in a way the engine does not know, and rules that
 /// cannot do anything. The pack still loads; Settings shows the list.
-fn lint(pack: &PluginPack) -> Vec<PluginNotice> {
+/// `raw` is the pack as JSON, for what its typed form drops (the keys of a
+/// FHIR rule's check), or null.
+fn lint(pack: &PluginPack, raw: &serde_json::Value) -> Vec<PluginNotice> {
     let mut out = Vec::new();
     // Without an id the pack still loads, but its on/off switch is saved
     // under "validation/", and a second such pack is refused as a clash.
@@ -992,8 +1124,28 @@ fn lint(pack: &PluginPack) -> Vec<PluginNotice> {
             out.extend(pattern_warning(pattern).map(rule));
         }
     }
-    for r in &pack.fhir_rules {
+    for (i, r) in pack.fhir_rules.iter().enumerate() {
+        let rule = |n: PluginNotice| n.on_rule(&r.rule_id);
         severity(&mut out, &r.rule_id, &r.severity);
+        out.extend(misspelt_keys(&r.extra, &FHIR_RULE_KEYS).map(rule));
+        let raw_check = raw.get("fhir_rules").and_then(|rules| rules.get(i)?.get("check")?.as_object());
+        if let (Some(check), Some(keys)) = (&r.check, raw_check) {
+            out.extend(check_key_warnings(check, keys).map(rule));
+        }
+        // A rule that cannot run, or a part of one that is not used.
+        match (&r.expression, &r.path, &r.check) {
+            (None, None, _) => out.push(rule(PluginNotice::new("no_form"))),
+            (None, Some(_), None) => out.push(rule(PluginNotice::new("path_without_check"))),
+            (Some(_), Some(_), _) => out.push(rule(PluginNotice::new("both_forms"))),
+            (Some(_), None, Some(_)) => out.push(rule(PluginNotice::new("check_without_path"))),
+            _ => {}
+        }
+        if let Some(FhirCheck::Cardinality { min: None, max: None }) = &r.check {
+            out.push(rule(PluginNotice::new("cardinality_unbounded")));
+        }
+        if let Some(resource) = &r.resource {
+            out.extend(resource_warning(resource).map(rule));
+        }
         for fp in [&r.expression, &r.path].into_iter().flatten() {
             if let Err(e) = crate::parser::fhir::fhirpath::check(fp) {
                 out.push(PluginNotice::new("fhirpath_invalid").arg("reason", e).on_rule(&r.rule_id));
@@ -1038,6 +1190,91 @@ fn segment_warning(segment: &str) -> Option<PluginNotice> {
     } else {
         None
     }
+}
+
+/// A warning for a FHIR rule's resource type not written as FHIR writes
+/// it: in other capitals (read as the type it names, as a segment name is),
+/// or no type of FHIR R4 or R5 at all, so the rule runs on nothing.
+fn resource_warning(resource: &str) -> Option<PluginNotice> {
+    match FHIR_RESOURCE_TYPES.iter().find(|t| t.eq_ignore_ascii_case(resource.trim())) {
+        Some(t) if *t == resource => None,
+        Some(t) => Some(PluginNotice::new("resource_case").arg("resource", resource).arg("key", t)),
+        None => Some(PluginNotice::new("resource_unknown").arg("resource", resource)),
+    }
+}
+
+/// Warnings for keys a rule does not read that look like one it does,
+/// misspelt or in other capitals (`expresion`, `chek`, `Severity`): the
+/// rule runs as if they were not there. Other keys are the author's own
+/// (a comment, a ticket) and pass unremarked.
+fn misspelt_keys<'a>(
+    extra: &'a serde_json::Map<String, serde_json::Value>,
+    known: &'a [&'a str],
+) -> impl Iterator<Item = PluginNotice> + 'a {
+    extra.keys().filter(|k| !k.starts_with('$')).filter_map(move |key| {
+        let lower = key.to_ascii_lowercase();
+        let length = lower.chars().count();
+        let near = known.iter().find(|k| {
+            // One slip in a short word, two in a longer one: "source" is
+            // not taken for "resource", "chek" is for "check".
+            let allowed = if length.min(k.len()) <= 6 { 1 } else { 2 };
+            // Words further apart in length than that are further apart
+            // in edits too: a key of megabytes is not compared letter by
+            // letter on every load of the pack.
+            length.abs_diff(k.chars().count()) <= allowed && edit_distance(&lower, k) <= allowed
+        })?;
+        Some(PluginNotice::new("misspelt_key").arg("key", key).arg("known", near))
+    })
+}
+
+/// Warnings for keys in a FHIR rule's check that its type does not read:
+/// the check runs without them, so a cardinality check with `"Max"` runs
+/// with its `min` alone. One that looks like a key the check reads is
+/// named as a misspelling of it; any other is named too, as the check
+/// keeps nothing else (the rules builder does not save it).
+fn check_key_warnings<'a>(
+    check: &'a FhirCheck,
+    keys: &'a serde_json::Map<String, serde_json::Value>,
+) -> impl Iterator<Item = PluginNotice> + 'a {
+    let known = check.keys();
+    let kind = keys.get("type").and_then(|t| t.as_str()).unwrap_or_default();
+    let unknown: serde_json::Map<String, serde_json::Value> = keys
+        .iter()
+        .filter(|(k, _)| k.as_str() != "type" && !known.contains(&k.as_str()))
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+    let misspelt: Vec<PluginNotice> = misspelt_keys(&unknown, known).collect();
+    let named: Vec<&str> = misspelt.iter().filter_map(|n| n.args.get("key").map(String::as_str)).collect();
+    let others: Vec<PluginNotice> = unknown
+        .keys()
+        .filter(|k| !k.starts_with('$') && !named.contains(&k.as_str()))
+        .map(|k| PluginNotice::new("check_key_unknown").arg("key", k).arg("type", kind))
+        .collect();
+    misspelt.into_iter().chain(others)
+}
+
+/// Edits between two words: a letter added, dropped or changed, or two
+/// next to each other swapped.
+fn edit_distance(a: &str, b: &str) -> usize {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut d = vec![vec![0usize; b.len() + 1]; a.len() + 1];
+    for (i, row) in d.iter_mut().enumerate() {
+        row[0] = i;
+    }
+    for (j, cell) in d[0].iter_mut().enumerate() {
+        *cell = j;
+    }
+    for i in 1..=a.len() {
+        for j in 1..=b.len() {
+            let change = usize::from(a[i - 1] != b[j - 1]);
+            let mut best = (d[i - 1][j] + 1).min(d[i][j - 1] + 1).min(d[i - 1][j - 1] + change);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                best = best.min(d[i - 2][j - 2] + 1);
+            }
+            d[i][j] = best;
+        }
+    }
+    d[a.len()][b.len()]
 }
 
 /// The warning for a rule whose pattern does not compile, or compiles to
@@ -1280,10 +1517,8 @@ pub fn run_fhir_validations_within(
     let mut references = crate::parser::fhir::fhirpath::References::default();
     for (target, prefix) in fhir_targets(root) {
         for rule in rules {
-            if let Some(required) = &rule.resource {
-                if target.get("resourceType").and_then(|v| v.as_str()) != Some(required.as_str()) {
-                    continue;
-                }
+            if !rule.applies_to(target) {
+                continue;
             }
             if budget.exhausted() {
                 not_run += 1;
@@ -1400,8 +1635,14 @@ fn apply_fhir_rule<'a>(
     }
 
     // Selector form: evaluate the path, then apply the check to the result.
+    // A rule with no path or no check checks nothing: passing it would
+    // look like a check that held, so it is reported as it is.
     let (Some(path), Some(check)) = (rule.path.as_deref(), rule.check.as_ref()) else {
-        return RuleOutcome::Holds;
+        let why = rule.cannot_run().unwrap_or("it has nothing to check");
+        return fail(
+            Some(format!("rule {} cannot run: {}", rule.rule_id, why)),
+            format!("{}{}", prefix, rule.path.as_deref().unwrap_or("resourceType")),
+        );
     };
     let result = fhirpath::evaluate_keeping(path, target, scope, budget, references);
     if let Some(e) = result.error {
@@ -1466,7 +1707,8 @@ fn apply_fhir_check(check: &FhirCheck, values: &[String]) -> Option<Option<Strin
         // Every other check is vacuously satisfied by nothing to check; a
         // rule that also wants the value present pairs it with cardinality.
         FhirCheck::Regex { pattern } => match &compiled(pattern).regex {
-            Err(e) => Some(Some(format!("invalid pattern: {}", e))),
+            // The reason ("unclosed group"), not the error's several lines.
+            Err(e) => Some(Some(format!("invalid pattern: {}", regex_reason(&e.to_string())))),
             Ok(re) => {
                 let bad: Vec<&String> = values.iter().filter(|v| !re.is_match(v)).collect();
                 (!bad.is_empty()).then(|| first_bad(bad))
@@ -1827,6 +2069,113 @@ mod tests {
         // And running it is a finding, not a crash.
         let issues = run_fhir_validations(&fhir_patient(), &reg.active_fhir_rules(None));
         assert!(issues.iter().any(|i| i.message.contains("failed to evaluate")), "{:?}", issues);
+        // The pattern's issue gives the reason on one line, as for HL7
+        // rules, not the regex library's header, pattern and caret.
+        let d2 = issues.iter().find(|i| i.rule_id.as_deref() == Some("d2")).unwrap();
+        assert_eq!(d2.message, "m (invalid pattern: unclosed character class)");
+    }
+
+    /// FHIR rules that cannot check anything held on every resource with no
+    /// word: a misspelt key, a path with no check, a resource type in lower
+    /// case. Each is named when the pack loads, as for HL7 rules; the first
+    /// two are reported by every validation, and the type is read whatever
+    /// its case.
+    #[test]
+    fn fhir_rules_that_cannot_run_are_named_not_passed() {
+        let root = temp_root();
+        write_pack(&root, "fhir", "typos.json", &serde_json::json!({
+            "id": "typos", "name": "Typos", "fhir_rules": [
+                {"rule_id": "t1", "severity": "error", "resource": "Patient", "expresion": "gender = 'male'", "message": "m1"},
+                {"rule_id": "t2", "severity": "error", "resource": "Patient", "path": "gender", "message": "m2"},
+                {"rule_id": "t3", "severity": "error", "resource": "Patient", "path": "gender",
+                 "chek": {"type": "one_of", "values": ["male"]}, "message": "m3"},
+                {"rule_id": "t4", "severity": "error", "resource": "patient", "expression": "gender = 'male'", "message": "m4"},
+                {"rule_id": "t5", "severity": "error", "resource": "Patinet", "expression": "gender = 'male'", "message": "m5"},
+                {"rule_id": "t6", "severity": "error", "expression": "true", "path": "gender",
+                 "check": {"type": "not_empty"}, "message": "m6"},
+                {"rule_id": "t7", "severity": "error", "path": "telecom", "check": {"type": "cardinality"}, "message": "m7",
+                 "comment": "an author's note", "source": "ACME spec"},
+                {"rule_id": "t8", "severity": "error", "path": "name", "check": {"type": "cardinality", "min": 1, "Max": 0}, "message": "m8"},
+                {"rule_id": "t9", "severity": "error", "path": "name", "check": {"type": "cardinality", "mx": 0, "maximum": 0}, "message": "m9"},
+                {"rule_id": "t10", "severity": "error", "path": "gender",
+                 "check": {"type": "one_of", "values": ["female"], "vaules": ["male"], "$comment": "c"}, "message": "m10"}
+            ]
+        }).to_string());
+        let reg = PluginRegistry::with_root(root);
+        reg.reload().unwrap();
+        let info = reg.list(None).into_iter().find(|p| p.id == "typos").unwrap();
+        assert!(info.error.is_none(), "{:?}", info.error);
+        let has = |rule: &str, text: &str| info.warnings.iter().any(|w| w.starts_with(&format!("rule {rule}: ")) && w.contains(text));
+        assert!(has("t1", "unknown key \"expresion\", ignored: a misspelling of \"expression\"?"), "{:?}", info.warnings);
+        assert!(has("t1", "neither an \"expression\" nor a \"path\""), "{:?}", info.warnings);
+        assert!(has("t2", "a \"path\" but no \"check\""), "{:?}", info.warnings);
+        assert!(has("t3", "unknown key \"chek\", ignored: a misspelling of \"check\"?"), "{:?}", info.warnings);
+        assert!(has("t3", "a \"path\" but no \"check\""), "{:?}", info.warnings);
+        assert!(has("t4", "resource \"patient\" is read as Patient; write it as Patient"), "{:?}", info.warnings);
+        assert!(has("t5", "type \"Patinet\""), "{:?}", info.warnings);
+        assert!(has("t6", "only the expression is checked"), "{:?}", info.warnings);
+        assert!(has("t7", "neither \"min\" nor \"max\""), "{:?}", info.warnings);
+        // Inside a check every key its type does not read is named: the
+        // check runs without it, so t8 runs with its min alone.
+        assert!(has("t8", "unknown key \"Max\", ignored: a misspelling of \"max\"?"), "{:?}", info.warnings);
+        assert!(has("t9", "unknown key \"mx\", ignored: a misspelling of \"max\"?"), "{:?}", info.warnings);
+        assert!(has("t9", "unknown key \"maximum\" in the \"cardinality\" check, ignored"), "{:?}", info.warnings);
+        assert!(has("t9", "neither \"min\" nor \"max\""), "{:?}", info.warnings);
+        assert!(has("t10", "unknown key \"vaules\", ignored: a misspelling of \"values\"?"), "{:?}", info.warnings);
+        let about = |rule: &str| info.warnings.iter().filter(|w| w.starts_with(&format!("rule {rule}: "))).count();
+        assert_eq!((about("t6"), about("t8"), about("t9"), about("t10")), (1, 1, 3, 1), "{:?}", info.warnings);
+        // An author's own keys are not taken for misspellings.
+        assert!(!info.warnings.iter().any(|w| w.contains("\"comment\"") || w.contains("\"source\"")), "{:?}", info.warnings);
+        let notice = info.notices.iter().find(|n| n.code == "resource_case").unwrap();
+        assert_eq!((notice.rule.as_deref(), notice.args["key"].as_str()), (Some("t4"), "Patient"));
+
+        // On a female Patient: t1 to t3 cannot run and say so, with the
+        // rule's severity; t4 runs on the Patient and fails.
+        let issues = run_fhir_validations(&fhir_patient(), &reg.active_fhir_rules(None));
+        let of = |id: &str| issues.iter().filter(|i| i.rule_id.as_deref() == Some(id)).collect::<Vec<_>>();
+        for id in ["t1", "t2", "t3"] {
+            let [issue] = of(id)[..] else { panic!("{id}: {issues:?}") };
+            assert!(issue.message.contains(&format!("rule {id} cannot run")), "{}", issue.message);
+            assert_eq!(issue.severity, "error");
+        }
+        assert_eq!(of("t2")[0].path, "gender");
+        assert_eq!(of("t1")[0].path, "resourceType");
+        let [t4] = of("t4")[..] else { panic!("{issues:?}") };
+        assert_eq!(t4.message, "m4");
+        assert!(of("t5").is_empty() && of("t7").is_empty(), "{issues:?}");
+        // In a Bundle, a rule that cannot run is reported against the entry.
+        let bundle = serde_json::json!({"resourceType": "Bundle", "type": "collection",
+            "entry": [{"resource": fhir_patient()}]});
+        let issues = run_fhir_validations(&bundle, &reg.active_fhir_rules(None));
+        assert!(issues.iter().any(|i| i.rule_id.as_deref() == Some("t2") && i.path == "entry[0].resource.gender"), "{issues:?}");
+        assert!(issues.iter().any(|i| i.rule_id.as_deref() == Some("t4") && i.path.starts_with("entry[0].resource.")), "{issues:?}");
+    }
+
+    #[test]
+    fn a_misspelt_key_is_one_or_two_slips_from_a_known_one() {
+        assert_eq!(edit_distance("chek", "check"), 1);
+        assert_eq!(edit_distance("paht", "path"), 1);
+        assert_eq!(edit_distance("expresion", "expression"), 1);
+        assert_eq!(edit_distance("source", "resource"), 2);
+        let keys = |extra: serde_json::Value| -> Vec<String> {
+            misspelt_keys(extra.as_object().unwrap(), &FHIR_RULE_KEYS).map(|n| n.args["key"].clone()).collect()
+        };
+        assert_eq!(keys(serde_json::json!({"Severity": "error", "resorce": "Patient", "paht": "x"})), ["Severity", "paht", "resorce"]);
+        assert!(keys(serde_json::json!({"comment": "c", "ticket": "T-1", "owner": "o", "source": "s", "$schema": "u"})).is_empty());
+    }
+
+    /// A key of megabytes, which a pack may hold, is not taken for a
+    /// misspelling, and finding that out does not compare it letter by
+    /// letter with every key a rule reads.
+    #[test]
+    fn a_very_long_unknown_key_is_checked_at_once() {
+        let mut extra = serde_json::Map::new();
+        extra.insert("x".repeat(3 << 20), serde_json::Value::Null);
+        extra.insert("expresion".into(), serde_json::Value::Null);
+        let started = std::time::Instant::now();
+        let named: Vec<String> = misspelt_keys(&extra, &FHIR_RULE_KEYS).map(|n| n.args["key"].clone()).collect();
+        assert!(started.elapsed() < std::time::Duration::from_secs(2), "took {:?}", started.elapsed());
+        assert_eq!(named, ["expresion"]);
     }
 
     /// A rule that is slow on each entry of a large Bundle must not take a
@@ -2424,6 +2773,34 @@ mod tests {
     }
 
     #[test]
+    fn rules_under_an_unknown_key_are_flagged_beside_known_ones() {
+        let root = temp_root();
+        // Rules under a misspelt key next to the right one: they did not
+        // run, and nothing said so. An owner or a note stays the author's.
+        write_pack(&root, "validation", "both.json", r#"{"id":"both","name":"Both","owner":"ACME","rule_notes":"by hand",
+            "validation_rules":[{"rule_id":"V1","segment":"PID","field":3,"check":{"type":"not_empty"},"message":"m"}],
+            "fhir_rule":[{"rule_id":"F1","path":"Patient.name","check":{"type":"not_empty"},"message":"m"}]}"#);
+        // FHIR rules in the validation folder run: the pack does not
+        // "check nothing", as its warning said.
+        write_pack(&root, "validation", "fhir.json", r#"{"id":"fhir","name":"Fhir",
+            "fhir_rules":[{"rule_id":"F2","path":"Patient.name","check":{"type":"not_empty"},"message":"m"}]}"#);
+        let reg = PluginRegistry::with_root(root.clone());
+        reg.reload().unwrap();
+        let list = reg.list(None);
+        let both = list.iter().find(|p| p.name == "Both").unwrap();
+        assert_eq!(
+            both.warnings,
+            vec![r#"unknown key "fhir_rule": the rules under it do not run (a misspelling of "validation_rules", "fhir_rules" or "phi_rules"?)"#]
+        );
+        assert_eq!(both.notices[0].code, "unknown_rules_key");
+        assert_eq!(both.notices[0].args["unknown"], r#""fhir_rule""#);
+        let fhir = list.iter().find(|p| p.name == "Fhir").unwrap();
+        assert!(fhir.warnings.is_empty(), "{:?}", fhir.warnings);
+        assert_eq!(reg.active_fhir_rules(None).len(), 1);
+        fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
     fn numbers_survive_the_flattened_and_tagged_parts_of_a_pack() {
         // JSON numbers keep their text (serde_json's arbitrary_precision),
         // and serde reads `flatten` and `tag` fields through a buffer that
@@ -2520,7 +2897,7 @@ mod tests {
             ],
             ..pack
         };
-        let w: Vec<String> = lint(&pack).iter().map(PluginNotice::english).collect();
+        let w: Vec<String> = lint(&pack, &serde_json::Value::Null).iter().map(PluginNotice::english).collect();
         assert!(w.iter().any(|m| m.starts_with("rule BIG: the pattern is too large to compile (over 10 MB")), "{w:?}");
         assert!(w.iter().any(|m| m.starts_with("rule HEAVY: the pattern compiles to over 2 MB")), "{w:?}");
         assert!(!w.iter().any(|m| m.contains("LIGHT")), "{w:?}");

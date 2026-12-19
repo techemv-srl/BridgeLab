@@ -52,6 +52,16 @@ jobs:
             exit 1
           fi
 
+      - name: Fail if .claude/ is present
+        # The Claude Code settings of the private repository's sessions.
+        # Checked at the tip only: .claude/settings.json reached the public
+        # history before this check, and it holds nothing private.
+        run: |
+          if [ -e ".claude" ]; then
+            echo "::error::.claude/ belongs to the private repository only. Remove it before pushing release/public."
+            exit 1
+          fi
+
       - name: Fail if keygen tool is present
         run: |
           if [ -d "tools/bridgelab-keygen" ]; then

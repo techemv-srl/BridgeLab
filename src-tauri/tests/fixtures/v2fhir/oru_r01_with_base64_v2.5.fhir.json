@@ -1,0 +1,521 @@
+{
+  "resourceType": "Bundle",
+  "id": "1e0b8f7b-128e-8fe1-a3c5-a57249a1fb2a",
+  "identifier": {
+    "value": "MSG20260414020"
+  },
+  "type": "message",
+  "timestamp": "2026-04-14T14:00:00+01:00",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:0ec694f7-c926-89f2-a087-7a3aa2fbec25",
+      "resource": {
+        "resourceType": "MessageHeader",
+        "id": "0ec694f7-c926-89f2-a087-7a3aa2fbec25",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0103",
+              "code": "P",
+              "display": "Production"
+            }
+          ]
+        },
+        "eventCoding": {
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0003",
+          "code": "R01",
+          "display": "ORU^R01"
+        },
+        "destination": [
+          {
+            "name": "HOSPITAL",
+            "target": {
+              "reference": "urn:uuid:7531d5f5-b1a4-8395-814a-da59f4e99148"
+            },
+            "_endpoint": {
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                  "valueCode": "unknown"
+                }
+              ]
+            },
+            "receiver": {
+              "reference": "urn:uuid:41109f4a-cd20-81bd-8a41-a512ae1ea5cc"
+            }
+          }
+        ],
+        "sender": {
+          "reference": "urn:uuid:e0233d98-1364-87fe-9aa0-386c3921a2a2"
+        },
+        "source": {
+          "name": "LAB",
+          "_endpoint": {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                "valueCode": "unknown"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:e0233d98-1364-87fe-9aa0-386c3921a2a2",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "e0233d98-1364-87fe-9aa0-386c3921a2a2",
+        "identifier": [
+          {
+            "value": "FAC"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:7531d5f5-b1a4-8395-814a-da59f4e99148",
+      "resource": {
+        "resourceType": "Device",
+        "id": "7531d5f5-b1a4-8395-814a-da59f4e99148",
+        "identifier": [
+          {
+            "value": "HOSPITAL"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:41109f4a-cd20-81bd-8a41-a512ae1ea5cc",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "41109f4a-cd20-81bd-8a41-a512ae1ea5cc",
+        "identifier": [
+          {
+            "value": "MAIN"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:8b3d5ce6-8897-8dc4-ae79-5451a50d4023",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "8b3d5ce6-8897-8dc4-ae79-5451a50d4023",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "MSG20260414020"
+            }
+          },
+          {
+            "reference": "urn:uuid:0ec694f7-c926-89f2-a087-7a3aa2fbec25"
+          }
+        ],
+        "occurredDateTime": "2026-04-14T14:00:00+01:00",
+        "recorded": "2026-04-14T14:00:00+01:00",
+        "activity": {
+          "coding": [
+            {
+              "display": "message - ORU^R01"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "author"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:e0233d98-1364-87fe-9aa0-386c3921a2a2"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:812c035a-9c84-8d9c-bafe-926d8358ef56",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "812c035a-9c84-8d9c-bafe-926d8358ef56",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "MSG20260414020"
+            }
+          }
+        ],
+        "recorded": "2026-12-17T10:00:00+01:00",
+        "policy": [
+          "http://hl7.org/fhir/uv/v2mappings/ImplementationGuide/hl7.fhir.uv.v2mappings|1.0.0"
+        ],
+        "activity": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/uv/v2mappings/CodeSystem/provenance-activity-type-v2-to-fhir",
+              "code": "v2-fhir-transformation"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "assembler"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:25597c20-cd05-85c1-b5c8-906e00aed7c0"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:25597c20-cd05-85c1-b5c8-906e00aed7c0",
+      "resource": {
+        "resourceType": "Device",
+        "id": "25597c20-cd05-85c1-b5c8-906e00aed7c0",
+        "manufacturer": "TECHEMV SRL",
+        "deviceName": [
+          {
+            "name": "BridgeLab",
+            "type": "manufacturer-name"
+          }
+        ],
+        "version": [
+          {
+            "value": "2.2.0"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:c59956fb-5a55-8c59-a967-55e61ddf991b",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "c59956fb-5a55-8c59-a967-55e61ddf991b",
+        "identifier": [
+          {
+            "value": "MRN77777"
+          }
+        ],
+        "name": [
+          {
+            "family": "BROWN",
+            "given": [
+              "CHARLES"
+            ]
+          }
+        ],
+        "gender": "male",
+        "birthDate": "1960-12-01"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:b231a5ae-3191-8367-88dc-d5e121fd6b20",
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "b231a5ae-3191-8367-88dc-d5e121fd6b20",
+        "status": "in-progress",
+        "class": {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "urn:uuid:c59956fb-5a55-8c59-a967-55e61ddf991b"
+        },
+        "participant": [
+          {
+            "type": [
+              {
+                "coding": [
+                  {
+                    "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationType",
+                    "code": "ATND",
+                    "display": "attender"
+                  }
+                ]
+              }
+            ],
+            "individual": {
+              "reference": "urn:uuid:75e198b1-b1f4-8145-b03c-c935af73e1c7"
+            }
+          }
+        ],
+        "location": [
+          {
+            "location": {
+              "reference": "urn:uuid:c461b68f-b8ea-8a0b-b20b-0629ae157436"
+            },
+            "status": "active"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:c461b68f-b8ea-8a0b-b20b-0629ae157436",
+      "resource": {
+        "resourceType": "Location",
+        "id": "c461b68f-b8ea-8a0b-b20b-0629ae157436",
+        "identifier": [
+          {
+            "value": "CLINIC02"
+          }
+        ],
+        "mode": "instance"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:75e198b1-b1f4-8145-b03c-c935af73e1c7",
+      "resource": {
+        "resourceType": "Practitioner",
+        "id": "75e198b1-b1f4-8145-b03c-c935af73e1c7",
+        "identifier": [
+          {
+            "value": "SMITH"
+          }
+        ],
+        "name": [
+          {
+            "family": "JOHN"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:9eb9236d-a7de-862d-aa46-74c53cd69cda",
+      "resource": {
+        "resourceType": "DiagnosticReport",
+        "id": "9eb9236d-a7de-862d-aa46-74c53cd69cda",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "PLAC"
+                }
+              ]
+            },
+            "value": "ORDER001"
+          },
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "FILL"
+                }
+              ]
+            },
+            "value": "FILLER001"
+          }
+        ],
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "code": "CT-CHEST",
+              "display": "CT Chest with contrast"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:c59956fb-5a55-8c59-a967-55e61ddf991b"
+        },
+        "effectiveDateTime": "2026-04-14T14:00:00+01:00",
+        "specimen": [
+          {
+            "reference": "urn:uuid:2c2db092-2972-8add-9114-e5bfc6bcdb7a"
+          }
+        ],
+        "result": [
+          {
+            "reference": "urn:uuid:0b55e2a6-97ee-8778-9054-6a3f45831b68"
+          },
+          {
+            "reference": "urn:uuid:d7e87c6e-d043-8290-bf4d-21152b6b8571"
+          },
+          {
+            "reference": "urn:uuid:33baa620-1019-8613-a00b-0bfa3ec64264"
+          },
+          {
+            "reference": "urn:uuid:2d4c003e-dce3-8ed6-afd1-b9b989435153"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:2c2db092-2972-8add-9114-e5bfc6bcdb7a",
+      "resource": {
+        "resourceType": "Specimen",
+        "id": "2c2db092-2972-8add-9114-e5bfc6bcdb7a",
+        "subject": {
+          "reference": "urn:uuid:c59956fb-5a55-8c59-a967-55e61ddf991b"
+        },
+        "collection": {
+          "collectedDateTime": "2026-04-14T14:00:00+01:00"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:0b55e2a6-97ee-8778-9054-6a3f45831b68",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "0b55e2a6-97ee-8778-9054-6a3f45831b68",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/5.0/StructureDefinition/extension-Observation.valueAttachment",
+            "valueAttachment": {
+              "contentType": "application/pdf"
+            }
+          },
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/observation-nature-of-abnormal-test",
+            "valueCodeableConcept": {
+              "coding": [
+                {
+                  "code": "F"
+                }
+              ]
+            }
+          }
+        ],
+        "status": "unknown",
+        "code": {
+          "coding": [
+            {
+              "code": "IMG",
+              "display": "Image"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:c59956fb-5a55-8c59-a967-55e61ddf991b"
+        },
+        "encounter": {
+          "reference": "urn:uuid:b231a5ae-3191-8367-88dc-d5e121fd6b20"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:d7e87c6e-d043-8290-bf4d-21152b6b8571",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "d7e87c6e-d043-8290-bf4d-21152b6b8571",
+        "status": "unknown",
+        "code": {
+          "coding": [
+            {
+              "code": "REPORT",
+              "display": "Radiology Report"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:c59956fb-5a55-8c59-a967-55e61ddf991b"
+        },
+        "encounter": {
+          "reference": "urn:uuid:b231a5ae-3191-8367-88dc-d5e121fd6b20"
+        },
+        "valueString": "Patient presents with findings consistent with normal chest CT. No acute abnormalities identified."
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:33baa620-1019-8613-a00b-0bfa3ec64264",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "33baa620-1019-8613-a00b-0bfa3ec64264",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "code": "HB",
+              "display": "Hemoglobin"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:c59956fb-5a55-8c59-a967-55e61ddf991b"
+        },
+        "encounter": {
+          "reference": "urn:uuid:b231a5ae-3191-8367-88dc-d5e121fd6b20"
+        },
+        "valueQuantity": {
+          "value": 14.2,
+          "unit": "g/dL"
+        },
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "N",
+                "display": "Normal"
+              }
+            ]
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "13.5-17.5"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:2d4c003e-dce3-8ed6-afd1-b9b989435153",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "2d4c003e-dce3-8ed6-afd1-b9b989435153",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "code": "WBC",
+              "display": "White Blood Cell"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:c59956fb-5a55-8c59-a967-55e61ddf991b"
+        },
+        "encounter": {
+          "reference": "urn:uuid:b231a5ae-3191-8367-88dc-d5e121fd6b20"
+        },
+        "valueQuantity": {
+          "value": 6.8,
+          "unit": "10*3/uL"
+        },
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "N",
+                "display": "Normal"
+              }
+            ]
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "4.5-11.0"
+          }
+        ]
+      }
+    }
+  ]
+}

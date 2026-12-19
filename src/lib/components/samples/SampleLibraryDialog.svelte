@@ -2,8 +2,8 @@
 	// Sample message library: finished, realistic HL7 v2 messages in several
 	// versions, opened in a new tab. Complements the templates (skeletons to
 	// fill in) — see src-tauri/src/samples.rs.
-	import { getSamples, sampleName, sampleDescription, sampleCategory, type Sample } from '$lib/ipc/samples';
-	import { t, subscribeLocale } from '$lib/i18n';
+	import { getSamples, sampleName, sampleDescription, sampleCategory, type Sample } from '#lib/ipc/samples.ts';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }
 	function tr(key: string, params?: Record<string, string | number>): string { void localeVersion; return t(key, params); }

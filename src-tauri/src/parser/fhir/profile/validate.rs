@@ -1113,7 +1113,7 @@ mod tests {
     fn index_with(sds: Vec<Value>) -> ProfileIndex {
         let profiles = sds
             .iter()
-            .filter_map(from_structure_definition)
+            .filter_map(|sd| from_structure_definition(sd).unwrap())
             .collect::<Vec<_>>();
         let mut index = ProfileIndex::default();
         index.add_package(ProfilePackage {
@@ -1473,7 +1473,7 @@ mod tests {
             version: "5.0.0".into(),
             title: String::new(),
             fhir_version: "5.0.0".into(),
-            profiles: r5.iter().filter_map(from_structure_definition).collect(),
+            profiles: r5.iter().filter_map(|sd| from_structure_definition(sd).unwrap()).collect(),
         });
         let profile = index.get("http://acme.org/StructureDefinition/MustHaveUrl").unwrap();
         assert_eq!(applicability(profile, "CapabilityStatement", &index), Some(true));
@@ -1539,14 +1539,14 @@ mod tests {
             version: "1.0.0".into(),
             title: String::new(),
             fhir_version: "4.0.1".into(),
-            profiles: vec![from_structure_definition(&acme_patient_sd("1.0.0", "gender")).unwrap()],
+            profiles: vec![from_structure_definition(&acme_patient_sd("1.0.0", "gender")).unwrap().unwrap()],
         });
         index.add_package(ProfilePackage {
             name: "acme.ig".into(),
             version: "2.0.0".into(),
             title: String::new(),
             fhir_version: "4.0.1".into(),
-            profiles: vec![from_structure_definition(&acme_patient_sd("2.0.0", "active")).unwrap()],
+            profiles: vec![from_structure_definition(&acme_patient_sd("2.0.0", "active")).unwrap().unwrap()],
         });
         let declaring = |canonical: &str| {
             json!({"resourceType": "Patient", "meta": {"profile": [canonical]}})

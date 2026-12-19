@@ -43,7 +43,9 @@ ${mockupAppShell}
 		encadrement MLLP avant <code>MSH</code>, fichiers UTF-16 (le
 		« Unicode » du Bloc-notes) et fichiers de lot FHS/BHS sont lus tels
 		quels. Un fichier que BridgeLab ne sait pas analyser s'ouvre quand
-		même, en texte à corriger, avec une note qui explique pourquoi.</li>
+		même, en texte à corriger, avec une note qui explique pourquoi. Un
+		fichier de deux messages ou plus s'ouvre avec la liste des messages
+		(voir <em>La liste des messages</em>). Le journal d'un moteur d'intégration dont la première ligne n'est pas un en-tête s'ouvre sur son premier message.</li>
 	<li><strong>Taille :</strong> un fichier jusqu'à 16 Mo s'ouvre
 		aussitôt. Entre 16 et 64 Mo, BridgeLab demande d'abord : l'application
 		occupe bien plus de mémoire que le fichier (un fichier de nombreux
@@ -53,7 +55,7 @@ ${mockupAppShell}
 		dont le fichier a dépassé une limite entre-temps revient vide, avec
 		la raison, au lieu d'être lu à chaque démarrage. Le texte collé
 		suit les mêmes limites : au-delà de 16 Mo BridgeLab demande
-		d'abord, au-delà de 64 Mo il ne le colle pas.</li>
+		d'abord, au-delà de 64 Mo il ne le colle pas. Un texte de plusieurs messages de plus de 16 Mo se lit un message à la fois (voir <em>La liste des messages</em>).</li>
 	<li><strong>Fichier → Nouveau Message à partir d'un Modèle...</strong> (<kbd>Ctrl</kbd>+<kbd>N</kbd>) -
 		modèles préremplis ADT, ORM, ORU, SIU et plus encore. Les champs
 		comme MSH-7 et MSH-10 sont renseignés avec l'horodatage courant et
@@ -75,7 +77,9 @@ proposent le type qui correspond à l'onglet — HL7 Messages
 extension reçoit l'extension de ce type (si un fichier de ce nom existe
 déjà, BridgeLab demande d'abord confirmation). Un enregistrement passe
 par une copie temporaire que vous seul pouvez lire, et conserve les
-droits, les ACL et les attributs étendus du fichier.</p>
+droits, les ACL et les attributs étendus du fichier. Un périphérique, un
+tube nommé ou un dossier n'est jamais écrasé, ni par un enregistrement
+ni par un export : un message indique pourquoi.</p>
 
 <div class="note">Au premier lancement vous bénéficiez d'un <strong>essai
 Pro de 14 jours</strong> avec toutes les fonctionnalités Pro activées (SOAP
@@ -151,7 +155,8 @@ quand vous passez d'un onglet à l'autre.
 Avec les liens cliquables activés, <kbd>Ctrl</kbd>+clic sur une adresse
 http, https ou mailto, ou <em>Follow link</em> dans son survol, l'ouvre
 dans votre navigateur ou votre client de messagerie ; tout autre type de
-lien ne fait rien. Ailleurs dans l'application, dans À propos ou dans ce
+lien ne fait rien, pas plus qu'un lien mailto qui demande davantage que des
+destinataires, un objet et un texte (un fichier à joindre, par exemple). Ailleurs dans l'application, dans À propos ou dans ce
 manuel, les liens s'ouvrent de la même façon, d'un clic ou d'un clic du
 milieu.</p>
 
@@ -285,6 +290,221 @@ l'étiquette du segment mène au segment. Les phrases suivent la langue de
 l'interface et le message au fil des modifications ; les significations
 viennent des tables HL7 et restent en anglais. Les valeurs longues (un PDF
 intégré dans OBX-5) sont coupées ; l'éditeur les garde entières.</p>
+
+<h3>La liste des messages</h3>
+<p>Les journaux des moteurs d'intégration, les fichiers de lot FHS/BHS,
+les exports et les captures MLLP contiennent de nombreux messages dans un
+seul texte. <strong>Affichage → Messages</strong>
+(<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>) ouvre un panneau en bas
+avec une ligne par message : numéro, ligne, date et heure (MSH-7 en clair,
+tel qu'écrit dans l'infobulle), type (MSH-9), ID de contrôle (MSH-10),
+émetteur (MSH-3 / MSH-4), ID patient (PID-3) et patient (PID-5,
+<em>NOM, Prénom</em>), la ligne de journal qui accompagne le message quand
+le fichier en a, et un ⚠ pour un en-tête illisible ou pour un message
+dont le MSH-18 indique un autre jeu de caractères que celui dans lequel
+le fichier a été lu. Les enveloppes de lot (FHS, BHS, BTS, FTS, avec
+leur date, l'ID du lot ou le nombre de messages déclaré) et le texte
+entre les messages (<em>⋯ 3 lignes de texte</em>) ont leurs propres
+lignes, à leur place dans le fichier. Seules les lignes visibles sont
+dessinées : une liste de dizaines de milliers de messages défile comme
+une courte.</p>
+<p>Le panneau s'ouvre de lui-même quand vous ouvrez un fichier d'au moins
+deux messages ; <strong>Paramètres → Analyseur</strong> permet de le
+désactiver. Coller, modifier et restaurer la session ne l'ouvrent jamais :
+la barre d'état affiche alors <em>3 messages</em>, ou <em>Message 2 sur
+3</em> quand le curseur est dans un message, et un clic ouvre ou ferme le
+panneau.</p>
+<ul>
+	<li><strong>Aller à un message :</strong> un clic sélectionne sa ligne
+		MSH dans l'éditeur, au milieu de la vue, et son MSH dans l'arbre.
+		<kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Début</kbd>/<kbd>Fin</kbd> et
+		<kbd>Pg préc</kbd>/<kbd>Pg suiv</kbd> déplacent la ligne active et
+		l'éditeur suit dès que vous vous arrêtez ; <kbd>Entrée</kbd> va au
+		message et donne le clavier à l'éditeur. Déplacer le curseur dans
+		l'éditeur sélectionne son message dans la liste. <strong>Affichage → Message
+		suivant</strong> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Pg suiv</kbd>)
+		et <strong>Message précédent</strong>
+		(<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Pg préc</kbd>) vont au message
+		après ou avant celui du curseur, que le panneau soit ouvert ou
+		non.</li>
+	<li><strong>Un message seul :</strong> un double clic,
+		<kbd>Alt</kbd>+<kbd>Entrée</kbd> ou <em>Ouvrir dans un nouvel
+		onglet</em> dans le menu contextuel de la ligne ouvre le message dans
+		un onglet à lui, nommé d'après le fichier et le message
+		(<code>log.hl7 · #12 ORU^R01</code>), où chaque outil le traite comme
+		n'importe quel message. L'onglet garde le jeu de caractères du
+		fichier, si bien qu'Enregistrer sous l'écrit dans ce jeu ; ses
+		modifications ne reviennent pas dans le fichier. <em>Copier le
+		message</em> le place dans le presse-papiers.</li>
+	<li><strong>Rechercher :</strong> tapez dans <em>Rechercher dans les
+		messages</em> pour ne garder que les messages qui contiennent un
+		texte, dans le message ou dans sa ligne de journal, sans tenir
+		compte des majuscules. Pendant une recherche, les enveloppes et les
+		lignes de texte sont masquées. <kbd>Ctrl</kbd>+<kbd>F</kbd> dans le
+		panneau mène à la zone de recherche ; <kbd>Esc</kbd> la vide et,
+		si elle est déjà vide, ramène à l'éditeur.</li>
+	<li><strong>Filtrer par champ :</strong> <em>+ Condition</em> ajoute une
+		condition : un champ, une comparaison et une valeur, comme
+		<code>PID-8 = F</code> (voir <em>Conditions</em> plus bas). Choisissez
+		si un message doit remplir <em>Toutes les conditions</em> ou <em>Au
+		moins une condition</em> ; <em>Aa</em> fait compter les majuscules
+		dans cette condition. Une condition encore sans valeur attend ; un
+		champ mal écrit est signalé. Un clic droit sur une cellule, puis
+		<em>Filtrer sur cette valeur</em>, ajoute une condition sur son
+		champ : sur un ID patient, tous les messages de ce patient. Le filtre
+		est écrit sous les conditions, comme <code>PID-8 = F and MSH-9 ^=
+		ORU</code> ; <em>Copier le filtre</em> le copie.</li>
+	<li><strong>Colonnes :</strong> le menu <em>Colonnes</em> masque et
+		affiche des colonnes (aussi destinataire, version et nombre de
+		segments), les déplace et ajoute une colonne pour n'importe quel champ
+		(<code>OBR-4</code>, <code>PV1-19</code>), dont l'en-tête donne le nom
+		du champ dans la version HL7 du premier message. <em>+2</em> après une
+		valeur indique que le message contient deux autres valeurs de ce champ
+		(autres répétitions ou segments). Faites glisser le bord d'un en-tête
+		pour élargir ou rétrécir une colonne. Les colonnes, leur ordre et
+		leurs largeurs sont conservés pour tous les fichiers et après un
+		redémarrage ; la recherche, les conditions et l'ordre des lignes
+		appartiennent à chaque onglet.</li>
+	<li><strong>Trier :</strong> cliquez sur un en-tête pour trier les lignes
+		selon cette colonne, à nouveau pour inverser ; cliquez sur <em>#</em>
+		pour revenir à l'ordre du fichier. Les lignes de même valeur gardent
+		leur ordre dans le fichier et les valeurs vides viennent en dernier.
+		MSH-7 et les champs de date se trient comme des dates, les nombres
+		comme des nombres. Tant que les lignes sont filtrées ou dans un autre
+		ordre que celui du fichier, les enveloppes et les lignes de texte sont
+		masquées.</li>
+	<li><strong>Enregistrer et exporter :</strong> le menu
+		<em>Exporter</em> au-dessus des lignes, et le menu contextuel d'une
+		ligne, proposent deux choses. <em>Enregistrer les messages affichés
+		dans un nouveau fichier</em> écrit les messages que la liste affiche,
+		dans l'ordre affiché, chacun tel qu'il est dans le texte, de son MSH à
+		son dernier segment, terminé par la fin de ligne qu'utilisent les
+		messages (CR, CR LF ou LF). Les lignes et préfixes de journal, le
+		texte entre les messages et les enveloppes de lot restent dehors : un
+		BTS compterait des messages que le nouveau fichier ne contient pas.
+		Sans recherche ni condition, tous les messages sont enregistrés : un
+		journal devient un fichier de messages seuls. Un message dont l'en-tête
+		est illisible est enregistré tel qu'il est écrit, car la liste le
+		compte parmi les messages ; une condition sur un champ lit ses champs
+		comme vides, donc <code>MSH-10 != ""</code> l'écarte. Le fichier est
+		écrit dans le jeu de caractères dans lequel l'onglet serait enregistré,
+		et vous pouvez l'ouvrir ensuite. <em>Exporter la liste en CSV</em>
+		écrit les lignes affichées avec les colonnes affichées, dans leur
+		ordre, avec les en-têtes du panneau (une colonne de champ avec son
+		chemin et son nom). Chaque cellule contient la valeur entière, non
+		coupée comme dans le panneau : une colonne de champ sa première
+		valeur, MSH-7 tel qu'il est écrit, ⚠ la raison du signalement. Dans
+		l'ordre du fichier, les lignes d'enveloppe et de texte y sont aussi,
+		telles qu'elles sont écrites. Après les lignes, au-delà d'une ligne
+		vide, la recherche et le filtre (<code>Filtre, PID-8 = F and MSH-9 ^=
+		ORU</code>). Le fichier est en UTF-8 avec la marque dont les tableurs
+		ont besoin pour lire les lettres accentuées, et une valeur qu'un
+		tableur prendrait pour une formule (commençant par <code>=</code>,
+		<code>+</code>, <code>-</code> ou <code>@</code>) reçoit une
+		apostrophe devant. Si le texte a changé depuis la création de la
+		liste, il est d'abord analysé : c'est le texte tel qu'il est
+		maintenant qui est écrit. Les deux sont indisponibles tant qu'aucune
+		ligne n'est affichée.</li>
+	<li><strong>Après une modification</strong>, la liste signale que
+		<em>le texte a changé depuis la création de la liste</em> jusqu'à
+		ce que le texte soit analysé de nouveau, ce que l'auto-analyse fait
+		d'elle-même. Si elle est désactivée, appuyez sur
+		<em>Actualiser</em> ou sur <kbd>F6</kbd>.</li>
+</ul>
+<p><strong>Conditions.</strong> Un champ s'écrit comme dans l'arbre :
+<code>PID-8</code>, <code>PID-3(2)</code> pour sa deuxième répétition,
+<code>MSH-9.1</code> pour un composant, <code>PID-5.1.1</code> pour un
+sous-composant (majuscules ou non). Comment chaque comparaison lit une
+valeur :</p>
+<ul>
+	<li><em>est égal à</em> (<code>=</code>) compare la valeur entière :
+		<code>MSH-9 = ORU^R01</code> ne trouve pas un message dont MSH-9 vaut
+		<code>ORU^R01^ORU_R01</code>. Utilisez <code>MSH-9 ^= ORU^R01</code>
+		(<em>commence par</em>) ou <code>MSH-9.1 = ORU</code>.</li>
+	<li><em>contient</em> (<code>~</code>), <em>commence par</em>
+		(<code>^=</code>), <em>est l'un de</em> (<code>in</code>, valeurs
+		séparées par des virgules : <code>MSH-9.1 in ADT,ORU</code>), <em>est
+		vide</em> (<code>= ""</code>).</li>
+	<li><em>est différent de</em>, <em>ne contient pas</em> et <em>n'est pas
+		vide</em> sont le contraire des comparaisons positives :
+		<code>PID-8 != F</code> garde tout message dont aucun PID-8 ne vaut
+		<code>F</code>, y compris les messages sans PID.</li>
+	<li>Une condition est remplie quand un segment de ce type et une
+		répétition, quels qu'ils soient, correspondent (sauf si une répétition
+		est indiquée) ; un champ absent est vide. Les valeurs se comparent
+		telles qu'elles se lisent, échappements résolus
+		(<code>O\\T\\BRIEN</code> contient <code>&amp;</code>), sans tenir
+		compte des majuscules tant que <em>Aa</em> est éteint. Écrivez
+		<code>^</code>, <code>~</code> et <code>&amp;</code> entre composants,
+		répétitions et sous-composants : dans un message qui déclare d'autres
+		séparateurs, ils valent pour les siens.</li>
+	<li><code>&gt;</code>, <code>&gt;=</code>, <code>&lt;</code> et
+		<code>&lt;=</code> (<em>après</em>, <em>à partir de</em>,
+		<em>avant</em>, <em>jusqu'à</em>) comparent selon le type du champ dans
+		la version du message. Une date ou une heure est coupée à la longueur
+		de la valeur cherchée : <code>MSH-7 &lt;= 20260302</code> comprend
+		tout le 2 mars ; <code>2026-03-02</code> et
+		<code>2026-03-02T10:15</code> se lisent comme des dates HL7, et le
+		fuseau horaire est ignoré. Un nombre se compare comme un nombre, sans
+		le couper : <code>OBX-5 &lt; 20</code> ne comprend pas
+		<code>100</code>. Toute autre valeur se compare comme un nombre si les
+		deux en sont, sinon comme du texte. Une valeur vide ou absente n'est
+		dans aucun intervalle.</li>
+</ul>
+<p>Dans le filtre écrit, <code>[Aa]</code> après le champ indique que les
+majuscules comptent (<code>PID-5.1 [Aa] = ROSSI</code>), et une valeur
+avec des espaces au début ou à la fin est entre guillemets.</p>
+<p><strong>Un message à la fois.</strong> Le journal d'un moteur
+d'intégration dont la première ligne n'est pas un en-tête (MSH, FHS ou
+BHS), et tout texte de plusieurs messages de plus de 16 Mo, n'est pas
+analysé d'un bloc : l'analyse s'arrêterait à la première ligne, ou
+porterait l'application à plusieurs Go de mémoire. L'arbre, l'Inspecteur
+de champ, la Grille des segments, l'Interprétation, la validation
+(<kbd>F6</kbd>), la barre d'état, le panneau Communication et les outils
+qui travaillent sur le message (Copier le message complet, Copier le
+message tronqué, Exporter JSON et CSV, Anonymiser) prennent le <em>message
+courant</em> : celui où se trouve le curseur, ou celui choisi dans la
+liste. Une barre dans la marge de l'éditeur marque ses lignes, la barre
+d'état indique <em>Message 2 sur 3</em>, son numéro ressort dans la liste
+et les boîtes de dialogue des outils le nomment. Quand le curseur passe
+dans un autre message, ils le suivent après une courte pause ; sur une
+ligne entre deux messages, le message courant ne change pas. Enregistrer,
+Enregistrer sous, Rechercher et remplacer et Comparer travaillent sur tout
+le texte. Un tel fichier s'ouvre sans la note de fichier non analysé ; un
+message dont l'en-tête est illisible n'a pas d'arbre, et sa ligne dit
+pourquoi. Au-delà de 16 Mo, l'analyse automatique attend au moins deux
+secondes après la dernière frappe, car chaque analyse relit tout le
+texte.</p>
+<p>Où un message commence et finit :</p>
+<ul>
+	<li>Une ligne qui commence par <code>MSH</code>, après les octets de
+		trame MLLP et les blancs, ouvre un message ; c'est aussi le cas de
+		<code>MSH|^~\\&amp;|…</code> après un horodatage de journal sur la
+		même ligne, comme dans <code>2026-03-02 10:15:04,010 INFO Received:
+		MSH|^~\\&amp;|…</code>. Le texte qui précède est la ligne de journal
+		du message, de même que la ligne juste avant un message qui n'en a
+		pas. <code>MSH|</code> dans un champ n'ouvre rien, pas plus qu'un
+		<code>msh|</code> en minuscules.</li>
+	<li>Un message va jusqu'à son dernier segment : les lignes
+		intermédiaires qui ne sont pas des segments restent dans le message
+		(la validation les signale), celles d'après sont du texte entre les
+		messages.</li>
+	<li>Chaque message est lu avec les délimiteurs que déclare son propre
+		MSH. Le fichier est lu dans un seul jeu de caractères : un message
+		dont le MSH-18 en indique un autre est signalé, pas relu.</li>
+</ul>
+<p class="note">Non reconnus : les fins de segment écrites en texte
+(<code>&lt;CR&gt;</code>, <code>\\r</code>), les messages dans des exports
+JSON ou XML, les segments indentés, les lignes de journal coupées par le
+logger, les fichiers de capture binaires (enregistrez d'abord le flux TCP
+en données brutes) et une longueur de message écrite juste avant
+<code>MSH</code> (les dix chiffres de certaines configurations Cloverleaf).
+Si un fichier n'est pas découpé comme il le devrait, mettez chaque
+message sur ses propres lignes, commençant par <code>MSH</code>. Un texte de plusieurs
+messages qui commence par un en-tête et ne dépasse pas 16 Mo est toujours
+lu comme un seul message par l'arbre et la validation : chaque MSH après
+le premier est signalé comme STRUCT-004. Ouvrez un message de la liste
+dans un nouvel onglet pour le voir analysé seul.</p>
 
 <h3>Comparer deux messages</h3>
 <p><strong>Outils → Comparer les messages…</strong> ouvre un diff côte à

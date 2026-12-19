@@ -1,0 +1,91 @@
+[
+	{ "any": false, "conditions": [], "text": "" },
+	{ "any": false, "conditions": [{ "path": "PID-8", "op": "eq", "value": "F", "case_sensitive": false }], "text": "PID-8 = F" },
+	{
+		"any": false,
+		"conditions": [
+			{ "path": "PID-8", "op": "eq", "value": "F", "case_sensitive": false },
+			{ "path": "MSH-9", "op": "startsWith", "value": "ORU", "case_sensitive": false }
+		],
+		"text": "PID-8 = F and MSH-9 ^= ORU"
+	},
+	{
+		"any": true,
+		"conditions": [
+			{ "path": "PID-8", "op": "ne", "value": "F", "case_sensitive": false },
+			{ "path": "OBX-3", "op": "contains", "value": "718-7", "case_sensitive": false },
+			{ "path": "OBX-3.1", "op": "notContains", "value": "2345-7", "case_sensitive": false }
+		],
+		"text": "PID-8 != F or OBX-3 ~ 718-7 or OBX-3.1 !~ 2345-7"
+	},
+	{
+		"any": false,
+		"conditions": [
+			{ "path": "PID-19", "op": "empty", "value": "ignored", "case_sensitive": false },
+			{ "path": "PID-18", "op": "notEmpty", "value": "", "case_sensitive": false },
+			{ "path": "PID-7", "op": "eq", "value": "", "case_sensitive": false }
+		],
+		"text": "PID-19 = \"\" and PID-18 != \"\" and PID-7 = \"\""
+	},
+	{
+		"any": false,
+		"conditions": [
+			{ "path": "MSH-9.1", "op": "in", "value": "ADT,ORU", "case_sensitive": false },
+			{ "path": "MSH-7", "op": "le", "value": "20260302", "case_sensitive": false },
+			{ "path": "MSH-7", "op": "ge", "value": "2026-03-01", "case_sensitive": false }
+		],
+		"text": "MSH-9.1 in ADT,ORU and MSH-7 <= 20260302 and MSH-7 >= 2026-03-01"
+	},
+	{
+		"any": true,
+		"conditions": [
+			{ "path": "OBX-5", "op": "gt", "value": "5", "case_sensitive": false },
+			{ "path": "OBX-5", "op": "lt", "value": "20", "case_sensitive": false }
+		],
+		"text": "OBX-5 > 5 or OBX-5 < 20"
+	},
+	{
+		"any": false,
+		"conditions": [
+			{ "path": "PID-5.1", "op": "eq", "value": "ROSSI", "case_sensitive": true },
+			{ "path": "PID-5.1", "op": "contains", "value": " ro ", "case_sensitive": true },
+			{ "path": "PID-19", "op": "empty", "value": "", "case_sensitive": true }
+		],
+		"text": "PID-5.1 [Aa] = ROSSI and PID-5.1 [Aa] ~ \" ro \" and PID-19 [Aa] = \"\""
+	},
+	{
+		"any": false,
+		"conditions": [
+			{ "path": "NTE-3", "op": "eq", "value": " padded ", "case_sensitive": false },
+			{ "path": "NTE-3", "op": "eq", "value": "\"quoted\"", "case_sensitive": false },
+			{ "path": "NTE-3", "op": "eq", "value": "say \"hi\"", "case_sensitive": false }
+		],
+		"text": "NTE-3 = \" padded \" and NTE-3 = \"\"\"quoted\"\"\" and NTE-3 = say \"hi\""
+	},
+	{
+		"any": false,
+		"conditions": [
+			{ "path": "PID-5", "op": "eq", "value": "ROSSI MARIO", "case_sensitive": false },
+			{ "path": "PID-5.1", "op": "eq", "value": "[Aa] ROSSI", "case_sensitive": false },
+			{ "path": "PID-5.1.1", "op": "startsWith", "value": "MÜLLER", "case_sensitive": false }
+		],
+		"text": "PID-5 = ROSSI MARIO and PID-5.1 = [Aa] ROSSI and PID-5.1.1 ^= MÜLLER"
+	},
+	{
+		"any": false,
+		"conditions": [
+			{ "path": "PID-3(2).1", "op": "eq", "value": "222", "case_sensitive": false },
+			{ "path": "MSH-9", "op": "startsWith", "value": "ORU^R01", "case_sensitive": false },
+			{ "path": "ZX1-12(3)", "op": "contains", "value": "a~b&c", "case_sensitive": false }
+		],
+		"text": "PID-3(2).1 = 222 and MSH-9 ^= ORU^R01 and ZX1-12(3) ~ a~b&c"
+	},
+	{
+		"any": true,
+		"conditions": [
+			{ "path": "NTE-3", "op": "contains", "value": "salt and pepper", "case_sensitive": false },
+			{ "path": "NTE-3", "op": "contains", "value": "this or that", "case_sensitive": false }
+		],
+		"text": "NTE-3 ~ salt and pepper or NTE-3 ~ this or that"
+	}
+]

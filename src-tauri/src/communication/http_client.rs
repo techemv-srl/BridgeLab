@@ -1,5 +1,7 @@
 use serde::Serialize;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::Instant;
 
 /// Result of an HTTP request.
@@ -12,13 +14,19 @@ pub struct HttpResult {
     pub body: String,
     pub response_time_ms: u64,
     pub error: Option<String>,
-    /// The URL that answered, when redirects were followed to it; `None`
-    /// when it is the one requested.
+    /// The URL that answered, when a redirect was followed to it; `None`
+    /// when none was.
     #[serde(default)]
     pub final_url: Option<String>,
     /// Why no answer came, for the frontend to say in the user's language;
     /// `None` when one came or the reason is not known.
     pub failure: Option<super::send_error::Failure>,
+    /// The proxies the request went through (`http://proxy:3128`), from
+    /// the environment or the system settings: the first hop's, and that
+    /// of each redirect followed when it differs (an https hop can take
+    /// another proxy than the http one before it). Empty when every hop
+    /// went direct or nothing was sent.
+    pub proxies: Vec<String>,
 }
 
 /// Largest response body kept: bigger ones are cut here and reported,
@@ -70,11 +78,32 @@ fn invalid_request(url: &str, headers: &HashMap<String, String>) -> Option<Strin
                 name
             ));
         }
-        if reqwest::header::HeaderValue::from_str(&headers[name]).is_err() {
+        // As bytes: a value with accented letters is sent as its UTF-8
+        // bytes (http 1.6 accepts only ASCII in a value made from a string).
+        if reqwest::header::HeaderValue::from_bytes(headers[name].as_bytes()).is_err() {
             return Some(format!("Invalid value for header '{}': it holds a line break or another control character", name));
         }
     }
     None
+}
+
+/// The URL the request goes to: `url`, less its user:password when an
+/// Authorization header is set as well. The client turns user:password
+/// into an Authorization header of its own, and with both the request
+/// carried two, which servers settle differently (the first, the last, or
+/// a 400). The header set is the one sent, as curl does.
+fn request_url<'a>(url: &'a str, headers: &HashMap<String, String>) -> std::borrow::Cow<'a, str> {
+    if !headers.keys().any(|name| name.eq_ignore_ascii_case("authorization")) {
+        return std::borrow::Cow::Borrowed(url);
+    }
+    match reqwest::Url::parse(url.trim()) {
+        Ok(mut u) if !u.username().is_empty() || u.password().is_some() => {
+            let _ = u.set_username("");
+            let _ = u.set_password(None);
+            std::borrow::Cow::Owned(u.into())
+        }
+        _ => std::borrow::Cow::Borrowed(url),
+    }
 }
 
 /// A request that was not sent, with the reason.
@@ -89,6 +118,7 @@ fn not_sent(start: Instant, error: String) -> HttpResult {
         error: Some(error),
         final_url: None,
         failure: None,
+        proxies: Vec::new(),
     }
 }
 
@@ -127,16 +157,43 @@ pub async fn send_request(
     timeout_secs: u64,
     follow_redirects: bool,
 ) -> HttpResult {
-    let start = Instant::now();
+    let route = (super::proxy::client_builder(url), super::proxy::Hops::for_client(url));
+    send_with(route, url, method, headers, body, timeout_secs, follow_redirects).await
+}
 
+/// [`send_request`] with a client builder and the proxies its hops take
+/// given, so that a test can send through proxies of its own.
+async fn send_with(
+    (builder, hops): (reqwest::ClientBuilder, super::proxy::Hops),
+    url: &str,
+    method: HttpMethod,
+    headers: &HashMap<String, String>,
+    body: Option<&str>,
+    timeout_secs: u64,
+    follow_redirects: bool,
+) -> HttpResult {
+    let start = Instant::now();
+    let hops = Arc::new(hops);
+
+    // Whether a redirect was followed, as the policy decided it: the URL
+    // that answered is named only then. Comparing it with the one typed
+    // took a URL with a fragment (`…/Patient/1#name`), which the client
+    // does not send, for a redirect.
+    let followed = Arc::new(AtomicBool::new(false));
     let redirect_policy = if follow_redirects {
-        reqwest::redirect::Policy::custom(|attempt| {
+        let followed = followed.clone();
+        let hops = hops.clone();
+        reqwest::redirect::Policy::custom(move |attempt| {
             if attempt.previous().len() >= 10 {
                 return attempt.error("too many redirects");
             }
             match attempt.previous().last() {
                 Some(from) if !follow_redirect(from, attempt.url()) => attempt.stop(),
-                _ => attempt.follow(),
+                _ => {
+                    followed.store(true, Ordering::SeqCst);
+                    hops.take(attempt.url().as_str());
+                    attempt.follow()
+                }
             }
         })
     } else {
@@ -150,9 +207,7 @@ pub async fn send_request(
         return not_sent(start, reason);
     }
 
-    // Redirects are followed on the same host only, so the proxy decision
-    // made for this URL holds for every hop.
-    let client = match super::proxy::client_builder(url)
+    let client = match builder
         .timeout(std::time::Duration::from_secs(timeout_secs))
         .redirect(redirect_policy)
         .danger_accept_invalid_certs(false)
@@ -164,17 +219,20 @@ pub async fn send_request(
         }
     };
 
+    let target = request_url(url, headers);
+    let target = target.as_ref();
+    hops.take(target);
     let mut request = match method {
-        HttpMethod::Get => client.get(url),
-        HttpMethod::Post => client.post(url),
-        HttpMethod::Put => client.put(url),
-        HttpMethod::Delete => client.delete(url),
-        HttpMethod::Patch => client.patch(url),
+        HttpMethod::Get => client.get(target),
+        HttpMethod::Post => client.post(target),
+        HttpMethod::Put => client.put(target),
+        HttpMethod::Delete => client.delete(target),
+        HttpMethod::Patch => client.patch(target),
     };
 
     // Add custom headers
     for (key, value) in headers {
-        request = request.header(key.as_str(), value.as_str());
+        request = request.header(key.as_str(), value.as_bytes());
     }
 
     // Add body for methods that support it
@@ -199,6 +257,7 @@ pub async fn send_request(
                 error: Some(error_msg),
                 final_url: None,
                 failure,
+                proxies: hops.taken(),
             };
         }
     };
@@ -213,15 +272,7 @@ pub async fn send_request(
         .map(|(k, v)| (k.to_string(), v.to_str().unwrap_or("").to_string()))
         .collect();
 
-    // Compared without user:password, which the client moves into an
-    // Authorization header: a URL with credentials is not a redirect.
-    let final_url = Some(response.url().to_string()).filter(|u| {
-        reqwest::Url::parse(url.trim()).map_or(true, |mut req| {
-            let _ = req.set_username("");
-            let _ = req.set_password(None);
-            req.as_str() != u
-        })
-    });
+    let final_url = followed.load(Ordering::SeqCst).then(|| response.url().to_string());
     let content_type = resp_headers.get("content-type").cloned();
 
     // Read the body, up to the cap.
@@ -261,6 +312,7 @@ pub async fn send_request(
         error,
         final_url,
         failure: None,
+        proxies: hops.taken(),
     }
 }
 
@@ -322,6 +374,8 @@ mod tests {
         assert_eq!(res.status_code, 200);
         assert!(res.body.contains("\"method\":\"GET\""),
                 "body did not reflect GET method: {}", res.body);
+        // This computer is reached directly, and the result says so.
+        assert!(res.proxies.is_empty(), "{:?}", res.proxies);
     }
 
     #[tokio::test]
@@ -377,6 +431,142 @@ mod tests {
         server.await.unwrap();
         assert!(res.success, "{:?}", res.error);
         assert_eq!(res.final_url, None);
+    }
+
+    /// Answer the requests on `listener`, one per connection, each with
+    /// `answers[i]` (a status line and headers), and return their heads.
+    async fn serve_heads(listener: TcpListener, answers: Vec<&'static str>) -> Vec<String> {
+        let mut heads = Vec::new();
+        for answer in answers {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut got = Vec::new();
+            let mut buf = [0u8; 4096];
+            while !got.windows(4).any(|w| w == b"\r\n\r\n") {
+                let n = stream.read(&mut buf).await.unwrap();
+                assert!(n > 0, "the request ended early");
+                got.extend_from_slice(&buf[..n]);
+            }
+            heads.push(String::from_utf8_lossy(&got).into_owned());
+            let response = format!("{answer}\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
+            stream.write_all(response.as_bytes()).await.unwrap();
+            let _ = stream.shutdown().await;
+        }
+        heads
+    }
+
+    /// The values of header `name` in a request head.
+    fn header_values(head: &str, name: &str) -> Vec<String> {
+        head.lines()
+            .filter_map(|line| line.split_once(':'))
+            .filter(|(n, _)| n.trim().eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.trim().to_string())
+            .collect()
+    }
+
+    /// user:password in the URL and an Authorization header: only the
+    /// header is sent. Two Authorization headers went out, which servers
+    /// settle differently.
+    #[tokio::test]
+    async fn an_authorization_header_takes_the_place_of_user_and_password_in_the_url() {
+        let (listener, port) = listen_free().await;
+        let server = tokio::spawn(serve_heads(listener, vec!["HTTP/1.1 200 OK"; 3]));
+        let url = format!("http://bob:pw9@127.0.0.1:{}/creds", port);
+        for name in ["Authorization", "authorization"] {
+            let headers = HashMap::from([(name.to_string(), "Bearer tok-1".to_string())]);
+            let res = send_request(&url, HttpMethod::Get, &headers, None, 5, true).await;
+            assert!(res.success, "{:?}", res.error);
+            assert_eq!(res.final_url, None);
+        }
+        // Without the header, user:password is sent as Basic credentials.
+        let res = send_request(&url, HttpMethod::Get, &HashMap::new(), None, 5, true).await;
+        assert!(res.success, "{:?}", res.error);
+        let heads = server.await.unwrap();
+        for head in &heads[..2] {
+            assert_eq!(header_values(head, "authorization"), ["Bearer tok-1"], "{head}");
+        }
+        assert_eq!(header_values(&heads[2], "authorization"), ["Basic Ym9iOnB3OQ=="], "{}", heads[2]);
+        assert!(heads.iter().all(|h| !h.contains("pw9")));
+    }
+
+    /// The result names the URL that answered only when a redirect was
+    /// followed: a fragment, which is not sent, is no redirect.
+    #[tokio::test]
+    async fn only_a_redirect_followed_is_reported_as_one() {
+        let (listener, port) = listen_free().await;
+        let server = tokio::spawn(serve_heads(
+            listener,
+            vec!["HTTP/1.1 200 OK", "HTTP/1.1 302 Found\r\nLocation: /moved", "HTTP/1.1 200 OK"],
+        ));
+        let base = format!("http://127.0.0.1:{}", port);
+        let res = send_request(&format!("{base}/Patient/1#name"), HttpMethod::Get, &HashMap::new(), None, 5, true).await;
+        assert!(res.success, "{:?}", res.error);
+        assert_eq!(res.final_url, None);
+        let res = send_request(&format!("{base}/old#name"), HttpMethod::Get, &HashMap::new(), None, 5, true).await;
+        assert!(res.success, "{:?}", res.error);
+        assert_eq!(res.final_url.as_deref(), Some(format!("{base}/moved").as_str()));
+        let heads = server.await.unwrap();
+        assert!(heads[2].starts_with("GET /moved "), "{}", heads[2]);
+    }
+
+    /// A client that sends http URLs through the proxy `http` and https
+    /// URLs through `https` ("" for none), with the hops it takes read from
+    /// the same settings, as the system's are for [`send_request`].
+    fn through(http: &str, https: &str) -> (reqwest::ClientBuilder, crate::communication::proxy::Hops) {
+        let mut builder = reqwest::Client::builder().no_proxy();
+        if !http.is_empty() {
+            builder = builder.proxy(reqwest::Proxy::http(http).unwrap());
+        }
+        if !https.is_empty() {
+            builder = builder.proxy(reqwest::Proxy::https(https).unwrap());
+        }
+        let matcher = hyper_util::client::proxy::matcher::Matcher::builder().http(http).https(https).build();
+        (builder, crate::communication::proxy::Hops::with(Some(matcher)))
+    }
+
+    /// A redirect followed from http to https can go through another proxy
+    /// than the first hop (the https one, when only that is set): the
+    /// result names every proxy a hop went through, not only the first
+    /// hop's.
+    #[tokio::test]
+    async fn every_proxy_a_followed_redirect_goes_through_is_named() {
+        const TO_HTTPS: &str = "HTTP/1.1 308 Permanent Redirect\r\nLocation: https://127.0.0.1/Patient";
+        const NO_TUNNEL: &str = "HTTP/1.1 403 Forbidden";
+
+        // Only an https proxy: the first hop goes direct, the second
+        // through the proxy.
+        let (server, port) = listen_free().await;
+        let (https_proxy, https_port) = listen_free().await;
+        let server = tokio::spawn(serve_heads(server, vec![TO_HTTPS]));
+        let https_proxy = tokio::spawn(serve_heads(https_proxy, vec![NO_TUNNEL]));
+        let https = format!("http://127.0.0.1:{https_port}");
+        let url = format!("http://127.0.0.1:{port}/Patient");
+        let res = send_with(through("", &https), &url, HttpMethod::Get, &HashMap::new(), None, 5, true).await;
+        assert!(!res.success && res.error.is_some(), "{res:?}");
+        assert_eq!(res.proxies, [https.clone()]);
+        assert!(server.await.unwrap()[0].starts_with("GET /Patient "));
+        assert!(https_proxy.await.unwrap()[0].starts_with("CONNECT 127.0.0.1:443 "));
+
+        // A proxy for each scheme: both are named, in the order taken.
+        let (http_proxy, http_port) = listen_free().await;
+        let (https_proxy, https_port) = listen_free().await;
+        let http_proxy = tokio::spawn(serve_heads(http_proxy, vec![TO_HTTPS]));
+        let https_proxy = tokio::spawn(serve_heads(https_proxy, vec![NO_TUNNEL]));
+        let (http, https) = (format!("http://127.0.0.1:{http_port}"), format!("http://127.0.0.1:{https_port}"));
+        let url = "http://127.0.0.1:9/Patient";
+        let res = send_with(through(&http, &https), url, HttpMethod::Get, &HashMap::new(), None, 5, true).await;
+        assert!(!res.success, "{res:?}");
+        assert_eq!(res.proxies, [http, https]);
+        assert!(http_proxy.await.unwrap()[0].starts_with("GET http://127.0.0.1:9/Patient "));
+        assert!(https_proxy.await.unwrap()[0].starts_with("CONNECT 127.0.0.1:443 "));
+
+        // Redirects not followed: only the first hop's proxy.
+        let (http_proxy, http_port) = listen_free().await;
+        let http_proxy = tokio::spawn(serve_heads(http_proxy, vec![TO_HTTPS]));
+        let http = format!("http://127.0.0.1:{http_port}");
+        let res = send_with(through(&http, "http://127.0.0.1:9"), url, HttpMethod::Get, &HashMap::new(), None, 5, false).await;
+        assert_eq!(res.status_code, 308, "{res:?}");
+        assert_eq!(res.proxies, [http]);
+        http_proxy.await.unwrap();
     }
 
     /// A header or a URL reqwest cannot use is named, with the reason, not

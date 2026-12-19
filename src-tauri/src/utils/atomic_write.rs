@@ -16,23 +16,53 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 /// The end of a temporary file's name: `.<file name>.<16 hex digits>` and this.
 const TEMP_SUFFIX: &str = ".bridgelab-tmp";
 
+/// Before [`TEMP_SUFFIX`] in the name of the temporary file of a save that
+/// creates its file (`.<file name>.<16 hex digits>.new.bridgelab-tmp`):
+/// nothing else holds its text, so one left by a killed save can go
+/// whether or not a file of that name exists.
+const NEW_FILE_MARK: &str = ".new";
+
+/// The longest file name the usual file systems take: 255 bytes on Linux,
+/// 255 UTF-16 units on Windows and macOS (never more than the UTF-8 bytes).
+const MAX_NAME_BYTES: usize = 255;
+
+/// The name of a temporary file for a save of `name`. The file name is cut
+/// (at a character boundary) to keep the whole within [`MAX_NAME_BYTES`]:
+/// with the full name, a save of any file whose name was over 223 bytes
+/// failed, its temporary file's name being too long to create.
+fn temp_name(name: &str, salt: u64, new_file: bool) -> String {
+    let mark = if new_file { NEW_FILE_MARK } else { "" };
+    let mut cut = name.len().min(name_room(new_file));
+    while !name.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    format!(".{}.{:016x}{}{}", &name[..cut], salt, mark, TEMP_SUFFIX)
+}
+
+/// How many bytes of the file name a temporary file's name keeps at most:
+/// what [`MAX_NAME_BYTES`] leaves beside the dots, the 16 hex digits, the
+/// mark and the suffix.
+const fn name_room(new_file: bool) -> usize {
+    let mark = if new_file { NEW_FILE_MARK.len() } else { 0 };
+    MAX_NAME_BYTES - (1 + 1 + 16 + mark + TEMP_SUFFIX.len())
+}
+
 /// Create a fresh temporary file next to `target`: an unpredictable name,
 /// opened with create_new so an existing file or a planted symlink is
 /// never followed or truncated. Retries on a name collision.
 ///
-/// `private`: readable and writable by us only (Unix), for the save of an
-/// existing file. Created with the default mode (0644 under the usual
-/// umask), it held the whole new text, readable by every local user who
-/// could list the folder, until its mode was set to the target's just
-/// before the rename, and for good if the save was killed in between. A
-/// new file gets the default mode, as it will have once saved.
-fn create_temp(dir: &Path, name: &str, private: bool) -> io::Result<(PathBuf, File)> {
+/// `private`: readable and writable by us only (Unix), for every temporary
+/// file that will hold text. Created with the default mode (0644 under the
+/// usual umask), it held the whole new text, readable by every local user
+/// who could list the folder, until its mode was set to the target's (or,
+/// for a new file, never), and for good if the save was killed in between.
+fn create_temp(dir: &Path, name: &str, new_file: bool, private: bool) -> io::Result<(PathBuf, File)> {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     for _ in 0..32 {
         let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         let salt = (nanos as u64) ^ (std::process::id() as u64).rotate_left(32) ^ n.wrapping_mul(0x9E37_79B9_7F4A_7C15);
-        let tmp = dir.join(format!(".{}.{:016x}{}", name, salt, TEMP_SUFFIX));
+        let tmp = dir.join(temp_name(name, salt, new_file));
         let mut options = OpenOptions::new();
         options.write(true).create_new(true);
         #[cfg(unix)]
@@ -56,35 +86,91 @@ fn create_temp(dir: &Path, name: &str, private: bool) -> io::Result<(PathBuf, Fi
 /// window or in the CLI.
 const STALE_TEMP_AGE: Duration = Duration::from_secs(10 * 60);
 
-/// The name of the file a temporary file named `temp_name` was saving,
-/// when `temp_name` is exactly one of ours: `.<name>.<16 hex>.bridgelab-tmp`.
-fn temp_owner_name(temp_name: &str) -> Option<&str> {
+/// What a temporary file's name says of the save that made it.
+#[derive(Debug, PartialEq)]
+struct TempOwner<'a> {
+    /// The name of the file it was saving, or its start when it was cut
+    /// (see [`temp_name`]).
+    name: &'a str,
+    /// The save was creating the file.
+    new_file: bool,
+}
+
+/// What the save that made a temporary file named `temp_name` was saving,
+/// when `temp_name` is exactly one of ours:
+/// `.<name>.<16 hex>[.new].bridgelab-tmp`.
+fn temp_owner(temp_name: &str) -> Option<TempOwner<'_>> {
     let rest = temp_name.strip_prefix('.')?.strip_suffix(TEMP_SUFFIX)?;
+    // A replacing save's name ends with its 16 hex digits, never with the mark.
+    let (rest, new_file) = match rest.strip_suffix(NEW_FILE_MARK) {
+        Some(rest) => (rest, true),
+        None => (rest, false),
+    };
     let (name, salt) = rest.rsplit_once('.')?;
     let ours = !name.is_empty() && salt.len() == 16 && salt.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
-    ours.then_some(name)
+    ours.then_some(TempOwner { name, new_file })
+}
+
+/// Whether the file a replacing save's temporary file was for is still in
+/// `dir`. A name long enough to have been cut (see [`temp_name`]) does not
+/// say which file it was for: another file may share its start while the
+/// save's own file is the one that is gone, and the temporary file then
+/// holds the only copy of the saved text. Such a file is never taken as
+/// there, so its temporary file is kept.
+fn owner_is_there(dir: &Path, name: &str) -> bool {
+    // A cut keeps name_room bytes, or up to 3 fewer at a character
+    // boundary: only a shorter name is surely whole.
+    if name.len() + 3 >= name_room(false) {
+        return false;
+    }
+    dir.join(name).is_file()
 }
 
 /// Remove the temporary files that saves into `dir` left behind when the
 /// app was killed or the machine went down before the rename: each holds
 /// a full copy of a message, and before 2.1 it could be readable by
 /// everyone. Only regular files with exactly our name pattern, made by
-/// us (Unix), at least [`STALE_TEMP_AGE`] old, and whose file is still
-/// there (the save never replaced it) go. Best effort: errors are ignored.
+/// us (Unix) and at least [`STALE_TEMP_AGE`] old go, and of those made by
+/// a save replacing a file, only the ones whose file is still there (the
+/// save never replaced it): where it is gone, the temporary file may be
+/// the one copy of the saved text (see `write_atomic`). Best effort:
+/// errors are ignored.
 fn remove_stale_temps(dir: &Path) {
     let Ok(entries) = fs::read_dir(dir) else { return };
     let now = SystemTime::now();
     for entry in entries.flatten() {
         let file_name = entry.file_name();
-        let Some(owner) = file_name.to_str().and_then(temp_owner_name) else { continue };
+        let Some(owner) = file_name.to_str().and_then(temp_owner) else { continue };
         // Not following a symbolic link: only our own regular files.
         let Ok(meta) = entry.metadata() else { continue };
         let old = meta.modified().ok().and_then(|m| now.duration_since(m).ok()).is_some_and(|age| age >= STALE_TEMP_AGE);
-        if meta.is_file() && old && made_by_us(&meta) && dir.join(owner).is_file() {
+        if meta.is_file() && old && made_by_us(&meta) && (owner.new_file || owner_is_there(dir, owner.name)) {
             let _ = fs::remove_file(entry.path());
         }
     }
 }
+
+/// Give the temporary file of a new file the permissions any program
+/// creating that file would give it: what the umask, or the folder's
+/// default ACL, leaves of rw-rw-rw-. It was created readable by us only,
+/// so the text is never more open than that while it is written. The mode
+/// is read from an empty file created and removed here, which never holds
+/// any text; should that fail, the file keeps the private mode.
+#[cfg(unix)]
+fn give_new_file_mode(dir: &Path, name: &str, tmp: &Path) {
+    let Ok((probe, file)) = create_temp(dir, name, true, false) else { return };
+    let mode = file.metadata().map(|m| m.permissions());
+    drop(file);
+    let _ = fs::remove_file(&probe);
+    if let Ok(mode) = mode {
+        let _ = fs::set_permissions(tmp, mode);
+    }
+}
+
+/// Windows: the temporary file has the folder's inherited ACL, as the new
+/// file would.
+#[cfg(not(unix))]
+fn give_new_file_mode(_dir: &Path, _name: &str, _tmp: &Path) {}
 
 #[cfg(unix)]
 fn made_by_us(meta: &fs::Metadata) -> bool {
@@ -111,7 +197,8 @@ thread_local! {
 /// Write `bytes` to `path` atomically. A symlink is followed (the file it
 /// points to is replaced, the link stays; a link to a missing file creates
 /// that file), and an existing file keeps its permissions and, where the
-/// OS lets us, its owner and group.
+/// OS lets us, its owner and group. A path that is not a regular file (a
+/// named pipe, a device, a folder) is refused and left as it is.
 ///
 /// Replacing the file is what makes the save atomic, but a new file is not
 /// the same file in every respect. Where the difference would lose
@@ -133,7 +220,14 @@ thread_local! {
 pub fn write_atomic(path: impl AsRef<Path>, bytes: &[u8]) -> io::Result<()> {
     let path = path.as_ref();
     let target = resolve_target(path);
-    let existing = fs::metadata(&target).ok().filter(|m| m.is_file());
+    let existing = match fs::metadata(&target) {
+        Ok(meta) if meta.is_file() => Some(meta),
+        // A named pipe, a device, a socket or a folder: the rename would
+        // put a regular file in its place (a pipe a program reads from was
+        // replaced by a save).
+        Ok(_) => return Err(io::Error::new(io::ErrorKind::InvalidInput, "not a regular file")),
+        Err(_) => None,
+    };
     if let Some(meta) = &existing {
         refuse_read_only(&target, meta)?;
     }
@@ -143,7 +237,7 @@ pub fn write_atomic(path: impl AsRef<Path>, bytes: &[u8]) -> io::Result<()> {
     let dir = target.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
     let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "file".into());
     remove_stale_temps(dir);
-    let (tmp, mut f) = match create_temp(dir, &name, existing.is_some()) {
+    let (tmp, mut f) = match create_temp(dir, &name, existing.is_none(), true) {
         Ok(created) => created,
         Err(e) if e.kind() == io::ErrorKind::PermissionDenied && existing.is_some() => {
             return write_in_place(&target, bytes);
@@ -171,6 +265,8 @@ pub fn write_atomic(path: impl AsRef<Path>, bytes: &[u8]) -> io::Result<()> {
             if !copy_extended_attributes(&target, &tmp) {
                 return Ok(false);
             }
+        } else {
+            give_new_file_mode(dir, &name, &tmp);
         }
         replace(&tmp, &target, existing.is_some()).map(|_| true)
     })();
@@ -346,17 +442,7 @@ fn is_hard_linked(_target: &Path, meta: &fs::Metadata) -> bool {
 /// the other name kept the old text.
 #[cfg(windows)]
 fn is_hard_linked(target: &Path, _meta: &fs::Metadata) -> bool {
-    use std::os::windows::fs::OpenOptionsExt;
-    use std::os::windows::io::AsRawHandle;
-    use windows_sys::Win32::Storage::FileSystem::{GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION};
-    // Opened for no access at all: enough to read its information, and
-    // allowed while another program has the file open.
-    let Ok(file) = OpenOptions::new().access_mode(0).open(target) else { return false };
-    // SAFETY: an all-zero BY_HANDLE_FILE_INFORMATION is a valid value of
-    // this plain C struct, and the handle stays open for the call.
-    let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
-    let ok = unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) };
-    ok != 0 && info.nNumberOfLinks > 1
+    super::same_file::information(target).is_some_and(|info| info.nNumberOfLinks > 1)
 }
 
 #[cfg(not(any(unix, windows)))]
@@ -575,9 +661,15 @@ mod tests {
 
     #[test]
     fn our_temporary_file_names_are_recognised_exactly() {
-        use super::temp_owner_name;
-        assert_eq!(temp_owner_name(".m.hl7.0123456789abcdef.bridgelab-tmp"), Some("m.hl7"));
-        assert_eq!(temp_owner_name("..hidden.0123456789abcdef.bridgelab-tmp"), Some(".hidden"));
+        use super::{temp_name, temp_owner, TempOwner};
+        let owner = |name, new_file| Some(TempOwner { name, new_file });
+        assert_eq!(temp_owner(".m.hl7.0123456789abcdef.bridgelab-tmp"), owner("m.hl7", false));
+        assert_eq!(temp_owner("..hidden.0123456789abcdef.bridgelab-tmp"), owner(".hidden", false));
+        assert_eq!(temp_owner(".m.hl7.0123456789abcdef.new.bridgelab-tmp"), owner("m.hl7", true));
+        assert_eq!(temp_owner(".x.new.0123456789abcdef.bridgelab-tmp"), owner("x.new", false));
+        for (name, new_file) in [("m.hl7", false), ("m.hl7", true), ("x.new", false), ("x.new", true)] {
+            assert_eq!(temp_owner(&temp_name(name, 0xfeed, new_file)), owner(name, new_file));
+        }
         for other in [
             "m.hl7.0123456789abcdef.bridgelab-tmp",
             ".m.hl7.0123456789ABCDEF.bridgelab-tmp",
@@ -585,8 +677,10 @@ mod tests {
             ".m.hl7.0123456789abcdef.bridgelab-tmp.bak",
             "..0123456789abcdef.bridgelab-tmp",
             ".0123456789abcdef.bridgelab-tmp",
+            ".m.hl7.0123456789abcdef.old.bridgelab-tmp",
+            "..0123456789abcdef.new.bridgelab-tmp",
         ] {
-            assert_eq!(temp_owner_name(other), None, "{other}");
+            assert_eq!(temp_owner(other), None, "{other}");
         }
     }
 
@@ -610,14 +704,142 @@ mod tests {
         leave(".m.hl7.00000000000000bb.bridgelab-tmp", false); // a save running now
         leave(".gone.hl7.00000000000000cc.bridgelab-tmp", true); // its file is gone
         leave(".m.hl7.tmp", true); // not ours
+        // Saves creating a file: whether or not it exists, nothing else
+        // holds their text.
+        leave(".never.hl7.00000000000000dd.new.bridgelab-tmp", true);
+        leave(".m.hl7.00000000000000ee.new.bridgelab-tmp", true);
+        leave(".never.hl7.00000000000000ff.new.bridgelab-tmp", false); // running now
         write_atomic(&p, b"new").unwrap();
         let mut left: Vec<String> = fs::read_dir(&d).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
         left.sort();
         assert_eq!(
             left,
-            [".gone.hl7.00000000000000cc.bridgelab-tmp", ".m.hl7.00000000000000bb.bridgelab-tmp", ".m.hl7.tmp", "m.hl7"],
+            [
+                ".gone.hl7.00000000000000cc.bridgelab-tmp",
+                ".m.hl7.00000000000000bb.bridgelab-tmp",
+                ".m.hl7.tmp",
+                ".never.hl7.00000000000000ff.new.bridgelab-tmp",
+                "m.hl7",
+            ],
         );
         assert_eq!(fs::read(&p).unwrap(), b"new");
+        fs::remove_dir_all(&d).ok();
+    }
+
+    /// The text of a new file is readable by us only until it is in
+    /// place: its temporary file used to get the default mode (0644 under
+    /// the usual umask) from the start, and kept it when the save was
+    /// killed. The file then gets the mode any new file gets there.
+    #[cfg(unix)]
+    #[test]
+    fn a_new_files_text_is_private_until_the_file_is_in_place() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = dir("newmode");
+        let reference = d.join("reference");
+        fs::File::create(&reference).unwrap();
+        let usual = fs::metadata(&reference).unwrap().permissions().mode() & 0o7777;
+        fs::remove_file(&reference).unwrap();
+        let p = d.join("new.hl7");
+        let seen = std::rc::Rc::new(std::cell::RefCell::new(None));
+        let record = seen.clone();
+        super::TEMP_WRITTEN.with(|hook| {
+            *hook.borrow_mut() = Some(Box::new(move |tmp: &std::path::Path| {
+                let name = tmp.file_name().unwrap().to_string_lossy().into_owned();
+                *record.borrow_mut() = Some((name, fs::metadata(tmp).unwrap().permissions().mode() & 0o7777));
+            }));
+        });
+        let saved = write_atomic(&p, b"patient");
+        super::TEMP_WRITTEN.with(|hook| *hook.borrow_mut() = None);
+        saved.unwrap();
+        let (name, temp_mode) = seen.borrow_mut().take().expect("the hook saw the temporary file");
+        assert!(name.starts_with(".new.hl7.") && name.ends_with(".new.bridgelab-tmp"), "{name}");
+        assert_eq!(temp_mode & 0o077, 0, "temporary {temp_mode:o}");
+        assert_eq!(fs::metadata(&p).unwrap().permissions().mode() & 0o7777, usual);
+        assert_eq!(fs::read(&p).unwrap(), b"patient");
+        assert_eq!(fs::read_dir(&d).unwrap().count(), 1, "no temporary file left");
+        fs::remove_dir_all(&d).ok();
+    }
+
+    /// A name of up to 255 bytes saves, new or replaced: the temporary
+    /// file's name, 32 bytes longer, failed over 223. One left by a killed
+    /// save is removed later when its name is whole, and kept when it was
+    /// cut, since a cut name does not say which file it was for.
+    #[test]
+    fn a_long_file_name_is_saved() {
+        use std::time::{Duration, SystemTime};
+        let d = dir("longname");
+        for name in [format!("{}.hl7", "a".repeat(251)), format!("{}.hl7", "\u{e8}".repeat(125)), format!("{}.hl7", "b".repeat(220))] {
+            let p = d.join(&name);
+            if fs::write(&p, b"probe").is_err() {
+                fs::remove_dir_all(&d).ok();
+                return; // a file system with a shorter limit
+            }
+            fs::remove_file(&p).unwrap();
+            write_atomic(&p, b"one").unwrap();
+            assert_eq!(fs::read(&p).unwrap(), b"one", "new {name}");
+            write_atomic(&p, b"two").unwrap();
+            assert_eq!(fs::read(&p).unwrap(), b"two", "replaced {name}");
+            assert_eq!(fs::read_dir(&d).unwrap().count(), 1, "no temporary file left");
+
+            let left = d.join(super::temp_name(&name, 0xaa, false));
+            assert!(left.file_name().unwrap().len() <= 255);
+            fs::File::create(&left).unwrap().set_modified(SystemTime::now() - Duration::from_secs(3600)).unwrap();
+            write_atomic(&p, b"three").unwrap();
+            let cut = name.len() + 3 >= super::name_room(false);
+            let expected = if cut { 2 } else { 1 };
+            assert_eq!(fs::read_dir(&d).unwrap().count(), expected, "{name}: the one a killed save left is {}", if cut { "kept" } else { "removed" });
+            if cut {
+                fs::remove_file(&left).unwrap();
+            }
+            fs::remove_file(&p).unwrap();
+        }
+        fs::remove_dir_all(&d).ok();
+    }
+
+    /// Two long names that share their start: the temporary file a killed
+    /// save of the first left, whose file is gone, is the only copy of its
+    /// text and stays, although a file with the same start is there.
+    #[test]
+    fn a_cut_temporary_name_is_kept_when_another_file_shares_its_start() {
+        use std::time::{Duration, SystemTime};
+        let d = dir("cutowner");
+        let start = "c".repeat(240);
+        let (gone, there) = (format!("{start}-one.hl7"), format!("{start}-two.hl7"));
+        if fs::write(d.join(&there), b"probe").is_err() {
+            fs::remove_dir_all(&d).ok();
+            return; // a file system with a shorter limit
+        }
+        let left = d.join(super::temp_name(&gone, 0xbb, false));
+        fs::write(&left, b"the only copy").unwrap();
+        fs::File::options().write(true).open(&left).unwrap().set_modified(SystemTime::now() - Duration::from_secs(3600)).unwrap();
+        write_atomic(&d.join(&there), b"two").unwrap();
+        assert_eq!(fs::read(&left).unwrap(), b"the only copy", "the recovery copy is kept");
+        fs::remove_dir_all(&d).ok();
+    }
+
+    /// A named pipe or a folder at the path is refused and stays as it is:
+    /// the rename put a regular file in the place of a pipe.
+    #[cfg(unix)]
+    #[test]
+    fn a_named_pipe_or_a_folder_is_refused_and_left_as_it_is() {
+        use std::os::unix::fs::FileTypeExt;
+        let d = dir("fifo");
+        let fifo = d.join("pipe.hl7");
+        let c = std::ffi::CString::new(fifo.to_str().unwrap()).unwrap();
+        assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+        let link = d.join("link.hl7");
+        std::os::unix::fs::symlink(&fifo, &link).unwrap();
+        let folder = d.join("folder.hl7");
+        fs::create_dir(&folder).unwrap();
+        for path in [&fifo, &link, &folder] {
+            let err = write_atomic(path, b"new").unwrap_err();
+            assert_eq!(err.kind(), std::io::ErrorKind::InvalidInput, "{}", path.display());
+            assert!(err.to_string().contains("not a regular file"), "{err}");
+        }
+        assert!(fs::symlink_metadata(&fifo).unwrap().file_type().is_fifo());
+        assert!(fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
+        assert!(fs::metadata(&folder).unwrap().is_dir());
+        assert_eq!(fs::read_dir(&d).unwrap().count(), 3, "no temporary file left");
         fs::remove_dir_all(&d).ok();
     }
 

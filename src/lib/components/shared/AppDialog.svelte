@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { t, subscribeLocale } from '$lib/i18n';
-	import { dialogStore } from '$lib/stores/dialog.svelte';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
+	import { dialogFocus } from '#lib/dialog-focus.ts';
+	import { dialogStore } from '#lib/stores/dialog.svelte.ts';
 
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }
@@ -44,7 +45,7 @@
 	<div class="dialog-overlay" onclick={handleCancel} role="presentation">
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
 		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-		<div class="dialog {d.kind}" onclick={(e) => e.stopPropagation()} role="alertdialog" aria-modal="true">
+		<div class="dialog {d.kind}" onclick={(e) => e.stopPropagation()} role="alertdialog" aria-modal="true" tabindex="-1" use:dialogFocus>
 			<div class="dialog-header">
 				<span class="dialog-icon">{iconFor(d.kind ?? 'info')}</span>
 				<span class="dialog-title">{d.title ?? defaultTitle(d.kind ?? 'info')}</span>

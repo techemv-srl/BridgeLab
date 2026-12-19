@@ -14,6 +14,15 @@ pub fn take_database_fallback(notice: State<'_, DatabaseFallbackNotice>) -> Opti
     notice.0.lock().ok().and_then(|mut n| n.take())
 }
 
+/// Whether this run's database is in memory: then nothing, the session
+/// included, is kept after the app closes, and closing the window asks
+/// before unsaved tabs are dropped. Unlike [`take_database_fallback`], it
+/// answers every time.
+#[tauri::command]
+pub fn database_in_memory(db: State<'_, Database>) -> bool {
+    db.is_in_memory()
+}
+
 #[tauri::command]
 pub fn get_recent_files(limit: usize, db: State<'_, Database>) -> Result<Vec<RecentFile>, String> {
     db.get_recent_files(limit)

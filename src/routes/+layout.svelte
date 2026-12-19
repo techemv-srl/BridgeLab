@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { installPageGuards } from '$lib/page-guard';
+	import { installPageGuards } from '#lib/page-guard.ts';
 
 	// app.css (Tailwind and its reset) is imported by the main page, not
 	// here, so the /manual page keeps the manual's own styles.

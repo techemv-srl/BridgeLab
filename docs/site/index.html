@@ -73,7 +73,7 @@
 				</svg>
 				<span>BridgeLab</span>
 			</div>
-			<span class="eyebrow"><span id="version-badge">v2.1.0</span> &middot; Open Core &middot; MIT</span>
+			<span class="eyebrow"><span id="version-badge">v2.2.0</span> &middot; Open Core &middot; MIT</span>
 			<h1>HL7/FHIR <span class="grad">made simple.</span></h1>
 			<p class="lede">
 				A modern message editor for healthcare integration. Handles
@@ -141,7 +141,9 @@
 					ORU^R01 messages with base64 attachments in under two
 					seconds. Long fields are folded into a chip in the
 					editor while the text stays whole: you never scroll
-					through 10 MB of base64, and nothing is cut.
+					through 10 MB of base64, and nothing is cut. A log of tens of
+					thousands of messages opens one message at a time, with a
+					list you can search, filter on any field and export.
 				</p>
 			</article>
 			<article class="feat">
@@ -167,7 +169,7 @@
 					FHIR package you install on top &mdash; cardinality,
 					element types, choice elements, unknown elements,
 					Bundle references. A FHIRPath&nbsp;2.0 evaluator that
-					passes 93% of the official HL7 test suite. Your own
+					passes 87% of the official HL7 test suite. Your own
 					rules drop in as declarative JSON plugin packs &mdash;
 					no recompile, no code execution.
 				</p>
@@ -235,6 +237,18 @@
 					in the editor.
 				</p>
 			</article>
+			<article class="feat">
+				<span class="feat-num" aria-hidden="true">09</span>
+				<h3>HL7 v2 to FHIR R4</h3>
+				<p>
+					Turn ADT and ORU^R01 messages into FHIR R4 Bundles with
+					the mappings of the HL7 Version 2 to FHIR implementation
+					guide, validated at once. The report lists every value
+					the Bundle does not hold, a click away from its field.
+					In the app with Pro, and free on the command line with
+					<code>bridgelab-cli convert</code>.
+				</p>
+			</article>
 		</div>
 	</div>
 </section>
@@ -245,9 +259,9 @@
 		<h2>Why a new HL7 editor in 2026?</h2>
 		<p class="sub">
 			Integration engineers choose between free tools maintained on
-			and off, per-seat subscriptions, and enterprise products sold
-			on quotation. BridgeLab targets the middle: a free core you can
-			use for real work, and a Pro seat at a published price.
+			and off and per-seat subscriptions. BridgeLab targets the
+			middle: a free core you can use for real work, and a Pro seat
+			at a published price.
 		</p>
 		<div class="compare">
 			<table>
@@ -264,25 +278,25 @@
 				<tbody>
 					<tr class="highlight">
 						<td><strong>BridgeLab</strong></td>
-						<td>Yes &mdash; edit, validate, FHIRPath</td>
+						<td>Yes &mdash; edit, validate, FHIRPath, convert from v2</td>
 						<td>Windows, macOS, Linux</td>
 						<td>Yes</td>
 						<td>Free core &middot; Pro &euro;249 / seat / year</td>
-						<td>2.1.0 &mdash; Nov 2026</td>
+						<td>2.2.0 &mdash; Dec 2026</td>
 					</tr>
 					<tr>
 						<td>HL7 Soup</td>
 						<td>Not advertised</td>
-						<td>Windows (web edition: macOS, Linux)</td>
+						<td>Windows (web edition: macOS, Linux) &middot; 5.0 beta: Windows, macOS, Linux</td>
 						<td>Not advertised</td>
 						<td>From $40 / user / month</td>
-						<td>4.0 &mdash; May 2026</td>
+						<td>4.0 &middot; 5.0 beta (Dec 2026)</td>
 					</tr>
 					<tr>
 						<td>7Edit</td>
 						<td>Not advertised</td>
 						<td>Windows</td>
-						<td>No (XML export)</td>
+						<td>Yes</td>
 						<td>$99 Viewer &middot; $249 Professional, per seat</td>
 						<td>2.7.2</td>
 					</tr>
@@ -292,7 +306,7 @@
 						<td>Windows</td>
 						<td>Not advertised</td>
 						<td>$425 Professional, per user &middot; Enterprise $179 / user / year (10+)</td>
-						<td>v26.2.552 &mdash; Oct 2026</td>
+						<td>v26.3.23 &mdash; Dec 2026</td>
 					</tr>
 					<tr>
 						<td>HL7 Inspector</td>
@@ -304,9 +318,9 @@
 					</tr>
 					<tr>
 						<td>HAPI TestPanel</td>
-						<td>No</td>
-						<td>Java (Windows, macOS, Linux)</td>
-						<td>No</td>
+						<td>Not advertised</td>
+						<td></td>
+						<td>Not advertised</td>
 						<td>Free (MPL / GPL)</td>
 						<td>HAPI 2.6.0 &mdash; Feb 2025</td>
 					</tr>
@@ -315,17 +329,26 @@
 		</div>
 		<p class="sub tiny">
 			Figures taken from the vendors&rsquo; public websites on
-			17&ndash;18 November 2026 (<a href="https://www.integrationsoup.com/purchase.html">HL7 Soup</a>,
-			<a href="https://7edit.com/order/">7Edit</a>,
-			<a href="https://hl7spy.ca/purchase/">HL7Spy</a> and
-			<a href="https://hl7spy.ca/hl7spy-v26-2-552-released/">its release notes</a>,
+			18 December 2026 (<a href="https://www.integrationsoup.com/">HL7 Soup</a>
+			and its <a href="https://www.integrationsoup.com/purchase.html">purchase</a>,
+			<a href="https://www.integrationsoup.com/download.html">download</a> and
+			<a href="https://www.integrationsoup.com/v5-beta.html">5.0 beta</a> pages;
+			<a href="https://7edit.com/order/">7Edit</a> and its
+			<a href="https://7edit.com/features/">features</a> and
+			<a href="https://7edit.com/downloads/">downloads</a> pages;
+			<a href="https://hl7spy.ca/purchase/">HL7Spy</a>,
+			<a href="https://hl7spy.ca/release-history/">its release history</a> and
+			<a href="https://hl7spy.ca/hl7spy-v26-3-23-released/">its latest release notes</a>;
 			<a href="https://sourceforge.net/projects/hl7inspector/">HL7 Inspector</a>
-			and <a href="https://bitbucket.org/crambow/hl7inspector">its source repository</a>,
-			<a href="https://repo1.maven.org/maven2/ca/uhn/hapi/hapi-base/">HAPI</a>);
-			prices are list prices as published there, excluding VAT.
-			&ldquo;Not advertised&rdquo; means the vendor&rsquo;s site does not
-			mention the feature. Product names are trademarks of their
-			respective owners and are used only to identify the products.
+			and <a href="https://bitbucket.org/crambow/hl7inspector">its source repository</a>;
+			<a href="https://hapifhir.github.io/hapi-hl7v2/hapi-testpanel/">HAPI TestPanel</a>
+			and <a href="https://repo1.maven.org/maven2/ca/uhn/hapi/hapi-base/">HAPI&rsquo;s releases</a>).
+			Prices are list prices as published there, excluding VAT.
+			&ldquo;Not advertised&rdquo; means the vendor&rsquo;s pages linked
+			here do not mention the feature for that product. An empty cell
+			means the source we read does not state that fact. Product names
+			are trademarks of their respective owners and are used only to
+			identify the products.
 			Tell us at info@techemv.it if something is out of date.
 		</p>
 	</section>

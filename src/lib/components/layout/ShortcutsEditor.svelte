@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { shortcutStore, shortcutCapture, SHORTCUTS, eventToKeys, bindingProblem, displayKeys, monacoKeys, isMacPlatform, type ShortcutDef } from '$lib/stores/shortcuts.svelte';
-	import { dialogStore } from '$lib/stores/dialog.svelte';
-	import { t, subscribeLocale } from '$lib/i18n';
+	import { shortcutStore, shortcutCapture, SHORTCUTS, eventToKeys, bindingProblem, displayKeys, monacoKeys, isMacPlatform, type ShortcutDef } from '#lib/stores/shortcuts.svelte.ts';
+	import { dialogStore } from '#lib/stores/dialog.svelte.ts';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
 
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }

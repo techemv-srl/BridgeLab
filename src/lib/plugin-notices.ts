@@ -1,5 +1,5 @@
-import { t } from '$lib/i18n';
-import type { PluginInfo, PluginNotice } from '$lib/ipc/plugins';
+import { t } from '#lib/i18n/index.ts';
+import type { PluginInfo, PluginNotice } from '#lib/ipc/plugins.ts';
 
 /**
  * Plugin pack problems in the user's language. The backend describes each

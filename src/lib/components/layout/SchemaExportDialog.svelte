@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { saveTarget } from '$lib/save-target';
-	import { t, subscribeLocale } from '$lib/i18n';
-	import { listVersions, listMessages, exportXsd, type VersionOption, type MessageOption } from '$lib/ipc/schemaExport';
+	import { saveTarget, writeExportText } from '#lib/save-target.ts';
+	import { dialogFocus } from '#lib/dialog-focus.ts';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
+	import { listVersions, listMessages, exportXsd, type VersionOption, type MessageOption } from '#lib/ipc/schemaExport.ts';
 
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }
@@ -82,7 +83,6 @@
 		if (!preview) return;
 		try {
 			const { save } = await import('@tauri-apps/plugin-dialog');
-			const { writeTextFile } = await import('@tauri-apps/plugin-fs');
 			const suggested = `${selectedMessage}.xsd`;
 			const path = await save({
 				title: tr('xsd.saveTitle'),
@@ -91,7 +91,7 @@
 			});
 			const target = path ? await saveTarget(path, 'xsd') : null;
 			if (target) {
-				await writeTextFile(target, preview);
+				await writeExportText(target, preview);
 			}
 		} catch (e) {
 			error = tr('xsd.saveFailed', { error: String(e) });
@@ -111,7 +111,7 @@
 <div class="modal-overlay" onclick={onClose} role="presentation">
 	<!-- svelte-ignore a11y_interactive_supports_focus -->
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
-	<div class="modal modal-large" onclick={(e) => e.stopPropagation()} role="dialog">
+	<div class="modal modal-large" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" use:dialogFocus={{ onEscape: onClose }}>
 		<div class="modal-header">
 			<span>{tr('xsd.title')}</span>
 			<button class="modal-close" onclick={onClose}>&times;</button>

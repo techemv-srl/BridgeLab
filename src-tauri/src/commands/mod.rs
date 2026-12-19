@@ -1,6 +1,7 @@
 pub mod anonymization;
 pub mod batch;
 pub mod communication;
+pub mod convert;
 pub mod licensing;
 pub mod templates;
 pub mod fhir_packages;
@@ -9,6 +10,7 @@ pub mod test_cases;
 pub mod database;
 pub mod fileio;
 pub mod generator;
+pub mod message_list;
 pub mod parser;
 pub mod plugins;
 pub mod schema_export;

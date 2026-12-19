@@ -1,4 +1,4 @@
-import { getPreference, setPreference } from '$lib/ipc/database';
+import { getPreference, setPreference } from '#lib/ipc/database.ts';
 
 /** Category for grouping shortcuts in UI. */
 export type ShortcutCategory = 'file' | 'edit' | 'view' | 'tools' | 'editor';
@@ -40,10 +40,22 @@ export const SHORTCUTS: ShortcutDef[] = [
 	{ id: 'view.toggleFhirPath', label: 'Toggle FHIRPath Panel', category: 'view', defaultKeys: 'Ctrl+P' },
 	{ id: 'view.toggleSegmentGrid', label: 'Toggle Segment Grid', category: 'view', defaultKeys: 'Ctrl+Shift+G' },
 	{ id: 'view.toggleInterpretation', label: 'Toggle Interpretation', category: 'view', defaultKeys: 'Ctrl+Shift+E' },
+	// Not the editor's Ctrl+M (Tab moves focus; ⌃⇧M on macOS, where Ctrl
+	// here is ⌘).
+	{ id: 'view.toggleMessageList', label: 'Toggle Message List', category: 'view', defaultKeys: 'Ctrl+Shift+M' },
+	// Ctrl+Alt with PageDown/PageUp: no editor key (its Alt+PgDn/PgUp
+	// scroll a page, Ctrl+Shift+Alt+PgDn/PgUp select a column, ⌃PgDn/PgUp
+	// scroll a line on macOS), no app key, no webview key.
+	{ id: 'view.nextMessage', label: 'Next Message', category: 'view', defaultKeys: 'Ctrl+Alt+PageDown' },
+	{ id: 'view.previousMessage', label: 'Previous Message', category: 'view', defaultKeys: 'Ctrl+Alt+PageUp' },
 
 	// Tools
 	{ id: 'tools.reparse', label: 'Re-parse Message', category: 'tools', defaultKeys: '' },
 	{ id: 'tools.validate', label: 'Validate', category: 'tools', defaultKeys: 'F6' },
+	// Ctrl+Shift+F: no app key, and none of the editor's (its F keys are
+	// Ctrl+F find, Ctrl+Alt+F replace on macOS, Shift+Alt+F format, and
+	// the chord Ctrl+K Ctrl+F); no webview key either.
+	{ id: 'tools.convertToFhir', label: 'Convert to FHIR R4', category: 'tools', defaultKeys: 'Ctrl+Shift+F' },
 
 	// Editor (Monaco native - informational only)
 	{ id: 'editor.find', label: 'Find', category: 'editor', defaultKeys: 'Ctrl+F', isMonaco: true },

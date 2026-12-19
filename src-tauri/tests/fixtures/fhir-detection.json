@@ -1,0 +1,172 @@
+[
+	{
+		"name": "a FHIR JSON resource",
+		"text": "{\"resourceType\":\"Patient\",\"id\":\"p1\"}",
+		"expect": "json"
+	},
+	{
+		"name": "a pretty-printed one after a byte-order mark and blank lines",
+		"text": "\ufeff\r\n  {\n  \"resourceType\": \"Patient\",\n  \"id\": \"p1\"\n}\n",
+		"expect": "json"
+	},
+	{
+		"name": "one cut short while it is edited",
+		"text": "{\"resourceType\":\"Patient\",\"id\":\"p1\",",
+		"expect": "json"
+	},
+	{
+		"name": "JSON that is no FHIR resource",
+		"text": "{\"a\":1}",
+		"expect": "json"
+	},
+	{
+		"name": "a package.json with a syntax error",
+		"text": "{\n  \"name\": \"x\",\n  \"version\": 1.0.0\n}\n",
+		"expect": "json"
+	},
+	{
+		"name": "a JSON array",
+		"text": "[1,2]",
+		"expect": "json"
+	},
+	{
+		"name": "an array of resources",
+		"text": "[\n  {\"resourceType\":\"Patient\"}\n]",
+		"expect": "json"
+	},
+	{
+		"name": "a resource that holds a message in a string",
+		"text": "{\"resourceType\": \"Parameters\", \"parameter\": [{\"name\": \"message\", \"valueString\": \"MSH|^~#&|A|B|C|D|20260302||ADT^A01|1|P|2.5\\rPID|1\"}]}",
+		"expect": "json"
+	},
+	{
+		"name": "one cut short that holds a message in a string, its backslash doubled",
+		"text": "{\"resourceType\":\"Parameters\",\"parameter\":[{\"name\":\"m\",\"valueString\":\"MSH|^~\\\\&|A|B\"}]",
+		"expect": "json"
+	},
+	{
+		"name": "a resource that holds a message pasted by hand, its backslash not escaped",
+		"text": "{\n  \"resourceType\": \"Parameters\",\n  \"parameter\": [{\n    \"name\": \"message\",\n    \"valueString\": \"MSH|^~\\&|A|B|C|D|20260302||ADT^A01|1|P|2.5\\rPID|1||123^^^H^MR||DOE^JOHN\"\n  }]\n}\n",
+		"expect": "json"
+	},
+	{
+		"name": "one that holds a message pasted with its line breaks",
+		"text": "{\n  \"resourceType\": \"Communication\",\n  \"status\": \"completed\",\n  \"payload\": [{\n    \"contentString\": \"MSH|^~\\&|LAB|OSP|EHR|OSP|20260302||ORU^R01|77|P|2.5\nPID|1||123^^^H^MR||ROSSI^MARIO\nOBX|1|NM|718-7^Hemoglobin^LN||13.2|g/dL\"\n  }]\n}\n",
+		"expect": "json"
+	},
+	{
+		"name": "one that holds two messages pasted with their line breaks: the second header starts a line, inside the string",
+		"text": "{\"resourceType\": \"Communication\", \"payload\": [{\"contentString\": \"MSH|^~\\&|A|B|C|D|20260302||ADT^A01|1|P|2.5\nPID|1||1^^^H^MR||ROSSI\nMSH|^~\\&|A|B|C|D|20260302||ADT^A01|2|P|2.5\nPID|1||2^^^H^MR||BIANCHI\"}]}\n",
+		"expect": "json"
+	},
+	{
+		"name": "an array of resources that holds a message pasted by hand",
+		"text": "[\n  {\"resourceType\": \"Parameters\", \"parameter\": [{\"name\": \"m\", \"valueString\": \"MSH|^~\\&|LAB|OSP|EHR|OSP|20260302||ORU^R01|77|P|2.5\\rPID|1||123^^^H^MR||ROSSI^MARIO\"}]}\n]\n",
+		"expect": "json"
+	},
+	{
+		"name": "an array of resources cut short",
+		"text": "[\n  {\n    \"resourceType\": \"Patient\",\n    \"id\": \"p1\"\n  },\n",
+		"expect": "json"
+	},
+	{
+		"name": "structured log lines that name the message in a string, then the message",
+		"text": "{\"level\":\"info\",\"msg\":\"MSH received, say \\\"ok\\\"\"}\nMSH|^~\\&|PAS|OSP|LIS|LAB|20260302080001||ADT^A01|MSG1|P|2.5\nPID|1\n",
+		"expect": null
+	},
+	{
+		"name": "an Iguana-style log: a time stamp in brackets before each message",
+		"text": "[2026/03/02 08:00:01] [Lab In] Message 0-1 (inbound):\nMSH|^~\\&|PAS|OSP|LIS|LAB|20260302080001||ORU^R01|MSG1|P|2.5\nPID|1||1^^^OSP^MR||ROSSI^MARIO\nOBX|1|NM|718-7^Hemoglobin^LN||13.2|g/dL\n--------------------------------------------------------------------\n[2026/03/02 08:00:02] [Lab In] Message 0-2 (inbound):\nMSH|^~\\&|PAS|OSP|LIS|LAB|20260302080002||ORU^R01|MSG2|P|2.5\nPID|1||2^^^OSP^MR||ROSSI^MARIO\nOBX|1|NM|718-7^Hemoglobin^LN||13.2|g/dL\n--------------------------------------------------------------------\n",
+		"expect": null
+	},
+	{
+		"name": "a time stamp in brackets and the message on the same line",
+		"text": "[2026-03-02 10:15:01,224] INFO Received: MSH|^~\\&|PAS|OSP|LIS|LAB|20260302080001||ADT^A01|MSG1|P|2.5\rPID|1\r\n[2026-03-02 10:15:04,010] INFO Received: MSH|^~\\&|PAS|OSP|LIS|LAB|20260302080002||ADT^A01|MSG2|P|2.5\rPID|2\r\n",
+		"expect": null
+	},
+	{
+		"name": "a log whose lines start with a brace",
+		"text": "{2026-03-02 10:15:01} Received:\nMSH|^~\\&|PAS|OSP|LIS|LAB|20260302080001||ADT^A01|MSG1|P|2.5\nPID|1\n",
+		"expect": null
+	},
+	{
+		"name": "an Iguana-style log whose text before the first message holds a quoted Windows folder ending in a backslash",
+		"text": "[2026/03/02 08:00:05] [File In] Polling \"C:\\HL7\\inbox\\\" every 5 s\n[2026/03/02 08:00:07] [Lab In] Message 0-1 (inbound):\nMSH|^~\\&|PAS|OSP|LIS|LAB|20260302080001||ADT^A01|MSG1|P|2.5\rPID|1||111^^^H^MR||ROSSI^MARIO\r",
+		"expect": null
+	},
+	{
+		"name": "a log with a time stamp in brackets and a quote left open in its text",
+		"text": "[2026-03-02 08:00:05] user \"admin logged in\n[2026-03-02 08:00:07] Received: MSH|^~\\&|PAS|OSP|LIS|LAB|20260302080001||ADT^A01|MSG1|P|2.5\rPID|1||111^^^H^MR||ROSSI^MARIO\r",
+		"expect": null
+	},
+	{
+		"name": "a log whose lines start with a brace, a quote left open in its text",
+		"text": "{2026-03-02 08:00:05} user \"admin logged in\n{2026-03-02 08:00:07} Received:\nMSH|^~\\&|PAS|OSP|LIS|LAB|20260302080001||ADT^A01|MSG1|P|2.5\rPID|1||111^^^H^MR||ROSSI^MARIO\r",
+		"expect": null
+	},
+	{
+		"name": "a JSON array of messages held in strings",
+		"text": "[\"MSH|^~\\\\&|PAS|OSP|LIS|LAB|20260302080001||ADT^A01|MSG1|P|2.5\"]",
+		"expect": "json"
+	},
+	{
+		"name": "a JSON array that starts with a number and holds a message in a string",
+		"text": "[1, \"MSH|^~!&|A|B|C|D|20260101||ADT^A01|1|P|2.5\"]",
+		"expect": "json"
+	},
+	{
+		"name": "a JSON array that starts with true and holds a message in a string",
+		"text": "[true, \"MSH|^~\\\\&|A|B|C|D|20260101||ADT^A01|1|P|2.5\"]",
+		"expect": "json"
+	},
+	{
+		"name": "structured log lines before the message",
+		"text": "{\"level\":\"info\",\"msg\":\"received\"}\nMSH|^~\\&|PAS|OSP|LIS|LAB|20260302080001||ADT^A01|MSG1|P|2.5\nPID|1\n",
+		"expect": null
+	},
+	{
+		"name": "a syslog line before the message",
+		"text": "<134>Mar  2 10:15:01 engine: received\nMSH|^~\\&|PAS|OSP|LIS|LAB|20260302080001||ADT^A01|MSG1|P|2.5\nPID|1\n",
+		"expect": null
+	},
+	{
+		"name": "a line in brackets and no message: neither, and the JSON parser says why",
+		"text": "[INFO] server started\n",
+		"expect": "json"
+	},
+	{
+		"name": "a JSON array cut short",
+		"text": "[1, 2",
+		"expect": "json"
+	},
+	{
+		"name": "an HL7 v2 message",
+		"text": "MSH|^~\\&|PAS|OSP|LIS|LAB|20260302080001||ADT^A01|MSG1|P|2.5\rPID|1\r",
+		"expect": null
+	},
+	{
+		"name": "plain text",
+		"text": "Hello world",
+		"expect": null
+	},
+	{
+		"name": "a FHIR XML resource",
+		"text": "<Patient xmlns=\"http://hl7.org/fhir\"><id value=\"1\"/></Patient>",
+		"expect": "xml"
+	},
+	{
+		"name": "a FHIR XML resource of a type found by its namespace",
+		"text": "<?xml version='1.0'?>\n<Specimen\n  xmlns = 'http://hl7.org/fhir'/>",
+		"expect": "xml"
+	},
+	{
+		"name": "a CDA document",
+		"text": "<ClinicalDocument xmlns=\"urn:hl7-org:v3\"/>",
+		"expect": null
+	},
+	{
+		"name": "XML in another namespace",
+		"text": "<Specimen xmlns='http://example.org'/>",
+		"expect": null
+	}
+]

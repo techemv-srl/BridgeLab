@@ -257,7 +257,7 @@ fn last_sent_within_24h(db: &Database) -> bool {
 /// exact bytes sent); the periodic path ignores both.
 pub async fn send(app: &tauri::AppHandle) -> Result<(String, serde_json::Value), String> {
     let payload = build_payload(app);
-    let url = format!("{}/bridgelab/telemetry", license_server_base());
+    let url = format!("{}/bridgelab/telemetry", license_server_base()?);
     let version = app.package_info().version.to_string();
 
     let resp = crate::communication::proxy::client_builder(&url)

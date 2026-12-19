@@ -10,12 +10,12 @@ const DEFAULT_TRUNCATION_THRESHOLD: usize = 100;
 const MAX_SEGMENT_TYPE_LEN: usize = 32;
 
 /// MLLP framing: the start-block (VT) and end-block (FS) bytes.
-fn is_frame_byte(b: u8) -> bool {
+pub(crate) fn is_frame_byte(b: u8) -> bool {
     matches!(b, 0x0B | 0x1C)
 }
 
 /// What a line may hold and still count as blank.
-fn is_blank_byte(b: u8) -> bool {
+pub(crate) fn is_blank_byte(b: u8) -> bool {
     matches!(b, b' ' | b'\t' | 0x0B | 0x0C | 0x1C)
 }
 
@@ -76,6 +76,17 @@ impl Hl7Lexer {
             message_type,
             segments,
         })
+    }
+
+    /// Index `data` with the delimiters given, whatever its header
+    /// declares, and also when it starts with no header: a part of a
+    /// longer text read with the delimiters in force there (the
+    /// anonymizer reads each message of a log with its own).
+    pub(crate) fn parse_with_delimiters(&self, data: Vec<u8>, delimiters: Delimiters) -> Hl7Message {
+        let segments = self.index_segments(&data, message_start(&data), &delimiters);
+        let version = self.extract_msh_field(&data, &segments, &delimiters, 12).unwrap_or_default();
+        let message_type = self.extract_msh_field(&data, &segments, &delimiters, 9).unwrap_or_default();
+        Hl7Message { raw: data, delimiters, version, message_type, segments }
     }
 
     /// Index all segments in the message using SIMD-accelerated newline scanning.

@@ -1,0 +1,52 @@
+# Resources a data type map makes from one value, each made by one
+# component.
+#
+# PL[Location] makes up to six Location resources from one PL, one per
+# level its components name (bed, room, floor, point of care, building,
+# facility); the Encounter points at the most specific one made. A row of
+# another component writing a level unconditionally makes that level on its
+# own: the importer refuses that, and compiles once without this file to
+# list in REPORT.md what the entries here resolve. See messages.toml for
+# the format.
+
+[[patch]]
+map = "datatype:PL[Location]"
+match = { identifier = "PL.9" }
+set = { condition = "IF PL.3 VALUED" }
+reason = "PL.9 describes the location the PL names, which is its most specific level, as PL.10's rows choose it: the bed (Location [1]) only when PL.3 names one. Unconditionally, a PL without a bed got a bed Location holding only the description, and the Encounter pointed at it instead of the room or ward."
+
+[[add_row]]
+map = "datatype:PL[Location]"
+after_line = 42
+cells = { sort = "9", identifier = "PL.9", condition = "IF PL.2 VALUED AND PL.3 NOT VALUED", attribute = "[2].description", fhir_type = "string" }
+reason = "The description of a PL whose most specific level is the room (Location [2])."
+
+[[add_row]]
+map = "datatype:PL[Location]"
+after_line = 42
+cells = { sort = "9", identifier = "PL.9", condition = "IF PL.1 VALUED AND PL.2 NOT VALUED AND PL.3 NOT VALUED", attribute = "[4].description", fhir_type = "string" }
+reason = "The description of a PL whose most specific level is the point of care (Location [4])."
+
+[[add_row]]
+map = "datatype:PL[Location]"
+after_line = 42
+cells = { sort = "9", identifier = "PL.9", condition = "IF PL.8 VALUED AND PL.1 NOT VALUED AND PL.2 NOT VALUED AND PL.3 NOT VALUED", attribute = "[3].description", fhir_type = "string" }
+reason = "The description of a PL whose most specific level is the floor (Location [3])."
+
+[[add_row]]
+map = "datatype:PL[Location]"
+after_line = 42
+cells = { sort = "9", identifier = "PL.9", condition = "IF PL.7 VALUED AND PL.1 NOT VALUED AND PL.2 NOT VALUED AND PL.3 NOT VALUED AND PL.8 NOT VALUED", attribute = "[5].description", fhir_type = "string" }
+reason = "The description of a PL whose most specific level is the building (Location [5])."
+
+[[add_row]]
+map = "datatype:PL[Location]"
+after_line = 42
+cells = { sort = "9", identifier = "PL.9", condition = "IF PL.4 VALUED AND PL.1 NOT VALUED AND PL.2 NOT VALUED AND PL.3 NOT VALUED AND PL.8 NOT VALUED AND PL.7 NOT VALUED", attribute = "[6].description", fhir_type = "string" }
+reason = "The description of a PL whose most specific level is the facility (Location [6])."
+
+[[add_row]]
+map = "datatype:PL[Location]"
+after_line = 42
+cells = { sort = "9", identifier = "PL.9", condition = "IF PL.1 NOT VALUED AND PL.2 NOT VALUED AND PL.3 NOT VALUED AND PL.4 NOT VALUED AND PL.7 NOT VALUED AND PL.8 NOT VALUED", attribute = "[1].description", fhir_type = "string" }
+reason = "A PL with a description and no level: one Location, described."

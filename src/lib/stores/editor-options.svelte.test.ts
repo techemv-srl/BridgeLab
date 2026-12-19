@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-vi.mock('$lib/ipc/database', () => ({
+vi.mock('#lib/ipc/database.ts', () => ({
 	getPreference: vi.fn(async () => null),
 }));
 
-import { getPreference } from '$lib/ipc/database';
+import { getPreference } from '#lib/ipc/database.ts';
 import { editorOptionsStore } from './editor-options.svelte';
 
 function prefs(map: Record<string, string | null>) {

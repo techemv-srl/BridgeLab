@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use serde_json::{Map, Value};
+use serde_json::{Map, Number, Value};
 
 use super::ast::*;
 use super::types;
@@ -1560,7 +1560,8 @@ fn arithmetic(op: BinOp, a: &Value, b: &Value) -> Result<Vec<Value>, String> {
                         amount, amount, raw
                     ));
                 }
-                let signed = if op == BinOp::Sub { -amount } else { amount };
+                let whole = types::whole_units(exact(b), amount);
+                let signed = if op == BinOp::Sub { whole.and_then(i128::checked_neg) } else { whole };
                 // A result past the years a date can hold is empty, as an
                 // integer overflow is.
                 return match temporal.add_duration(signed, &unit) {
@@ -1586,7 +1587,7 @@ fn arithmetic(op: BinOp, a: &Value, b: &Value) -> Result<Vec<Value>, String> {
         return quantity_arithmetic(op, a, b);
     }
 
-    let (Some(x), Some(y)) = (a.as_f64(), b.as_f64()) else {
+    let (Value::Number(na), Value::Number(nb)) = (a, b) else {
         return Err(format!(
             "Operator {:?} expects numbers, got {} and {}",
             op,
@@ -1594,64 +1595,98 @@ fn arithmetic(op: BinOp, a: &Value, b: &Value) -> Result<Vec<Value>, String> {
             types::type_name(b)
         ));
     };
-    let both_int = a.is_i64() && b.is_i64();
 
     // Integers are exact, and a result the type cannot hold is empty (the
     // specification's rule for overflow), not a number rounded through
     // f64 or saturated at the bound.
-    if let (true, Some(x), Some(y)) = (both_int, a.as_i64(), b.as_i64()) {
+    if let (Some(x), Some(y)) = (na.as_i64(), nb.as_i64()) {
         if !matches!(op, BinOp::Div) {
             return Ok(integer_arithmetic(op, x, y).map(Value::from).into_iter().collect());
         }
     }
 
-    // FHIRPath decimals are exact; f64 is not. Rounding the result to the
-    // scale exact decimal arithmetic would have produced keeps
-    // `1.8 - 1.2 = 0.6` true instead of 0.5999999999999999.
-    let scale = |places: u32, v: f64| round_to(v, places);
-    let (sa, sb) = (decimals(a), decimals(b));
+    // '/' always produces a decimal, even for two integers.
+    if op == BinOp::Div {
+        return Ok(quotient(na, nb, false).into_iter().collect());
+    }
 
+    // Decimals are exact as well: `6.30 + 1.00` is 7.30, digits and all,
+    // `6.30 * 2` is 12.60, and `1.8 - 1.2` is 0.6 rather than a double's
+    // 0.5999999999999999.
+    Ok(exact_arithmetic(op, na, nb, false).into_iter().collect())
+}
+
+/// `+ - * div mod` on two numbers, exactly, with the digits of both, also
+/// past the 38 that [`types::Exact`] holds: `1.00000000000000000001 *
+/// 1.00000000000000000001` is 1.0000000000000000000200000000000000000001,
+/// not the double 1.0. `div` gives the truncated quotient as a whole
+/// decimal (`7.5 div 2` is 3.0). `as_magnitude` writes a whole result
+/// with no point, as a quantity's magnitude is. `None`, the empty
+/// collection, for a zero divisor and for a result that cannot be written
+/// exactly (more than [`types::MAX_EXACT_SCALE`] digits after the point,
+/// or beyond what a double holds), as for an integer that overflows:
+/// never a double's rounding of it shown as the value.
+fn exact_arithmetic(op: BinOp, a: &Number, b: &Number, as_magnitude: bool) -> Option<Value> {
+    if let (Some(x), Some(y)) = (types::Exact::of_number(a), types::Exact::of_number(b)) {
+        let result = match op {
+            BinOp::Add => x.add(y),
+            BinOp::Sub => x.sub(y),
+            BinOp::Mul => x.mul(y),
+            BinOp::Mod => x.rem(y),
+            BinOp::IntDiv => x.quotient(y),
+            _ => None,
+        };
+        let written = if as_magnitude { result.and_then(types::Exact::to_magnitude) } else { result.and_then(types::Exact::to_value) };
+        if written.is_some() {
+            return written;
+        }
+    }
+    // Past the 38 digits: the same, digit by digit.
+    let (x, y) = (types::LongDecimal::of_number(a)?, types::LongDecimal::of_number(b)?);
     let result = match op {
-        BinOp::Add => scale(sa.max(sb), x + y),
-        BinOp::Sub => scale(sa.max(sb), x - y),
-        BinOp::Mul => scale(sa + sb, x * y),
-        BinOp::Div => {
-            if y == 0.0 {
-                return Ok(vec![]);
-            }
-            // '/' always produces a decimal, even for two integers.
-            return Ok(vec![Value::from(x / y)]);
-        }
-        BinOp::IntDiv => {
-            if y == 0.0 {
-                return Ok(vec![]);
-            }
-            let q = (x / y).trunc();
-            return Ok(vec![if both_int {
-                Value::from(q as i64)
-            } else {
-                Value::from(q)
-            }]);
-        }
-        BinOp::Mod => {
-            if y == 0.0 {
-                return Ok(vec![]);
-            }
-            let m = scale(sa.max(sb), x % y);
-            return Ok(vec![if both_int {
-                Value::from(m as i64)
-            } else {
-                Value::from(m)
-            }]);
-        }
-        _ => unreachable!(),
-    };
+        BinOp::Add => x.add(&y),
+        BinOp::Sub => x.sub(&y),
+        BinOp::Mul => x.mul(&y),
+        BinOp::Mod => x.div_rem(&y).map(|(_, r)| r),
+        BinOp::IntDiv => x.div_rem(&y).map(|(q, _)| q),
+        _ => None,
+    }?;
+    if as_magnitude { result.to_magnitude() } else { result.to_value() }
+}
 
-    Ok(vec![if both_int {
-        Value::from(result as i64)
-    } else {
-        Value::from(result)
-    }])
+/// `a / b`: every digit of the quotient when it ends, `0.3 / 0.1` being 3
+/// where a double gives 2.9999999999999996, with the digits of `a` less
+/// those of `b` (`6.30 / 2` is 3.15) or as many as it takes (`1 / 8` is
+/// 0.125). A quotient that never ends (`1 / 3`) cannot be written exactly:
+/// it is rounded as floating point rounds it, when a double holds both
+/// operands to every digit. With more digits than that, the double's
+/// rounding would be of other numbers than the ones written, and the
+/// result is empty, as for a quotient beyond what a double holds and for a
+/// zero divisor. `as_magnitude` writes a whole quotient with no point, as
+/// a quantity's magnitude is.
+fn quotient(a: &Number, b: &Number, as_magnitude: bool) -> Option<Value> {
+    let (x, y) = (types::LongDecimal::of_number(a)?, types::LongDecimal::of_number(b)?);
+    match x.div(&y)? {
+        types::Quotient::Exact(q) => if as_magnitude { q.to_magnitude() } else { q.to_value() },
+        types::Quotient::Endless => {
+            if !(x.fits_double() && y.fits_double()) {
+                return None;
+            }
+            let q = a.as_f64()? / b.as_f64()?;
+            (q.is_finite() && q.abs() >= f64::MIN_POSITIVE)
+                .then(|| if as_magnitude { types::magnitude(q) } else { Value::from(q) })
+        }
+    }
+}
+
+/// The number of a plain number, or a quantity's magnitude.
+fn number_in(v: &Value) -> Option<&Number> {
+    v.get("value").unwrap_or(v).as_number()
+}
+
+/// A number as an exact decimal (a quantity's magnitude for a quantity).
+fn exact(v: &Value) -> Option<types::Exact> {
+    types::Exact::of_number(number_in(v)?)
 }
 
 /// `+ - * div mod` on two integers; `None` for division by zero or a
@@ -1673,21 +1708,31 @@ fn integer_arithmetic(op: BinOp, x: i64, y: i64) -> Option<i64> {
     Some(result)
 }
 
+/// `op` on the magnitudes of `a` and `b` (quantities or plain numbers),
+/// exactly, as a quantity in `unit`: `6.30 'mg' * 2` is 12.60 'mg'. `None`
+/// when the result cannot be written exactly (see [`exact_arithmetic`]).
+fn exact_quantity(op: BinOp, a: &Value, b: &Value, unit: &str) -> Option<Value> {
+    let magnitude = exact_arithmetic(op, number_in(a)?, number_in(b)?, true)?;
+    Some(types::quantity_with(magnitude, unit))
+}
+
 fn quantity_arithmetic(op: BinOp, a: &Value, b: &Value) -> Result<Vec<Value>, String> {
     // Scaling a quantity by a plain number keeps the unit.
-    if let (true, Some(n)) = (types::is_quantity(a), b.as_f64()) {
-        let (av, au) = types::quantity_parts(a).unwrap();
-        return match op {
-            BinOp::Mul => Ok(vec![types::make_quantity(av * n, &au)]),
-            BinOp::Div if n != 0.0 => Ok(vec![types::make_quantity(av / n, &au)]),
-            BinOp::Div => Ok(vec![]),
+    if types::is_quantity(a) && b.is_number() {
+        let au = types::quantity_parts(a).unwrap().1;
+        return match (op, number_in(a), b.as_number()) {
+            (BinOp::Mul, _, _) => Ok(exact_quantity(op, a, b, &au).into_iter().collect()),
+            (BinOp::Div, Some(x), Some(y)) => {
+                Ok(quotient(x, y, true).map(|m| types::quantity_with(m, &au)).into_iter().collect())
+            }
+            (BinOp::Div, _, _) => Ok(vec![]),
             _ => Err(format!("Operator {:?} needs two quantities", op)),
         };
     }
-    if let (Some(n), true) = (a.as_f64(), types::is_quantity(b)) {
-        let (bv, bu) = types::quantity_parts(b).unwrap();
+    if a.is_number() && types::is_quantity(b) {
+        let bu = types::quantity_parts(b).unwrap().1;
         return match op {
-            BinOp::Mul => Ok(vec![types::make_quantity(n * bv, &bu)]),
+            BinOp::Mul => Ok(exact_quantity(op, a, b, &bu).into_iter().collect()),
             _ => Err(format!("Operator {:?} needs two quantities", op)),
         };
     }
@@ -1704,18 +1749,40 @@ fn quantity_arithmetic(op: BinOp, a: &Value, b: &Value) -> Result<Vec<Value>, St
 
     match op {
         BinOp::Add | BinOp::Sub => {
-            // Convert the right operand into the left's unit; units outside
-            // the conversion table give the empty collection rather than a
-            // wrong number.
-            let Some(converted) = types::convert_quantity(bv, &bu, &au) else {
+            // In one unit nothing is converted, and the sum is exact (or
+            // empty, as a number's is).
+            if au == bu {
+                return Ok(exact_quantity(op, a, b, &au).into_iter().collect());
+            }
+            // Convert the right operand into the left's unit, exactly (1
+            // 'mg' is 0.001 'g'); units outside the conversion table give
+            // the empty collection rather than a wrong number.
+            let (Some(x), Some(y)) = (number_in(a), number_in(b)) else {
                 return Ok(vec![]);
             };
-            let v = if op == BinOp::Add {
-                av + converted
-            } else {
-                av - converted
+            let (Some(xl), Some(converted)) = (types::LongDecimal::of_number(x), types::convert_exact(y, &bu, &au))
+            else {
+                return Ok(vec![]);
             };
-            Ok(vec![types::make_quantity(v, &au)])
+            Ok(match converted {
+                types::Quotient::Exact(c) => {
+                    let sum = if op == BinOp::Add { xl.add(&c) } else { xl.sub(&c) };
+                    sum.and_then(|v| v.to_magnitude()).map(|m| types::quantity_with(m, &au)).into_iter().collect()
+                }
+                // A conversion with no end (1 'min' in hours) is rounded as
+                // floating point rounds it, as a quotient is (see
+                // [`quotient`]), and empty past the digits a double holds.
+                types::Quotient::Endless => {
+                    let fits = |n: &Number| types::LongDecimal::of_number(n).is_some_and(|d| d.fits_double());
+                    match types::convert_quantity(bv, &bu, &au) {
+                        Some(c) if fits(x) && fits(y) => {
+                            let v = if op == BinOp::Add { av + c } else { av - c };
+                            v.is_finite().then(|| types::make_quantity(v, &au)).into_iter().collect()
+                        }
+                        _ => vec![],
+                    }
+                }
+            })
         }
         BinOp::Mul | BinOp::Div => Err(format!(
             "Operator {:?} between two quantities produces a compound unit, \
@@ -1730,8 +1797,12 @@ fn negate(v: &Value) -> Result<Value, String> {
     if let Value::Number(n) = v {
         return Ok(Value::Number(types::negated(n)));
     }
-    if let Some((val, unit)) = types::quantity_parts(v) {
-        return Ok(types::make_quantity(-val, &unit));
+    // A quantity, not anything else that holds a `value` (a Money's amount
+    // and currency).
+    if let (true, Some(Value::Number(n)), Some((_, unit))) =
+        (types::is_quantity(v), v.get("value"), types::quantity_parts(v))
+    {
+        return Ok(types::quantity_with(Value::Number(types::negated(n)), &unit));
     }
     Err(format!("Cannot negate a {}", types::type_name(v)))
 }
@@ -1783,11 +1854,14 @@ fn collection_equivalence(l: &[Value], r: &[Value]) -> bool {
 /// differing precision that agree so far).
 pub fn equal(a: &Value, b: &Value) -> Option<bool> {
     match (a, b) {
-        (Value::Number(_), Value::Number(_)) => match (a.as_f64(), b.as_f64()) {
-            (Some(x), Some(y)) => Some(x == y),
-            // Beyond what a double holds (`1e400`): only the same text is
-            // known to be the same number.
-            _ => Some(a == b),
+        // By value, digit for digit: `1.0 = 1.00` is true, and
+        // `1.00000000000000000001 = 1.0` false, though a double holds both
+        // as 1.0.
+        (Value::Number(x), Value::Number(y)) => match types::compare_numbers(x, y) {
+            Some(order) => Some(order == Ordering::Equal),
+            // An exponent beyond 64 bits: only the same text is known to
+            // be the same number.
+            None => Some(x == y),
         },
         (Value::Bool(x), Value::Bool(y)) => Some(x == y),
         (Value::String(x), Value::String(y)) => {
@@ -1818,8 +1892,8 @@ pub fn equal(a: &Value, b: &Value) -> Option<bool> {
             // Quantities compare by magnitude and normalised unit, so
             // `1 week` equals `1 'wk'` despite different JSON.
             if types::is_quantity(a) && types::is_quantity(b) {
-                let (av, au) = types::quantity_parts(a)?;
-                let (bv, bu) = types::quantity_parts(b)?;
+                let au = types::quantity_parts(a)?.1;
+                let bu = types::quantity_parts(b)?.1;
                 // A calendar year or month is not a fixed number of seconds,
                 // so it cannot be measured against the UCUM unit of the same
                 // name: `1 month = 1 'mo'` is unknowable, not false.
@@ -1830,8 +1904,13 @@ pub fn equal(a: &Value, b: &Value) -> Option<bool> {
                 if matches!(au.as_str(), "a" | "mo") && calendar(a) != calendar(b) {
                     return None;
                 }
-                // Units outside the conversion table are unknowable.
-                return types::convert_quantity(bv, &bu, &au).map(|c| av == c);
+                // By value, digit for digit, as numbers are: in one unit
+                // `1.00000000000000000001 'mg' = 1.0 'mg'` is false, and
+                // across units wherever the conversion ends (see
+                // `types::compare_quantities`). Units outside the
+                // conversion table are unknowable.
+                return types::compare_quantities(number_in(a)?, &au, number_in(b)?, &bu)
+                    .map(|order| order == Ordering::Equal);
             }
             if x.len() != y.len() {
                 return Some(false);
@@ -1857,18 +1936,22 @@ pub fn equal(a: &Value, b: &Value) -> Option<bool> {
 /// decimals to the lesser precision, and there is no indeterminate result.
 pub fn equivalent(a: &Value, b: &Value) -> bool {
     // Quantities are equivalent when they convert to the same magnitude at
-    // the coarser of the two precisions.
+    // the coarser of the two precisions, rounded as numbers are, digit for
+    // digit: `1.005 'mg' ~ 1.01 'mg'` as `1.005 ~ 1.01`.
     if types::is_quantity(a) && types::is_quantity(b) {
-        let (Some((av, au)), Some((bv, bu))) = (types::quantity_parts(a), types::quantity_parts(b))
+        let (Some((_, au)), Some((_, bu))) = (types::quantity_parts(a), types::quantity_parts(b)) else {
+            return false;
+        };
+        let (Some(x), Some(y)) = (number_in(a), number_in(b)) else {
+            return false;
+        };
+        let places = types::written_scale(x).min(types::written_scale(y)).max(0);
+        let (Some(left), Some(right)) =
+            (types::LongDecimal::of_number(x), types::convert_rounded(y, &bu, &au, places))
         else {
             return false;
         };
-        let Some(converted) = types::convert_quantity(bv, &bu, &au) else {
-            return au == bu && av == bv;
-        };
-        let places = decimals(a.get("value").unwrap_or(&Value::Null))
-            .min(decimals(b.get("value").unwrap_or(&Value::Null)));
-        return round_to(av, places) == round_to(converted, places);
+        return left.rounded(places).cmp_value(&right) == Ordering::Equal;
     }
 
     match (a, b) {
@@ -1878,10 +1961,13 @@ pub fn equivalent(a: &Value, b: &Value) -> bool {
             }
             normalize_ws(x) == normalize_ws(y)
         }
-        (Value::Number(_), Value::Number(_)) => {
-            let (x, y) = (a.as_f64().unwrap_or(f64::NAN), b.as_f64().unwrap_or(f64::NAN));
-            let places = decimals(a).min(decimals(b));
-            round_to(x, places) == round_to(y, places)
+        // Rounded to the lesser precision of the two, digit for digit.
+        (Value::Number(x), Value::Number(y)) => {
+            let places = i64::from(decimals(a).min(decimals(b)));
+            match (types::LongDecimal::of_number(x), types::LongDecimal::of_number(y)) {
+                (Some(x), Some(y)) => x.rounded(places).cmp_value(&y.rounded(places)) == Ordering::Equal,
+                _ => x == y,
+            }
         }
         (Value::Array(x), Value::Array(y)) => {
             x.len() == y.len() && x.iter().zip(y.iter()).all(|(i, j)| equivalent(i, j))
@@ -1905,42 +1991,32 @@ fn normalize_ws(s: &str) -> String {
 /// Digits after the point `v` was written with (`6.30`: 2), for rounding.
 fn decimals(v: &Value) -> u32 {
     match v {
-        Value::Number(n) => types::written_scale(n).max(0) as u32,
+        Value::Number(n) => types::written_scale(n).clamp(0, u32::MAX as i64) as u32,
         _ => 0,
     }
-}
-
-fn round_to(v: f64, places: u32) -> f64 {
-    let f = 10f64.powi(places.min(i32::MAX as u32) as i32);
-    let rounded = (v * f).round() / f;
-    // Past the digits a double holds the rounding means nothing, and its
-    // arithmetic would overflow: the value stays as it is.
-    if rounded.is_finite() { rounded } else { v }
 }
 
 /// Ordering for `<`, `>`, `<=`, `>=`. `None` means indeterminate.
 pub fn compare(a: &Value, b: &Value) -> Result<Option<Ordering>, String> {
     match (a, b) {
-        (Value::Number(_), Value::Number(_)) => match (a.as_f64(), b.as_f64()) {
-            (Some(x), Some(y)) => Ok(x.partial_cmp(&y)),
-            // A number beyond what a double holds (`1e400`, readable now that
-            // numbers keep their text) cannot be placed.
-            _ => Ok(None),
-        },
+        // By value, digit for digit, also past what a double tells apart
+        // or holds (`1e400 > 1e399`). Only an exponent beyond 64 bits
+        // cannot be placed.
+        (Value::Number(x), Value::Number(y)) => Ok(types::compare_numbers(x, y)),
         (Value::String(x), Value::String(y)) => {
             if let (Some(dx), Some(dy)) = (types::as_temporal(x), types::as_temporal(y)) {
                 return Ok(types::temporal_compare(&dx, &dy));
             }
             Ok(Some(x.cmp(y)))
         }
+        // By value, digit for digit, as `=` compares them. Units outside
+        // the conversion table: unknowable.
         _ if types::is_quantity(a) && types::is_quantity(b) => {
-            let (av, au) = types::quantity_parts(a).unwrap();
-            let (bv, bu) = types::quantity_parts(b).unwrap();
-            match types::convert_quantity(bv, &bu, &au) {
-                Some(converted) => Ok(av.partial_cmp(&converted)),
-                // Units outside the conversion table: unknowable.
-                None => Ok(None),
-            }
+            let (au, bu) = (types::quantity_parts(a).unwrap().1, types::quantity_parts(b).unwrap().1);
+            Ok(match (number_in(a), number_in(b)) {
+                (Some(x), Some(y)) => types::compare_quantities(x, &au, y, &bu),
+                _ => None,
+            })
         }
         _ => Err(format!(
             "Cannot order a {} against a {}",
@@ -2012,7 +2088,7 @@ pub fn string_of(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
         Value::Bool(b) => b.to_string(),
-        Value::Number(n) => n.to_string(),
+        Value::Number(n) => types::decimal_text(n),
         Value::Null => String::new(),
         other => other.to_string(),
     }

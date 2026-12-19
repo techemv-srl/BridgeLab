@@ -28,6 +28,24 @@ use model::ProfileIndex;
 /// Installed packages, loaded once and shared across commands.
 pub struct ProfileRegistry {
     index: RwLock<ProfileIndex>,
+    /// Distilled packages in the folder that were not loaded because they
+    /// go past a limit on what is kept from a package.
+    not_loaded: RwLock<Vec<NotLoaded>>,
+}
+
+/// A distilled package left out because it goes past a limit on what is
+/// kept from a package, so the window can say which and why.
+#[derive(Debug, Clone, Serialize)]
+pub struct NotLoaded {
+    /// Its file name in the packages folder.
+    pub file: String,
+    /// `bytes`, `items`, `text` or `fixed`: see [`package::OverLimit`].
+    pub kind: &'static str,
+    /// The limit it goes past: MB, items or KB.
+    pub limit: u64,
+    /// For a text or a fixed value, where it is (`url`, `element.path`,
+    /// `element.fixed`…).
+    pub field: Option<&'static str>,
 }
 
 /// What the frontend shows in the package manager.
@@ -46,6 +64,7 @@ impl ProfileRegistry {
     pub fn new() -> Self {
         Self {
             index: RwLock::new(ProfileIndex::default()),
+            not_loaded: RwLock::new(Vec::new()),
         }
     }
 
@@ -64,16 +83,32 @@ impl ProfileRegistry {
         if let Some(core) = package::builtin() {
             index.add_builtin(core);
         }
-        let installed = match root {
-            Some(dir) => package::load_installed_from(dir),
-            None => package::load_installed(),
-        };
+        let root = root.map(std::path::Path::to_path_buf).or_else(package::packages_root);
+        // A folder that cannot be read (not made yet) holds no package.
+        let scan = root.and_then(|dir| package::scan_installed_from(&dir).ok());
+        let (installed, over_limits) = scan.map(|s| (s.packages, s.over_limits)).unwrap_or_default();
         for package in installed {
             index.add_package(package);
         }
+        let not_loaded = over_limits
+            .into_iter()
+            .map(|(path, over)| NotLoaded {
+                file: path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+                kind: over.kind(),
+                limit: over.limit(),
+                field: over.field(),
+            })
+            .collect();
         let count = index.profile_count();
         *self.index.write().map_err(|e| e.to_string())? = index;
+        *self.not_loaded.write().map_err(|e| e.to_string())? = not_loaded;
         Ok(count)
+    }
+
+    /// The distilled packages the last load left out for going past a
+    /// limit on what is kept from a package.
+    pub fn not_loaded(&self) -> Vec<NotLoaded> {
+        self.not_loaded.read().map(|n| n.clone()).unwrap_or_default()
     }
 
     pub fn packages(&self) -> Vec<PackageInfo> {

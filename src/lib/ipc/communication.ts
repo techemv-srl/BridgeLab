@@ -7,16 +7,21 @@ export interface MllpSendResult {
 	error: string | null;
 	/** Charset the message was encoded in on the wire. */
 	encoding?: string;
-	/** MSA-1 of the reply (AA/AE/AR/CA/CE/CR), when there was one. */
+	/** MSA-1 of the reply as it came, when there was one. */
 	ack_code?: string | null;
-	/** Why the reply acknowledges nothing sent: it is not HL7, or its MSA-2
-	 *  names another message. Absent when it does, or when no reply came. */
+	/** Why the reply acknowledges nothing sent: it is not HL7, its MSA-1 is
+	 *  no acknowledgement code, or its MSA-2 names another message. Absent
+	 *  when it does, or when no reply came. */
 	reply_problem?: ReplyProblem | null;
 }
 
 /** Why an MLLP reply is not an acknowledgement of the message sent. */
 export type ReplyProblem =
 	| { kind: 'not_an_ack' }
+	/** MSA-1 is not one of AA, AE, AR, CA, CE, CR (letters that only look
+	 *  like them, a lower-case one…); `code` has every character outside
+	 *  printable ASCII escaped. */
+	| { kind: 'not_an_ack_code'; code: string }
 	| { kind: 'other_message'; acknowledged: string; sent: string }
 	/** An AA or CA with MSA-2 empty: it names no message. */
 	| { kind: 'unmatched'; sent: string };
@@ -33,6 +38,10 @@ export interface HttpResult {
 	final_url?: string | null;
 	/** Why no answer came, when the backend could tell. */
 	failure?: SendFailure | null;
+	/** The proxies the request went through (`http://proxy:3128`), from the
+	 *  environment or the system settings: the first hop's and, when it
+	 *  differs, that of each redirect followed. Empty when it went direct. */
+	proxies?: string[];
 }
 
 /** Why a request got no answer: a refused certificate, a closed port… */

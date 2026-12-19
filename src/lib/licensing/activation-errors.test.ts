@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { setLocale, t } from '$lib/i18n';
+import { setLocale, t } from '#lib/i18n/index.ts';
 import { activationNetworkError } from './activation-errors';
 
 describe('activation network errors', () => {

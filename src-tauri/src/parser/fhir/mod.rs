@@ -9,6 +9,7 @@ use std::collections::HashSet;
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::parser::hl7::delimiters::readable_msh_at;
 use crate::parser::hl7::message::{TreeNode, TreeNodeType};
 
 /// Detected FHIR format.
@@ -52,23 +53,49 @@ pub struct FhirValidationIssue {
     pub rule_id: Option<String>,
 }
 
-/// Detect if content is a FHIR resource. Returns the format if detected.
 /// Strip a leading UTF-8 byte-order mark: `str::trim` does not treat U+FEFF
 /// as whitespace, and files saved by Windows tools frequently start with it.
 pub fn strip_bom(content: &str) -> &str {
     content.strip_prefix('\u{feff}').unwrap_or(content)
 }
 
+/// Which FHIR parser `content` goes to: JSON, XML, or none for text that is
+/// read as HL7 v2 (an XML document that is no FHIR resource included).
+///
+/// The app (`src/lib/fhir-detect.ts`) and the CLI route text the same way;
+/// both are held to the cases of `tests/fixtures/fhir-detection.json`.
 pub fn detect_fhir(content: &str) -> Option<FhirFormat> {
     let trimmed = strip_bom(content).trim();
 
-    // JSON detection. An HL7 v2 message never starts with a brace, so
-    // anything that does is JSON: routed to the JSON parser even when it is
-    // malformed or has no resourceType, whose error ("Invalid JSON … at
-    // line 3", "not a FHIR resource") says what is wrong instead of the
-    // HL7 lexer's "does not start with MSH".
+    // JSON. An HL7 v2 message never starts with a brace or a bracket, so
+    // such a text goes to the JSON parser even when it is malformed or is
+    // no FHIR resource: its error ("Invalid JSON … at line 3", "Not a FHIR
+    // resource") says what is wrong instead of the HL7 lexer's "does not
+    // start with MSH". An engine log does not start with its header
+    // either: its first line is often a time stamp in brackets
+    // ("[2026/03/02 08:00:07] [Lab In] Message 0-1 (inbound):"), and some
+    // loggers use braces. Such a text is a log, read as HL7 v2, when it
+    // holds a message header the parser can read. Where the text goes on
+    // as JSON does (a quote, or an object or array in an array), the header
+    // must be outside the strings of JSON, which holds none there: a
+    // resource that holds a message in a string, pasted by hand with its
+    // backslash or its line breaks not escaped, does not parse but holds
+    // its header inside a string, and stays JSON. Where it does not (a
+    // time stamp, a level word), no JSON string is open, and a quote in the
+    // log's own text (a Windows folder ending in a backslash) cannot make
+    // its header look like one.
     if trimmed.starts_with('{') || trimmed.starts_with('[') {
-        return Some(FhirFormat::Json);
+        let json_like = matches!(trimmed[1..].trim_start().chars().next(), None | Some('"' | '{' | '[' | '}' | ']'));
+        let log = if json_like {
+            holds_header_outside_json_strings(trimmed.as_bytes())
+        } else {
+            // An array may also start with a number, true, false or null
+            // (`[1, "MSH|…"]`): JSON that parses stays JSON. A log's time
+            // stamp (`[2026/03/02 …`) never parses.
+            crate::parser::hl7::delimiters::holds_readable_msh(trimmed.as_bytes())
+                && serde_json::from_str::<serde::de::IgnoredAny>(trimmed).is_err()
+        };
+        return (!log).then_some(FhirFormat::Json);
     }
 
     // XML detection
@@ -101,6 +128,38 @@ pub fn detect_fhir(content: &str) -> Option<FhirFormat> {
     }
 
     None
+}
+
+/// Whether `text` holds a message header the HL7 v2 parser can read
+/// (`delimiters::holds_readable_msh`) outside the strings of JSON: after an
+/// even number of quotes, counted from the start of the text, that no
+/// backslash escapes inside a string. A string may run over several lines,
+/// as one written by hand does. Valid JSON holds no header there: outside
+/// its strings it has only punctuation, numbers, true, false and null.
+///
+/// The app's `holdsHeaderOutsideJsonStrings` (src/lib/fhir-detect.ts) is
+/// the same scan.
+fn holds_header_outside_json_strings(text: &[u8]) -> bool {
+    let Some(last) = memchr::memmem::rfind(text, b"MSH") else {
+        return false;
+    };
+    let mut in_string = false;
+    let mut i = 0;
+    while i <= last {
+        let Some(off) = memchr::memchr3(b'"', b'\\', b'M', &text[i..=last]) else {
+            break;
+        };
+        let at = i + off;
+        i = at + 1;
+        match text[at] {
+            b'"' => in_string = !in_string,
+            // The character it escapes, a quote included.
+            b'\\' if in_string => i += 1,
+            b'M' if !in_string && readable_msh_at(text, at) => return true,
+            _ => {}
+        }
+    }
+    false
 }
 
 /// The FHIR release a resource declares, which only conformance resources
@@ -952,14 +1011,105 @@ mod tests {
         assert_eq!(detect_fhir("Hello world"), None);
     }
 
+    /// Which parser each kind of text goes to: the app's own copy of the
+    /// rule (src/lib/fhir-detect.ts) is held to the same cases.
+    #[test]
+    fn text_goes_to_the_parser_the_app_and_the_cli_agree_on() {
+        #[derive(serde::Deserialize)]
+        struct Case {
+            name: String,
+            text: String,
+            expect: Option<String>,
+        }
+        let cases: Vec<Case> = serde_json::from_str(include_str!("../../../tests/fixtures/fhir-detection.json")).unwrap();
+        assert!(cases.len() >= 20);
+        for case in cases {
+            let got = detect_fhir(&case.text).map(|f| match f {
+                FhirFormat::Json => "json",
+                FhirFormat::Xml => "xml",
+            });
+            assert_eq!(got, case.expect.as_deref(), "{}", case.name);
+        }
+    }
+
+    /// An engine log whose first line is a time stamp in brackets is HL7
+    /// v2 with text before its messages, not JSON that does not parse.
+    #[test]
+    fn a_log_that_starts_with_a_bracket_is_no_json() {
+        use crate::parser::hl7::message_list::samples::{sample, Style};
+        for style in Style::ALL {
+            assert_eq!(detect_fhir(&sample(style, 12, 7).text), None, "{style:?}");
+        }
+        assert_eq!(detect_fhir("[1, 2]"), Some(FhirFormat::Json));
+        assert!(parse_fhir_json("[1, 2]").unwrap_err().starts_with("Not a FHIR resource"));
+    }
+
+    /// A message pasted by hand into a resource's string, its backslash or
+    /// its line breaks not escaped: the JSON does not parse, but its header
+    /// is inside a string. It stays JSON, whose parser says what is wrong,
+    /// instead of being read as a log whose message is converted. So does
+    /// an array of resources cut short, which holds no header.
+    #[test]
+    fn a_header_inside_a_json_string_makes_no_log() {
+        let pasted = "{\n  \"resourceType\": \"Parameters\",\n  \"parameter\": [{\"name\": \"m\", \"valueString\": \"MSH|^~\\&|A|B|C|D|20260302||ADT^A01|1|P|2.5\\rPID|1||123^^^H^MR||DOE^JOHN\"}]\n}\n";
+        let lines = "{\"resourceType\": \"Communication\", \"payload\": [{\"contentString\": \"MSH|^~\\&|A|B|C|D|1||ADT^A01|1|P|2.5\nPID|1\nMSH|^~\\&|A|B|C|D|1||ADT^A01|2|P|2.5\nPID|2\"}]}";
+        let cut = "[\n  {\n    \"resourceType\": \"Patient\",\n    \"id\": \"p1\"\n  },\n";
+        for text in [pasted, lines, cut, &format!("[{pasted}]")] {
+            assert_eq!(detect_fhir(text), Some(FhirFormat::Json), "{text}");
+            assert!(parse_fhir_json(text).unwrap_err().starts_with("Invalid JSON"), "{text}");
+        }
+        // A quote a backslash escapes does not end the string.
+        assert!(!holds_header_outside_json_strings(br#"{"a":"\"MSH|^~\\&|A|B"}"#));
+        assert!(holds_header_outside_json_strings(b"{\"a\":\"\\\"\"}\nMSH|^~\\&|A|B"));
+        // A backslash outside a string escapes nothing: the quote after it
+        // opens one.
+        assert!(holds_header_outside_json_strings(b"{C:\\logs\\\"x\"}\nMSH|^~\\&|A|B"));
+        // A backslash at the end of the text.
+        assert!(!holds_header_outside_json_strings(b"{\"a\":\"MSH|^~\\&|A\\"));
+        assert!(!holds_header_outside_json_strings(b"{\"a\":\"x\\"));
+    }
+
+    /// The app says this reason in the user's language (`parseFailureReason`
+    /// in src/lib/unparsed.ts, whose test reads it here): a change of
+    /// wording here needs one there.
     #[test]
     fn json_that_is_not_fhir_says_so() {
         // Routed to the JSON parser, whose error names the real problem.
         assert_eq!(detect_fhir(r#"{"name": "package"}"#), Some(FhirFormat::Json));
         let err = parse_fhir_json(r#"{"name": "package"}"#).unwrap_err();
-        assert!(err.contains("Not a FHIR resource"), "{err}");
+        assert_eq!(err, "Not a FHIR resource: the JSON document has no \"resourceType\"");
+        assert_eq!(parse_fhir_json("[1, 2]").unwrap_err(), err);
         assert_eq!(detect_fhir(r#"{"resourceType":"Patient","id":"p1",}"#), Some(FhirFormat::Json));
         assert!(parse_fhir_json(r#"{"resourceType":"Patient","id":"p1",}"#).unwrap_err().starts_with("Invalid JSON"));
+    }
+
+    /// The "Opened as text" dialog reads these reasons to say, in the
+    /// user's language, what is wrong and where (`jsonErrorDetail` in
+    /// src/lib/unparsed.ts): a change of wording here needs one there.
+    #[test]
+    fn invalid_json_reasons_keep_the_wording_the_app_translates() {
+        let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+        let cases: &[(&str, &str)] = &[
+            (r#"{"a":"#, "EOF while parsing a value at line 1 column 5"),
+            (r#"{"a":1"#, "EOF while parsing an object at line 1 column 6"),
+            (r#"[1"#, "EOF while parsing a list at line 1 column 2"),
+            (r#"{"a":"x"#, "EOF while parsing a string at line 1 column 7"),
+            (r#"{"a" 1}"#, "expected `:` at line 1 column 6"),
+            (r#"[1 2]"#, "expected `,` or `]` at line 1 column 4"),
+            (r#"{"a":1 "b":2}"#, "expected `,` or `}` at line 1 column 8"),
+            (r#"{"a":}"#, "expected value at line 1 column 6"),
+            (r#"{"a":tru}"#, "expected ident at line 1 column 9"),
+            (r#"{a:1}"#, "key must be a string at line 1 column 2"),
+            (r#"{"a":1,}"#, "trailing comma at line 1 column 8"),
+            (r#"{"a":1} x"#, "trailing characters at line 1 column 9"),
+            (r#"{"a":-}"#, "invalid number at line 1 column 7"),
+            (r#"{"a":"\q"}"#, "invalid escape at line 1 column 8"),
+            ("{\"a\":\"\t\"}", "control character (\\u0000-\\u001F) found while parsing a string at line 1 column 7"),
+            (&deep, "recursion limit exceeded at line 1 column 128"),
+        ];
+        for (text, reason) in cases {
+            assert_eq!(parse_fhir_json(text).unwrap_err(), format!("Invalid JSON: {reason}"), "{text}");
+        }
     }
 
     #[test]

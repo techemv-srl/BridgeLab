@@ -1,0 +1,52 @@
+# One value per single-valued element.
+#
+# An element that holds one value (a primitive that does not repeat, or a
+# slot of one that does) must not be written by two rows of a map with
+# different values unless their conditions cannot both hold. An instance
+# number on an element that does not repeat names nothing. The importer
+# refuses any such pair and compiles once without this file to list in
+# REPORT.md what the entries here resolve. See messages.toml for the format.
+
+# --- HD[Identifier]: namespace and universal ID, two Identifiers ---------------
+
+[[patch]]
+map = "datatype:HD[Identifier]"
+match = { identifier = "HD.1", attribute = "value[1]" }
+set = { attribute = "[1].value" }
+reason = "Identifier.value does not repeat, so value[1] and value[2] were one value written twice. The instance numbers belong to the Identifiers the map writes: the namespace ID is the value of the first."
+
+[[patch]]
+map = "datatype:HD[Identifier]"
+match = { identifier = "HD.2", attribute = "value[2]" }
+set = { attribute = "[2].value" }
+reason = "The universal ID is the value of a second Identifier, beside the namespace ID's (see HD.1)."
+
+[[patch]]
+map = "datatype:HD[Identifier]"
+match = { identifier = "HD.3", attribute = "type[2]" }
+set = { attribute = "[2].type" }
+reason = "The universal ID type describes the second Identifier, the universal ID's: type does not repeat, so type[2] named nothing."
+
+# --- HD[MessageHeader.source-endpoint]: the name -------------------------------
+
+[[patch]]
+map = "datatype:HD[MessageHeader.source-endpoint]"
+match = { identifier = "HD.2", condition = "IF HD-3 NOT IN (\"ISO\", \"UUID\", \"DNS\", \"URI\")", attribute = "name" }
+set = { condition = "IF HD.2 VALUED AND HD-3 NOT IN (\"ISO\", \"UUID\", \"DNS\", \"URI\")" }
+reason = "The name composed from HD.1, HD.3 and HD.2 is for a universal ID of an unknown type; without HD.2 the HD.1 row names the source, and this one would overwrite it with a name ending in a colon."
+
+# --- CWE[Organization]: the name -----------------------------------------------
+
+[[patch]]
+map = "datatype:CWE[Organization]"
+match = { identifier = "CWE.9", attribute = "name" }
+set = { condition = "IF CWE.2 NOT VALUED" }
+reason = "Organization.name holds one name: the text (CWE.2), and the original text (CWE.9) only when there is no text, as CodeableConcept.text takes the original text when nothing else names the concept."
+
+# --- XTN[ContactPoint]: the unformatted number ----------------------------------
+
+[[patch]]
+map = "datatype:XTN[ContactPoint]"
+match = { identifier = "XTN.12", attribute = "value" }
+set = { condition = "IF XTN.3 NOT IN (\"Internet\", \"X.400\") AND XTN.7 NOT VALUED" }
+reason = "With a local number in XTN.7 the telephone rows write the value from the structured components; the unformatted number (XTN.12) is the value only without one, as XTN.1's row already gives way to both."

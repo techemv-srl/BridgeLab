@@ -1,0 +1,257 @@
+# Corrections to the guide's message maps.
+#
+# Each entry names the map (`message:<structure>`), the cells that identify
+# the row (`match`, by logical column: see tools/v2-fhir-importer/README.md)
+# and what to change (`set`) or that the row does not ship (`[[drop]]`),
+# with the reason. An entry that matches no row, or more rows than it
+# expects, fails the import: the guide changed under it and the entry must
+# be reviewed.
+
+[[patch]]
+map = "message:ADT_A01"
+match = { identifier = "ADT_A0.INSURANCE.AUTHORIZATION" }
+set = { identifier = "ADT_A01.INSURANCE.AUTHORIZATION" }
+reason = "The group's begin row is missing the '1' of the message name; its segments and end row are under ADT_A01."
+
+[[patch]]
+map = "message:ADT_A05"
+match = { identifier = "ADT_A0.INSURANCE.AUTHORIZATION" }
+set = { identifier = "ADT_A05.INSURANCE.AUTHORIZATION" }
+reason = "The group's begin row is missing the '5' of the message name; its segments and end row are under ADT_A05."
+
+[[patch]]
+map = "message:ADT_A05"
+match = { identifier = "ADT_A01.PD1" }
+set = { identifier = "ADT_A05.PD1" }
+reason = "The second PD1 row (PD1[Observation-LivingWill] or the second patient's) was copied from ADT_A01 with its message name."
+
+[[patch]]
+map = "message:ADT_A06"
+match = { identifier = "ADT_A01.PD1" }
+set = { identifier = "ADT_A06.PD1" }
+reason = "The second PD1 row (PD1[Observation-LivingWill] or the second patient's) was copied from ADT_A01 with its message name."
+
+[[patch]]
+map = "message:ADT_A09"
+match = { identifier = "ADT_A01.PD1" }
+set = { identifier = "ADT_A09.PD1" }
+reason = "The second PD1 row (PD1[Observation-LivingWill] or the second patient's) was copied from ADT_A01 with its message name."
+
+[[patch]]
+map = "message:ADT_A11"
+match = { identifier = "ADT_A01.PD1" }
+set = { identifier = "ADT_A11.PD1" }
+reason = "The second PD1 row (PD1[Observation-LivingWill] or the second patient's) was copied from ADT_A01 with its message name."
+
+[[patch]]
+map = "message:ADT_A17"
+match = { identifier = "ADT_A01.PD1" }
+set = { identifier = "ADT_A17.PD1" }
+reason = "The second PD1 row (PD1[Observation-LivingWill] or the second patient's) was copied from ADT_A01 with its message name."
+
+[[patch]]
+map = "message:ADT_A11"
+match = { identifier = "ADT_A01.ARV" }
+set = { identifier = "ADT_A11.ARV" }
+reason = "The ARV row was copied from ADT_A01 with its message name."
+
+# --- ORU_R01 -----------------------------------------------------------------
+
+[[patch]]
+map = "message:ORU_R01"
+match = { target = "Observation[2].note", segment_map = "NTE[ServiceRequest]" }
+set = { target = "Observation[2]", segment_map = "NTE[Observation]" }
+reason = "NTE[ServiceRequest]'s paths already start with note, and the map is the same as NTE[Observation]; applied at Observation[2].note it would write note.note. The NTE notes the Observation of its OBSERVATION group."
+
+[[patch]]
+map = "message:ORU_R01"
+match = { references = "ServiceRequest[1].supportingInfo.reference=Observation[1].id; Observation[1].subject.id=Patient[1].id" }
+set = { references = "ServiceRequest[1].supportingInfo.reference=Observation[2].id; Observation[2].subject.reference=Patient[1].id" }
+expect = 2
+reason = "The QST/SCI rows create Observation[2] but link Observation[1] (the patient-level observation), and write the subject to Reference.id instead of Reference.reference."
+
+# --- References: R4 element names ---------------------------------------------
+# Basic has its own subject element in R4; the EncounterHistory profile the
+# guide has in mind keeps the patient there.
+
+[[patch]]
+map = "message:ADT_A01"
+match = { references = "Basic.extension-EncounterHistory.subject.reference=Patient[1].id" }
+set = { references = "Basic.subject.reference=Patient[1].id" }
+reason = "Not a path (an extension named with a dash). The EncounterHistory stand-in is a Basic, whose subject element holds the patient."
+
+[[patch]]
+map = "message:ADT_A02"
+match = { references = "Basic.extension-EncounterHistory.subject.reference=Patient[1].id" }
+set = { references = "Basic.subject.reference=Patient[1].id" }
+reason = "Not a path (an extension named with a dash). The EncounterHistory stand-in is a Basic, whose subject element holds the patient."
+
+[[patch]]
+map = "message:ADT_A05"
+match = { references = "Basic.extension-EncounterHistory.subject.reference=Patient[1].id" }
+set = { references = "Basic.subject.reference=Patient[1].id" }
+reason = "Not a path (an extension named with a dash). The EncounterHistory stand-in is a Basic, whose subject element holds the patient."
+
+[[patch]]
+map = "message:ADT_A06"
+match = { references = "Basic.extension-EncounterHistory.subject.reference=Patient[1].id" }
+set = { references = "Basic.subject.reference=Patient[1].id" }
+reason = "Not a path (an extension named with a dash). The EncounterHistory stand-in is a Basic, whose subject element holds the patient."
+
+[[patch]]
+map = "message:ADT_A09"
+match = { references = "Basic.extension-EncounterHistory.subject.reference=Patient[1].id" }
+set = { references = "Basic.subject.reference=Patient[1].id" }
+reason = "Not a path (an extension named with a dash). The EncounterHistory stand-in is a Basic, whose subject element holds the patient."
+
+[[patch]]
+map = "message:ADT_A11"
+match = { references = "Basic.extension-EncounterHistory.subject.reference=Patient[1].id" }
+set = { references = "Basic.subject.reference=Patient[1].id" }
+reason = "Not a path (an extension named with a dash). The EncounterHistory stand-in is a Basic, whose subject element holds the patient."
+
+[[patch]]
+map = "message:ADT_A17"
+match = { references = "Basic.extension-EncounterHistory.subject.reference=Patient[1].id" }
+set = { references = "Basic.subject.reference=Patient[1].id" }
+reason = "Not a path (an extension named with a dash). The EncounterHistory stand-in is a Basic, whose subject element holds the patient."
+
+[[patch]]
+map = "message:ORU_R01"
+match = { references = "Basic.extension-EncounterHistory.subject.reference=Patient[1].id" }
+set = { references = "Basic.subject.reference=Patient[1].id" }
+reason = "Not a path (an extension named with a dash). The EncounterHistory stand-in is a Basic, whose subject element holds the patient."
+
+[[patch]]
+map = "message:ADT_A01"
+match = { segment_map = "DG1[Encounter]", references = "Encounter[1].diagnosis.reference=Condition[1].id" }
+set = { references = "Encounter[1].diagnosis.condition.reference=Condition[1].id" }
+reason = "In R4 Encounter.diagnosis is a backbone element; the Condition goes in its condition Reference."
+
+[[patch]]
+map = "message:ADT_A01"
+match = { segment_map = "DG1[EpisodeOfCare]", references = "EpisodeOfCare.patient.reference=Patient[1].id;\nEpisodeOfCare.diagnosis.reference=Condition[1].id" }
+set = { references = "EpisodeOfCare.patient.reference=Patient[1].id;\nEpisodeOfCare.diagnosis.condition.reference=Condition[1].id" }
+reason = "In R4 EpisodeOfCare.diagnosis is a backbone element; the Condition goes in its condition Reference."
+
+[[patch]]
+map = "message:ADT_A05"
+match = { segment_map = "DG1[Encounter]", references = "Encounter[1].diagnosis.reference=Condition[1].id" }
+set = { references = "Encounter[1].diagnosis.condition.reference=Condition[1].id" }
+reason = "In R4 Encounter.diagnosis is a backbone element; the Condition goes in its condition Reference."
+
+[[patch]]
+map = "message:ADT_A05"
+match = { segment_map = "DG1[EpisodeOfCare]", references = "EpisodeOfCare.patient.reference=Patient[1].id;\nEpisodeOfCare.diagnosis.reference=Condition[1].id" }
+set = { references = "EpisodeOfCare.patient.reference=Patient[1].id;\nEpisodeOfCare.diagnosis.condition.reference=Condition[1].id" }
+reason = "In R4 EpisodeOfCare.diagnosis is a backbone element; the Condition goes in its condition Reference."
+
+[[patch]]
+map = "message:ADT_A06"
+match = { segment_map = "DG1[Encounter]", references = "Encounter[1].diagnosis.reference=Condition[1].id" }
+set = { references = "Encounter[1].diagnosis.condition.reference=Condition[1].id" }
+reason = "In R4 Encounter.diagnosis is a backbone element; the Condition goes in its condition Reference."
+
+[[patch]]
+map = "message:ADT_A06"
+match = { segment_map = "DG1[EpisodeOfCare]", references = "EpisodeOfCare.patient.reference=Patient[1].id;\nEpisodeOfCare.diagnosis.reference=Condition[1].id" }
+set = { references = "EpisodeOfCare.patient.reference=Patient[1].id;\nEpisodeOfCare.diagnosis.condition.reference=Condition[1].id" }
+reason = "In R4 EpisodeOfCare.diagnosis is a backbone element; the Condition goes in its condition Reference."
+
+[[patch]]
+map = "message:ADT_A11"
+match = { segment_map = "DG1[Encounter]", references = "Encounter[1].diagnosis.reference=Condition[1].id" }
+set = { references = "Encounter[1].diagnosis.condition.reference=Condition[1].id" }
+reason = "In R4 Encounter.diagnosis is a backbone element; the Condition goes in its condition Reference."
+
+[[patch]]
+map = "message:ADT_A11"
+match = { segment_map = "DG1[EpisodeOfCare]", references = "EpisodeOfCare.patient.reference=Patient[1].id;\nEpisodeOfCare.diagnosis.reference=Condition[1].id" }
+set = { references = "EpisodeOfCare.patient.reference=Patient[1].id;\nEpisodeOfCare.diagnosis.condition.reference=Condition[1].id" }
+reason = "In R4 EpisodeOfCare.diagnosis is a backbone element; the Condition goes in its condition Reference."
+
+[[patch]]
+map = "message:ORU_R01"
+match = { segment_map = "OBR[DiagnosticReport]" }
+set = { references = "DiagnosticReport[1].subject.reference=Patient[1].id" }
+reason = "Every Observation of the report names the patient of its PATIENT_RESULT group, but the report itself did not, so a search for the patient's reports found nothing. The report is about the same patient as its results."
+
+[[patch]]
+map = "message:ORU_R01"
+match = { segment_map = "SPM[Specimen]" }
+set = { references = "DiagnosticReport[1].specimen.reference=Specimen[n].id; Specimen[n].subject.reference=Patient[1].id" }
+reason = "The specimen was taken from the patient of its PATIENT_RESULT group, whom the Observations made from it name; the Specimen did not."
+
+[[patch]]
+map = "message:ORU_R01"
+match = { segment_map = "OBR[Specimen]" }
+set = { references = "DiagnosticReport[1].specimen.reference=Specimen.id; Specimen[1].subject.reference=Patient[1].id" }
+reason = "The specimen OBR describes was taken from the patient of its PATIENT_RESULT group, whom the Observations made from it name; the Specimen did not."
+
+# --- ADT_A09: DG1 ---------------------------------------------------------------
+# HL7 v2.3 to v2.6 send diagnoses (DG1) in ADT_A09 and ADT_A10, after the
+# OBX segments; the guide's ADT_A09 structure, written from v2.9, has none,
+# so they had no place in it. ADT_A11, which v2.3 to v2.6 define with the
+# same structure, has the guide's DG1 rows: they are added here as written
+# there (with the diagnosis References corrected as above).
+
+[[add_row]]
+map = "message:ADT_A09"
+after_line = 30
+cells = { sort = "12", identifier = "ADT_A09.DG1", syntax = "[{ DG1 }]", name = "Diagnosis Information", min = "0", max = "-1", narrative = "If in context of the patient", target = "Condition[1]", segment_map = "DG1[Condition]", references = "Condition[1].subject.reference=Patient[1].id" }
+reason = "v2.3 to v2.6 ADT_A09 and ADT_A10 messages carry DG1 after OBX, which the guide's v2.9 structure dropped: without a place in it, every diagnosis of those messages was lost. The row is ADT_A11's (same structure in those versions)."
+
+[[add_row]]
+map = "message:ADT_A09"
+after_line = 30
+cells = { sort = "12", identifier = "ADT_A09.DG1", syntax = "[{ DG1 }]", name = "Diagnosis Information", min = "0", max = "-1", narrative = "If in context of an encounter", target = "Encounter[1]", segment_map = "DG1[Encounter]", references = "Encounter[1].diagnosis.condition.reference=Condition[1].id" }
+reason = "As the row before, for the encounter context: ADT_A11's DG1[Encounter] row."
+
+[[add_row]]
+map = "message:ADT_A09"
+after_line = 30
+cells = { sort = "12", identifier = "ADT_A09.DG1", syntax = "[{ DG1 }]", name = "Diagnosis Information", min = "0", max = "-1", narrative = "If in context of a episode of care", target = "EpisodeOfCare[1]", segment_map = "DG1[EpisodeOfCare]", references = "EpisodeOfCare.patient.reference=Patient[1].id; EpisodeOfCare.diagnosis.condition.reference=Condition[1].id" }
+reason = "As the row before, for the episode-of-care context: ADT_A11's DG1[EpisodeOfCare] row."
+
+# --- ORU_R01: PRT participation codes -------------------------------------------
+# PRT, new in v2.7, codes PRT-4 from HL7 table 0912; the guide's rows test
+# PRT-4.3 for table 0443, ROL-3's table before v2.7, so a PRT naming its
+# table as the standard says never applied. Both tables have the codes the
+# rows test (PP, OP, ARI, TN, TR, PRI, SC).
+
+[[patch]]
+map = "message:ORU_R01"
+match = { condition = "IF PRT-4.1 EQUALS \"PP\" AND PRT-4.3 EQUALS \"HL70443\"" }
+set = { condition = "IF PRT-4.1 EQUALS \"PP\" AND PRT-4.3 IN (\"HL70443\", \"HL70912\")" }
+reason = "PRT-4 is coded from table 0912 (PRT is a v2.7 segment); table 0443 is ROL's. A primary care provider sent as PP^^HL70912 was not the patient's general practitioner."
+
+[[patch]]
+map = "message:ORU_R01"
+match = { condition = "IF PRT-4.1 NOT EQUALS \"PP\" OR PRT-4.3 NOT EQUALS \"HL70443\"" }
+set = { condition = "IF PRT-4.1 NOT EQUALS \"PP\" OR PRT-4.3 NOT IN (\"HL70443\", \"HL70912\")" }
+reason = "The other participants of the patient: the opposite of the row before, with table 0912 accepted the same way."
+
+[[patch]]
+map = "message:ORU_R01"
+match = { condition = "IF PRT-4.1 EQUALS \"OP\" AND PRT-4.3 EQUALS \"HL70443\"" }
+expect = 2
+set = { condition = "IF PRT-4.1 EQUALS \"OP\" AND PRT-4.3 IN (\"HL70443\", \"HL70912\")" }
+reason = "PRT-4 is coded from table 0912 (PRT is a v2.7 segment); an ordering provider sent as OP^^HL70912 was dropped."
+
+[[patch]]
+map = "message:ORU_R01"
+match = { condition = "IF PRT-4.1 IN (\"ARI\",\"TN\",\"TR\") AND PRT-4.3 EQUALS \"HL70443\"" }
+set = { condition = "IF PRT-4.1 IN (\"ARI\",\"TN\",\"TR\") AND PRT-4.3 IN (\"HL70443\", \"HL70912\")" }
+reason = "PRT-4 is coded from table 0912 (PRT is a v2.7 segment); an assistant result interpreter, technician or transcriptionist sent with it was dropped."
+
+[[patch]]
+map = "message:ORU_R01"
+match = { condition = "IF PRT-4.1 EQUALS \"PRI\" AND PRT-4.3 EQUALS \"HL70443\"" }
+set = { condition = "IF PRT-4.1 EQUALS \"PRI\" AND PRT-4.3 IN (\"HL70443\", \"HL70912\")" }
+reason = "PRT-4 is coded from table 0912 (PRT is a v2.7 segment); a principal result interpreter sent as PRI^^HL70912 was dropped."
+
+[[patch]]
+map = "message:ORU_R01"
+match = { condition = "IF PRT-4.1 EQUALS \"SC\" AND PRT-4.3 EQUALS \"HL70443\"" }
+set = { condition = "IF PRT-4.1 EQUALS \"SC\" AND PRT-4.3 IN (\"HL70443\", \"HL70912\")" }
+reason = "PRT-4 is coded from table 0912 (PRT is a v2.7 segment); a specimen collector sent as SC^^HL70912 was dropped."

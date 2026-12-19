@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ValidationIssue } from '$lib/ipc/validation';
+import type { ValidationIssue } from '#lib/ipc/validation.ts';
 import { ISSUE_PAGE, keyedIssues, listedIssues } from './issue-list';
 
 function issue(partial: Partial<ValidationIssue>): ValidationIssue {

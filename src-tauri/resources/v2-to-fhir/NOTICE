@@ -1,0 +1,28 @@
+HL7 v2 to FHIR R4 mappings
+==========================
+
+The HL7 v2 to FHIR R4 mappings built into BridgeLab and bridgelab-cli
+(hl7.fhir.uv.v2mappings-1.0.0.json) are derived from the HL7 Version 2 to
+FHIR implementation guide (hl7.fhir.uv.v2mappings 1.0.0),
+IG © 2020+ HL7 International / Orders and Observations:
+
+  https://github.com/HL7/v2-to-fhir
+  commit 873b331b3890c8bc5d62ef9b4dabb41801aac70d
+
+The implementation guide's content is dedicated to the public domain
+under CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+The repository it comes from is licensed under the Apache License,
+Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0). A copy of
+the licence is in LICENSES/Apache-2.0.txt, installed with the app and
+in the CLI's container image; `bridgelab-cli licenses` prints it.
+
+Modified by TECHEMV SRL: Converted from the CSV mapping tables to JSON;
+names, headers, conditions, paths and assignments normalised and
+compiled; rows that cannot be executed removed; some rows corrected or
+added and some translations added; BridgeLab's own tables of coding
+systems and of event fallbacks added. Every change is listed in
+tools/v2-fhir-importer/REPORT.md and tools/v2-fhir-importer/overrides/
+in the BridgeLab source, https://github.com/techemv-srl/BridgeLab.
+
+HL7® and FHIR® are the registered trademarks of Health Level Seven
+International and their use does not constitute endorsement by HL7.

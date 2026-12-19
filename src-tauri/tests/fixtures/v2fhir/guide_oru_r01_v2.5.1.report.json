@@ -1,0 +1,1661 @@
+{
+  "map": "ORU_R01",
+  "message_type": "ORU^R01",
+  "not_converted": [
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Field Separator",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "|"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 2,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Encoding Characters",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "^~\\&#"
+    },
+    {
+      "detail": "MSH[MessageHeader]:19: the guide's row cannot be used (typemismatch: meta.security is Coding: a v2 value cannot go there without a data type map)",
+      "location": {
+        "component": 0,
+        "field": 8,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Security",
+      "reason": "dropped_by_quality",
+      "technical": false,
+      "value": "DEADBEEF"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 12,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Version ID",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "2.5.1"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 15,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Accept Acknowledgment Type",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "AL"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 16,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Application Acknowledgment Type",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "AL"
+    },
+    {
+      "detail": "MSH[MessageHeader]:31: the guide maps it to an extension it does not define (extension??-characterSet)",
+      "location": {
+        "component": 0,
+        "field": 18,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Character Set",
+      "reason": "ig_extension_undefined",
+      "technical": false,
+      "value": "UNICODE UTF-8"
+    },
+    {
+      "detail": "'en-US' has no translation in the guide's PrincipalLanguageOfMessage map",
+      "location": {
+        "component": 1,
+        "field": 19,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Principal Language Of Message: Identifier",
+      "reason": "vocab_miss",
+      "technical": false,
+      "value": "en-US"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 3,
+        "field": 19,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Principal Language Of Message: Name of Coding System",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "ISO639"
+    },
+    {
+      "detail": "MSH[MessageHeader]:34: the guide maps it to an extension it does not define (extension??-v2ProfileID.uri)",
+      "location": {
+        "component": 0,
+        "field": 21,
+        "repetition": 1,
+        "segment": "MSH",
+        "segment_index": 0,
+        "subcomponent": 0
+      },
+      "name": "Message Profile Identifier",
+      "reason": "ig_extension_undefined",
+      "technical": false,
+      "value": "LRI..get..."
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "name": "Set ID - PID",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "1"
+    },
+    {
+      "detail": "CX[Identifier]:12: the guide maps it to an extension it does not define (extension??-assigningFacility)",
+      "location": {
+        "component": 6,
+        "field": 3,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 1
+      },
+      "name": "Patient Identifier List: Assigning Facility",
+      "reason": "ig_extension_undefined",
+      "technical": false,
+      "value": "OrdFac"
+    },
+    {
+      "detail": "CX[Identifier]:12: the guide maps it to an extension it does not define (extension??-assigningFacility)",
+      "location": {
+        "component": 6,
+        "field": 3,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 2
+      },
+      "name": "Patient Identifier List: Assigning Facility",
+      "reason": "ig_extension_undefined",
+      "technical": false,
+      "value": "2.3.4.5.6"
+    },
+    {
+      "detail": "CX[Identifier]:12: the guide maps it to an extension it does not define (extension??-assigningFacility)",
+      "location": {
+        "component": 6,
+        "field": 3,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 3
+      },
+      "name": "Patient Identifier List: Assigning Facility",
+      "reason": "ig_extension_undefined",
+      "technical": false,
+      "value": "ISO"
+    },
+    {
+      "detail": "PID[Patient]:16: the guide maps it to an extension it does not define (local implementation)",
+      "location": {
+        "component": 0,
+        "field": 10,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "name": "Race",
+      "reason": "ig_extension_undefined",
+      "technical": false,
+      "value": "1002-5^American Indian or Alaska Native^HL70005"
+    },
+    {
+      "detail": "PID[Patient]:16: the guide maps it to an extension it does not define (local implementation)",
+      "location": {
+        "component": 0,
+        "field": 10,
+        "repetition": 2,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "name": "Race",
+      "reason": "ig_extension_undefined",
+      "technical": false,
+      "value": "2106-3^White^HL70005"
+    },
+    {
+      "detail": "CWE[string] reads no part of the value that is sent",
+      "location": {
+        "component": 9,
+        "field": 11,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "name": "Patient Address: County/Parish Code",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "WA"
+    },
+    {
+      "detail": "'NET' has no translation in the guide's TelecommunicationUseCode map",
+      "location": {
+        "component": 2,
+        "field": 13,
+        "repetition": 2,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "name": "Phone Number - Home: Telecommunication Use Code",
+      "reason": "vocab_miss",
+      "technical": false,
+      "value": "NET"
+    },
+    {
+      "detail": "the coding system 'ISO639' has no known FHIR URI",
+      "location": {
+        "component": 3,
+        "field": 15,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "name": "Primary Language: Name of Coding System",
+      "reason": "vocab_miss",
+      "technical": false,
+      "value": "ISO639"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 18,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "name": "Patient Account Number",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "12345^^^OrdFac&2.3.4.5.6&ISO^AN"
+    },
+    {
+      "detail": "the coding system 'MI' has no known FHIR URI",
+      "location": {
+        "component": 2,
+        "field": 20,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "name": "Driver's License Number - Patient: Issuing State, Province, Country",
+      "reason": "vocab_miss",
+      "technical": false,
+      "value": "MI"
+    },
+    {
+      "detail": "PID[Patient]:38: the guide maps it to an extension it does not define (local implementation)",
+      "location": {
+        "component": 0,
+        "field": 22,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "name": "Ethnic Group",
+      "reason": "ig_extension_undefined",
+      "technical": false,
+      "value": "N^Not Hispanic or Latino&HL70189"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 3,
+        "field": 23,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "name": "Birth Place",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "Ann Arbor"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 4,
+        "field": 23,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "name": "Birth Place",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "MI"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 5,
+        "field": 23,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "name": "Birth Place",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "99999"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 6,
+        "field": 23,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "name": "Birth Place",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "USA"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 7,
+        "field": 23,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "name": "Birth Place",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "H"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 9,
+        "field": 23,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "name": "Birth Place",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "WA"
+    },
+    {
+      "detail": "PID[Patient]:41 maps it only if PID-25 NOT VALUED",
+      "location": {
+        "component": 0,
+        "field": 24,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "name": "Multiple Birth Indicator",
+      "reason": "condition_false",
+      "technical": false,
+      "value": "Y"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "PV1",
+        "segment_index": 2,
+        "subcomponent": 0
+      },
+      "name": "Set ID - PV1",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "1"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 8,
+        "field": 7,
+        "repetition": 1,
+        "segment": "PV1",
+        "segment_index": 2,
+        "subcomponent": 1
+      },
+      "name": "Attending Doctor: Source Table",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "OrdOrg"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 8,
+        "field": 7,
+        "repetition": 1,
+        "segment": "PV1",
+        "segment_index": 2,
+        "subcomponent": 2
+      },
+      "name": "Attending Doctor: Source Table",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "3.4.5.6.7.8"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 8,
+        "field": 7,
+        "repetition": 1,
+        "segment": "PV1",
+        "segment_index": 2,
+        "subcomponent": 3
+      },
+      "name": "Attending Doctor: Source Table",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "ISO"
+    },
+    {
+      "detail": "'9' has no translation in the guide's NameType map",
+      "location": {
+        "component": 10,
+        "field": 7,
+        "repetition": 1,
+        "segment": "PV1",
+        "segment_index": 2,
+        "subcomponent": 0
+      },
+      "name": "Attending Doctor: Name Type Code",
+      "reason": "vocab_miss",
+      "technical": false,
+      "value": "9"
+    },
+    {
+      "detail": "'OrdFac' has no translation in the guide's IdentifierType map",
+      "location": {
+        "component": 13,
+        "field": 7,
+        "repetition": 1,
+        "segment": "PV1",
+        "segment_index": 2,
+        "subcomponent": 1
+      },
+      "name": "Attending Doctor: Identifier Type Code",
+      "reason": "vocab_miss",
+      "technical": false,
+      "value": "OrdFac"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 13,
+        "field": 7,
+        "repetition": 1,
+        "segment": "PV1",
+        "segment_index": 2,
+        "subcomponent": 2
+      },
+      "name": "Attending Doctor: Identifier Type Code",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "2.3.4.5.6"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 13,
+        "field": 7,
+        "repetition": 1,
+        "segment": "PV1",
+        "segment_index": 2,
+        "subcomponent": 3
+      },
+      "name": "Attending Doctor: Identifier Type Code",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "ISO"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 15,
+        "field": 7,
+        "repetition": 1,
+        "segment": "PV1",
+        "segment_index": 2,
+        "subcomponent": 0
+      },
+      "name": "Attending Doctor: Name Representation Code",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "G"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 16,
+        "field": 7,
+        "repetition": 1,
+        "segment": "PV1",
+        "segment_index": 2,
+        "subcomponent": 0
+      },
+      "name": "Attending Doctor: Name Context",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "20100101000000"
+    },
+    {
+      "detail": "'doctor' has no translation in the guide's NameAssemblyOrder map",
+      "location": {
+        "component": 18,
+        "field": 7,
+        "repetition": 1,
+        "segment": "PV1",
+        "segment_index": 2,
+        "subcomponent": 0
+      },
+      "name": "Attending Doctor: Name Assembly Order",
+      "reason": "vocab_miss",
+      "technical": false,
+      "value": "doctor"
+    },
+    {
+      "detail": "Coverage not created: the guide's PV1 map puts PV1-20 (financial class) in a Coverage of its own, without the payor R4 requires (only IN1 gives one), so PV1-20 is not converted",
+      "location": {
+        "component": 0,
+        "field": 20,
+        "repetition": 1,
+        "segment": "PV1",
+        "segment_index": 2,
+        "subcomponent": 0
+      },
+      "name": "Financial Class",
+      "reason": "required_missing",
+      "technical": false,
+      "value": "T^Third Party Bill^HL70064"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 8,
+        "field": 13,
+        "repetition": 1,
+        "segment": "PV2",
+        "segment_index": 3,
+        "subcomponent": 1
+      },
+      "name": "Referral Source Code: Source Table",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "OrdOrg"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 8,
+        "field": 13,
+        "repetition": 1,
+        "segment": "PV2",
+        "segment_index": 3,
+        "subcomponent": 2
+      },
+      "name": "Referral Source Code: Source Table",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "3.4.5.6.7"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 8,
+        "field": 13,
+        "repetition": 1,
+        "segment": "PV2",
+        "segment_index": 3,
+        "subcomponent": 3
+      },
+      "name": "Referral Source Code: Source Table",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "ISO"
+    },
+    {
+      "detail": "'9' has no translation in the guide's NameType map",
+      "location": {
+        "component": 10,
+        "field": 13,
+        "repetition": 1,
+        "segment": "PV2",
+        "segment_index": 3,
+        "subcomponent": 0
+      },
+      "name": "Referral Source Code: Name Type Code",
+      "reason": "vocab_miss",
+      "technical": false,
+      "value": "9"
+    },
+    {
+      "detail": "'OrdFac' has no translation in the guide's IdentifierType map",
+      "location": {
+        "component": 13,
+        "field": 13,
+        "repetition": 1,
+        "segment": "PV2",
+        "segment_index": 3,
+        "subcomponent": 1
+      },
+      "name": "Referral Source Code: Identifier Type Code",
+      "reason": "vocab_miss",
+      "technical": false,
+      "value": "OrdFac"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 13,
+        "field": 13,
+        "repetition": 1,
+        "segment": "PV2",
+        "segment_index": 3,
+        "subcomponent": 2
+      },
+      "name": "Referral Source Code: Identifier Type Code",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "2.3.4.5.6"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 13,
+        "field": 13,
+        "repetition": 1,
+        "segment": "PV2",
+        "segment_index": 3,
+        "subcomponent": 3
+      },
+      "name": "Referral Source Code: Identifier Type Code",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "ISO"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 15,
+        "field": 13,
+        "repetition": 1,
+        "segment": "PV2",
+        "segment_index": 3,
+        "subcomponent": 0
+      },
+      "name": "Referral Source Code: Name Representation Code",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "G"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 16,
+        "field": 13,
+        "repetition": 1,
+        "segment": "PV2",
+        "segment_index": 3,
+        "subcomponent": 0
+      },
+      "name": "Referral Source Code: Name Context",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "20100101000000"
+    },
+    {
+      "detail": "'doctor' has no translation in the guide's NameAssemblyOrder map",
+      "location": {
+        "component": 18,
+        "field": 13,
+        "repetition": 1,
+        "segment": "PV2",
+        "segment_index": 3,
+        "subcomponent": 0
+      },
+      "name": "Referral Source Code: Name Assembly Order",
+      "reason": "vocab_miss",
+      "technical": false,
+      "value": "doctor"
+    },
+    {
+      "detail": "PV2[Encounter]:31: the guide maps it to an extension it does not define (extension?-publicityCode)",
+      "location": {
+        "component": 0,
+        "field": 21,
+        "repetition": 1,
+        "segment": "PV2",
+        "segment_index": 3,
+        "subcomponent": 0
+      },
+      "name": "Visit Publicity Code",
+      "reason": "ig_extension_undefined",
+      "technical": false,
+      "value": "F"
+    },
+    {
+      "detail": "PV2[Encounter]:32: Visit protection (Y/N) went through the yes/no concept map into Encounter.meta.security, a Coding: the security label became \"true\" or \"false\" in the special-values system, which labels nothing. Which confidentiality code a protected visit takes (R, V…) is the receiver's policy, not the guide's data.",
+      "location": {
+        "component": 0,
+        "field": 22,
+        "repetition": 1,
+        "segment": "PV2",
+        "segment_index": 3,
+        "subcomponent": 0
+      },
+      "name": "Visit Protection Indicator",
+      "reason": "dropped_by_quality",
+      "technical": false,
+      "value": "N"
+    },
+    {
+      "detail": "PV2[Encounter]:51: the guide maps it to an extension it does not define (extension?-admissionLevelOfCare)",
+      "location": {
+        "component": 0,
+        "field": 40,
+        "repetition": 1,
+        "segment": "PV2",
+        "segment_index": 3,
+        "subcomponent": 0
+      },
+      "name": "Admission Level of Care Code",
+      "reason": "ig_extension_undefined",
+      "technical": false,
+      "value": "AC^Acute^HL70432"
+    },
+    {
+      "detail": "ORC[ServiceRequest] applies only \"If a ServiceRequest needs to be created for the receiver.\"",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Order Control",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "RE"
+    },
+    {
+      "detail": "EI[Identifier-Extension]:5: the guide maps it to an extension it does not define (extension??-assigningauthority.nameSpaceID)",
+      "location": {
+        "component": 2,
+        "field": 2,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Placer Order Number: Namespace ID",
+      "reason": "ig_extension_undefined",
+      "technical": false,
+      "value": "OrdFac"
+    },
+    {
+      "detail": "EI[Identifier-Extension]:6: the guide maps it to an extension it does not define (extention??-assigningauthority.universalID)",
+      "location": {
+        "component": 3,
+        "field": 2,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Placer Order Number: Universal ID",
+      "reason": "ig_extension_undefined",
+      "technical": false,
+      "value": "2.3.4.4"
+    },
+    {
+      "detail": "EI[Identifier-Extension]:7: the guide maps it to an extension it does not define (extension??-assigningauthority.univeralIDType)",
+      "location": {
+        "component": 4,
+        "field": 2,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Placer Order Number: Universal ID Type",
+      "reason": "ig_extension_undefined",
+      "technical": false,
+      "value": "ISO"
+    },
+    {
+      "detail": "EI[Identifier-Extension]:5: the guide maps it to an extension it does not define (extension??-assigningauthority.nameSpaceID)",
+      "location": {
+        "component": 2,
+        "field": 3,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Filler Order Number: Namespace ID",
+      "reason": "ig_extension_undefined",
+      "technical": false,
+      "value": "LabFac"
+    },
+    {
+      "detail": "EI[Identifier-Extension]:6: the guide maps it to an extension it does not define (extention??-assigningauthority.universalID)",
+      "location": {
+        "component": 3,
+        "field": 3,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Filler Order Number: Universal ID",
+      "reason": "ig_extension_undefined",
+      "technical": false,
+      "value": "8.7.6.4"
+    },
+    {
+      "detail": "EI[Identifier-Extension]:7: the guide maps it to an extension it does not define (extension??-assigningauthority.univeralIDType)",
+      "location": {
+        "component": 4,
+        "field": 3,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Filler Order Number: Universal ID Type",
+      "reason": "ig_extension_undefined",
+      "technical": false,
+      "value": "ISO"
+    },
+    {
+      "detail": "ORC[ServiceRequest] applies only \"If a ServiceRequest needs to be created for the receiver.\"",
+      "location": {
+        "component": 3,
+        "field": 4,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Placer Group Number: Universal ID",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "2.3.4.4"
+    },
+    {
+      "detail": "ORC[ServiceRequest] applies only \"If a ServiceRequest needs to be created for the receiver.\"",
+      "location": {
+        "component": 4,
+        "field": 4,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Placer Group Number: Universal ID Type",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "ISO"
+    },
+    {
+      "detail": "ORC[ServiceRequest] applies only \"If a ServiceRequest needs to be created for the receiver.\"",
+      "location": {
+        "component": 0,
+        "field": 5,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Order Status",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "CM"
+    },
+    {
+      "detail": "ORC[ServiceRequest] applies only \"If a ServiceRequest needs to be created for the receiver.\"",
+      "location": {
+        "component": 0,
+        "field": 7,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Quantity/Timing",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "1^^^20150601^^R "
+    },
+    {
+      "detail": "ORC[DiagnosticReport]:20: the guide maps it to an extension it does not define (extension??-businessEvent)",
+      "location": {
+        "component": 0,
+        "field": 9,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Date/Time of Transaction",
+      "reason": "ig_extension_undefined",
+      "technical": false,
+      "value": "201506011608"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 10,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Entered By",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "1234567890^PhysicianAssistant^Will^John^III^Mr.^PA^&372526&L^L^^^NPI^^^^G^20140129^^FHL7"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 11,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Verified By",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "5742200012^Radon^Nicholas^^^^^^&372526&L^L^^^NPI"
+    },
+    {
+      "detail": "ORC[ServiceRequest] applies only \"If a ServiceRequest needs to be created for the receiver.\"",
+      "location": {
+        "component": 0,
+        "field": 12,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Ordering Provider",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "5742200012^Radon^Nicholas^^^^^^&372526&L^L^^^NPI"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 17,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Entering Organization",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "^^^^^^^^Emergency Department"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 20,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Advanced Beneficiary Notice Code",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "2^Patient has been informed of responsibility, and agrees to pay for service^HL70339"
+    },
+    {
+      "detail": "ORC[ServiceRequest] applies only \"If a ServiceRequest needs to be created for the receiver.\"",
+      "location": {
+        "component": 0,
+        "field": 21,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Ordering Facility Name",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "OrdFac^2.3.4.4^ISO"
+    },
+    {
+      "detail": "ORC[ServiceRequest] applies only \"If a ServiceRequest needs to be created for the receiver.\"",
+      "location": {
+        "component": 0,
+        "field": 22,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Ordering Facility Address",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "Emergency Lane&&911^First Floor^Ann Arbor^MI^99999^USA^S&Service Location&HL70190^^WA^9876^^20100612^^^^^^^Attn: ED Doc in Charge"
+    },
+    {
+      "detail": "ORC[ServiceRequest] applies only \"If a ServiceRequest needs to be created for the receiver.\"",
+      "location": {
+        "component": 0,
+        "field": 23,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Ordering Facility Phone Number",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "555-555-9110"
+    },
+    {
+      "detail": "ORC[ServiceRequest] applies only \"If a ServiceRequest needs to be created for the receiver.\"",
+      "location": {
+        "component": 0,
+        "field": 24,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Ordering Provider Address",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "Emergency Lane&&912^Medical Building I^Ann Arbor^MI^99999^USA^S&Service Location&HL70190^^WA^9876^^20100813^^^^^^^Attn: Office Manager"
+    },
+    {
+      "detail": "ORC[ServiceRequest] applies only \"If a ServiceRequest needs to be created for the receiver.\"",
+      "location": {
+        "component": 0,
+        "field": 29,
+        "repetition": 1,
+        "segment": "ORC",
+        "segment_index": 4,
+        "subcomponent": 0
+      },
+      "name": "Order Type",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "O^Outpatient Order^HL70482"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "OBR",
+        "segment_index": 5,
+        "subcomponent": 0
+      },
+      "name": "Set ID - OBR",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "1"
+    },
+    {
+      "detail": "OBR[DiagnosticReport]:5 maps it only \"If ORC-2 of the same ORC/OBR pair is not valued OR there is ORC segment in the current ORDER_OBSERVATION segment group\"",
+      "location": {
+        "component": 0,
+        "field": 2,
+        "repetition": 1,
+        "segment": "OBR",
+        "segment_index": 5,
+        "subcomponent": 0
+      },
+      "name": "Placer Order Number",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "ORD777888^OrdFac^2.3.4.4^ISO"
+    },
+    {
+      "detail": "OBR[DiagnosticReport]:8 maps it only \"If ORC-3 of the same ORC/OBR pair is not valued OR there is ORC segment in the current ORDER_OBSERVATION segment group\"",
+      "location": {
+        "component": 0,
+        "field": 3,
+        "repetition": 1,
+        "segment": "OBR",
+        "segment_index": 5,
+        "subcomponent": 0
+      },
+      "name": "Filler Order Number",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "LAB4432^LabFac^8.7.6.4^ISO"
+    },
+    {
+      "detail": "OBR[ServiceRequest] applies only \"If a ServiceRequest needs to be created for the receiver.\"",
+      "location": {
+        "component": 0,
+        "field": 5,
+        "repetition": 1,
+        "segment": "OBR",
+        "segment_index": 5,
+        "subcomponent": 0
+      },
+      "name": "Priority _ OBR",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "R"
+    },
+    {
+      "detail": "OBR[ServiceRequest] applies only \"If a ServiceRequest needs to be created for the receiver.\"",
+      "location": {
+        "component": 0,
+        "field": 6,
+        "repetition": 1,
+        "segment": "OBR",
+        "segment_index": 5,
+        "subcomponent": 0
+      },
+      "name": "Requested Date/Time",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "201506011608"
+    },
+    {
+      "detail": "OBR[ServiceRequest] applies only \"If a ServiceRequest needs to be created for the receiver.\"",
+      "location": {
+        "component": 0,
+        "field": 16,
+        "repetition": 1,
+        "segment": "OBR",
+        "segment_index": 5,
+        "subcomponent": 0
+      },
+      "name": "Ordering Provider",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "5742200012^Radon^Nicholas^^^^^^&372526&L^L^^^NPI"
+    },
+    {
+      "detail": "OBR[ServiceRequest] applies only \"If a ServiceRequest needs to be created for the receiver.\"",
+      "location": {
+        "component": 0,
+        "field": 17,
+        "repetition": 1,
+        "segment": "OBR",
+        "segment_index": 5,
+        "subcomponent": 0
+      },
+      "name": "Order Callback Phone Number",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "^WPN^PH^^1^555^5559908^34"
+    },
+    {
+      "detail": "OBR[ServiceRequest] applies only \"If a ServiceRequest needs to be created for the receiver.\"",
+      "location": {
+        "component": 0,
+        "field": 27,
+        "repetition": 1,
+        "segment": "OBR",
+        "segment_index": 5,
+        "subcomponent": 0
+      },
+      "name": "Quantity/Timing",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "1^^^20150601^^R"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 28,
+        "repetition": 1,
+        "segment": "OBR",
+        "segment_index": 5,
+        "subcomponent": 0
+      },
+      "name": "Result Copies To",
+      "reason": "field_not_mapped_by_ig",
+      "technical": false,
+      "value": "10092000194^Hamlin^Pafford^^^^^^&372526&L^L^^^NPI"
+    },
+    {
+      "detail": "the guide maps nothing from the NTE in the ORDER_OBSERVATION group",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "NTE",
+        "segment_index": 6,
+        "subcomponent": 0
+      },
+      "name": "Set ID - NTE",
+      "reason": "segment_not_in_map",
+      "technical": true,
+      "value": "1"
+    },
+    {
+      "detail": "the guide maps nothing from the NTE in the ORDER_OBSERVATION group",
+      "location": {
+        "component": 0,
+        "field": 3,
+        "repetition": 1,
+        "segment": "NTE",
+        "segment_index": 6,
+        "subcomponent": 0
+      },
+      "name": "Comment",
+      "reason": "segment_not_in_map",
+      "technical": false,
+      "value": "Allergy test interpretations are subjective."
+    },
+    {
+      "detail": "the guide maps nothing from the NTE in the ORDER_OBSERVATION group",
+      "location": {
+        "component": 0,
+        "field": 4,
+        "repetition": 1,
+        "segment": "NTE",
+        "segment_index": 6,
+        "subcomponent": 0
+      },
+      "name": "Comment Type",
+      "reason": "segment_not_in_map",
+      "technical": false,
+      "value": "RE"
+    },
+    {
+      "detail": "the guide maps nothing from the NTE in the ORDER_OBSERVATION group",
+      "location": {
+        "component": 0,
+        "field": 5,
+        "repetition": 1,
+        "segment": "NTE",
+        "segment_index": 6,
+        "subcomponent": 0
+      },
+      "reason": "segment_not_in_map",
+      "technical": false,
+      "value": "8945432^Gonzalez^Maria^^^^^^&372526&L^L^^^NPI"
+    },
+    {
+      "detail": "the guide maps nothing from the NTE in the ORDER_OBSERVATION group",
+      "location": {
+        "component": 0,
+        "field": 6,
+        "repetition": 1,
+        "segment": "NTE",
+        "segment_index": 6,
+        "subcomponent": 0
+      },
+      "reason": "segment_not_in_map",
+      "technical": false,
+      "value": "201506011810"
+    },
+    {
+      "detail": "PRT[PractitionerRole] applies only if PRT-4.1 IN (\"ARI\", \"TN\", \"TR\") AND PRT-4.3 IN (\"HL70443\", \"HL70912\")",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "PRT",
+        "segment_index": 7,
+        "subcomponent": 0
+      },
+      "reason": "condition_false",
+      "technical": false,
+      "value": "1^^372520^L"
+    },
+    {
+      "detail": "PRT[PractitionerRole] applies only if PRT-4.1 IN (\"ARI\", \"TN\", \"TR\") AND PRT-4.3 IN (\"HL70443\", \"HL70912\")",
+      "location": {
+        "component": 0,
+        "field": 2,
+        "repetition": 1,
+        "segment": "PRT",
+        "segment_index": 7,
+        "subcomponent": 0
+      },
+      "reason": "condition_false",
+      "technical": false,
+      "value": "AD"
+    },
+    {
+      "detail": "PRT[PractitionerRole] applies only if PRT-4.1 IN (\"ARI\", \"TN\", \"TR\") AND PRT-4.3 IN (\"HL70443\", \"HL70912\")",
+      "location": {
+        "component": 0,
+        "field": 4,
+        "repetition": 1,
+        "segment": "PRT",
+        "segment_index": 7,
+        "subcomponent": 0
+      },
+      "reason": "condition_false",
+      "technical": false,
+      "value": "RCT^Result Copies To^HL70912^^^^^^Send blind carbon copies to"
+    },
+    {
+      "detail": "PRT[PractitionerRole] applies only if PRT-4.1 IN (\"ARI\", \"TN\", \"TR\") AND PRT-4.3 IN (\"HL70443\", \"HL70912\")",
+      "location": {
+        "component": 0,
+        "field": 5,
+        "repetition": 1,
+        "segment": "PRT",
+        "segment_index": 7,
+        "subcomponent": 0
+      },
+      "reason": "condition_false",
+      "technical": false,
+      "value": "10092000194^Hamlin^Pafford^^^^^^&372526&L^L^^^NPI"
+    },
+    {
+      "detail": "PRT[PractitionerRole] applies only if PRT-4.1 IN (\"ARI\", \"TN\", \"TR\") AND PRT-4.3 IN (\"HL70443\", \"HL70912\")",
+      "location": {
+        "component": 0,
+        "field": 15,
+        "repetition": 1,
+        "segment": "PRT",
+        "segment_index": 7,
+        "subcomponent": 0
+      },
+      "reason": "condition_false",
+      "technical": false,
+      "value": "^^FX^^^323^5555555"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "OBX",
+        "segment_index": 8,
+        "subcomponent": 0
+      },
+      "name": "Set ID - OBX",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "1"
+    },
+    {
+      "detail": "OBX[Observation]:7: the guide's row cannot be used (typemismatch: $this with OG[Extension-Subidentifier], which does not make a resource)",
+      "location": {
+        "component": 0,
+        "field": 4,
+        "repetition": 1,
+        "segment": "OBX",
+        "segment_index": 8,
+        "subcomponent": 0
+      },
+      "name": "Observation Sub-ID",
+      "reason": "dropped_by_quality",
+      "technical": false,
+      "value": "1"
+    },
+    {
+      "detail": "XCN[Practitioner]:13 maps it only \"If system\"",
+      "location": {
+        "component": 9,
+        "field": 16,
+        "repetition": 1,
+        "segment": "OBX",
+        "segment_index": 8,
+        "subcomponent": 4
+      },
+      "name": "Responsible Observer: Assigning Authority",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "ISO"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "OBX",
+        "segment_index": 9,
+        "subcomponent": 0
+      },
+      "name": "Set ID - OBX",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "2"
+    },
+    {
+      "detail": "OBX[Observation]:7: the guide's row cannot be used (typemismatch: $this with OG[Extension-Subidentifier], which does not make a resource)",
+      "location": {
+        "component": 0,
+        "field": 4,
+        "repetition": 1,
+        "segment": "OBX",
+        "segment_index": 9,
+        "subcomponent": 0
+      },
+      "name": "Observation Sub-ID",
+      "reason": "dropped_by_quality",
+      "technical": false,
+      "value": "2"
+    },
+    {
+      "detail": "XCN[Practitioner]:13 maps it only \"If system\"",
+      "location": {
+        "component": 9,
+        "field": 16,
+        "repetition": 1,
+        "segment": "OBX",
+        "segment_index": 9,
+        "subcomponent": 4
+      },
+      "name": "Responsible Observer: Assigning Authority",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "ISO"
+    },
+    {
+      "detail": "the guide maps nothing from it",
+      "location": {
+        "component": 0,
+        "field": 1,
+        "repetition": 1,
+        "segment": "OBX",
+        "segment_index": 10,
+        "subcomponent": 0
+      },
+      "name": "Set ID - OBX",
+      "reason": "field_not_mapped_by_ig",
+      "technical": true,
+      "value": "3"
+    },
+    {
+      "detail": "OBX[Observation]:7: the guide's row cannot be used (typemismatch: $this with OG[Extension-Subidentifier], which does not make a resource)",
+      "location": {
+        "component": 0,
+        "field": 4,
+        "repetition": 1,
+        "segment": "OBX",
+        "segment_index": 10,
+        "subcomponent": 0
+      },
+      "name": "Observation Sub-ID",
+      "reason": "dropped_by_quality",
+      "technical": false,
+      "value": "3"
+    },
+    {
+      "detail": "'<0.10' is not a code of http://hl7.org/fhir/ValueSet/quantity-comparator|4.0.1, which FHIR requires here",
+      "location": {
+        "component": 0,
+        "field": 5,
+        "repetition": 1,
+        "segment": "OBX",
+        "segment_index": 10,
+        "subcomponent": 0
+      },
+      "name": "Observation Value",
+      "reason": "invalid_value",
+      "technical": false,
+      "value": "<0.10"
+    },
+    {
+      "detail": "a quantity without its value",
+      "location": {
+        "component": 0,
+        "field": 6,
+        "repetition": 1,
+        "segment": "OBX",
+        "segment_index": 10,
+        "subcomponent": 0
+      },
+      "name": "Units",
+      "reason": "required_missing",
+      "technical": false,
+      "value": "kU/L"
+    },
+    {
+      "detail": "XCN[Practitioner]:13 maps it only \"If system\"",
+      "location": {
+        "component": 9,
+        "field": 16,
+        "repetition": 1,
+        "segment": "OBX",
+        "segment_index": 10,
+        "subcomponent": 4
+      },
+      "name": "Responsible Observer: Assigning Authority",
+      "reason": "narrative_policy_off",
+      "technical": false,
+      "value": "ISO"
+    }
+  ],
+  "notes": [
+    {
+      "code": "coding_system_unknown",
+      "location": {
+        "component": 3,
+        "field": 15,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "message": "The coding system 'ISO639' has no known FHIR URI; codes from it are written without a system",
+      "params": {
+        "system": "ISO639"
+      },
+      "severity": "info"
+    },
+    {
+      "code": "coding_system_unknown",
+      "location": {
+        "component": 2,
+        "field": 20,
+        "repetition": 1,
+        "segment": "PID",
+        "segment_index": 1,
+        "subcomponent": 0
+      },
+      "message": "The coding system 'MI' has no known FHIR URI; codes from it are written without a system",
+      "params": {
+        "system": "MI"
+      },
+      "severity": "info"
+    },
+    {
+      "code": "resource_dropped",
+      "location": {
+        "component": 0,
+        "field": 0,
+        "repetition": 0,
+        "segment": "PV1",
+        "segment_index": 2,
+        "subcomponent": 0
+      },
+      "message": "Coverage not created: the guide's PV1 map puts PV1-20 (financial class) in a Coverage of its own, without the payor R4 requires (only IN1 gives one), so PV1-20 is not converted",
+      "params": {
+        "element": "payor",
+        "resource": "Coverage",
+        "why": "the guide's PV1 map puts PV1-20 (financial class) in a Coverage of its own, without the payor R4 requires (only IN1 gives one), so PV1-20 is not converted"
+      },
+      "severity": "info"
+    }
+  ],
+  "stats": {
+    "deduplicated": 14,
+    "entries": 26,
+    "resources": {
+      "Device": 2,
+      "DiagnosticReport": 1,
+      "Encounter": 1,
+      "Location": 3,
+      "MessageHeader": 1,
+      "Observation": 3,
+      "Organization": 7,
+      "Patient": 1,
+      "Practitioner": 3,
+      "PractitionerRole": 1,
+      "Provenance": 2,
+      "Specimen": 1
+    },
+    "segments": 11
+  },
+  "version": "2.5.1"
+}

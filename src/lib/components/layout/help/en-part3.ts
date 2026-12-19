@@ -94,6 +94,16 @@ whose first non-whitespace character is <code>{</code> and that contains
 <code>"resourceType"</code>. The tree switches to a FHIR-specific view
 showing the resource hierarchy as JSON paths.</p>
 
+<p>Other JSON (an array, or an object without <code>"resourceType"</code>)
+is reported as not a FHIR resource; JSON that does not parse is reported
+with the line and column where it breaks. A text that starts with <code>{</code> or
+<code>[</code> is read as HL7 v2 only when it holds a message header outside
+quoted strings: an interface engine's log whose lines start with a time
+stamp in brackets or braces (<code>[2026/03/02 08:00:07] …</code>) is read
+like any other engine log, while a resource that holds a message pasted
+into a string stays JSON, even when its backslash or its line breaks are
+not escaped.</p>
+
 <h3>Supported formats</h3>
 <ul>
 	<li><strong>JSON</strong> - Patient, Observation, Bundle, DiagnosticReport,
@@ -168,7 +178,23 @@ around seventy functions.</p>
 		(<code>4 'g' = 4000 'mg'</code>); <code>lowBoundary()</code>,
 		<code>highBoundary()</code> and <code>precision()</code> give the
 		range a date or decimal stands for and the precision it is written
-		with</li>
+		with. Decimals keep the digits they are written with, through
+		arithmetic, <code>round()</code> and <code>toDecimal()</code> too
+		(<code>6.30 + 1.00</code> is <code>7.30</code>), and the results
+		show them that way. A quotient keeps every digit when it ends
+		(<code>0.3 / 0.1</code> is <code>3.0</code>, <code>6.30 / 2</code>
+		is <code>3.15</code>), and so does a quantity converted to another
+		unit (<code>500 'g'</code> is <code>0.500 'kg'</code>). One that
+		never ends, such as <code>1 / 3</code> or minutes in hours, is
+		rounded as floating point rounds it, to about 16 digits, and is
+		empty when a value has more digits than that. For a decimal that a resource writes with an
+		exponent, a case the specification leaves open,
+		<code>toString()</code> writes the value without the exponent and
+		<code>precision()</code> counts the digits after the point of that
+		form: <code>9.5e2</code> gives <code>950</code> and 0,
+		<code>1.5E-3</code> gives <code>0.0015</code> and 4. Its boundaries
+		still follow the digits written: those of <code>9.5e2</code> are 945
+		and 955</li>
 	<li><strong>FHIR extras:</strong> <code>extension(url)</code>,
 		<code>hasValue()</code>, and <code>resolve()</code>, which follows
 		a Reference to a contained or bundled resource</li>
@@ -218,6 +244,18 @@ replaces the built-in ones, a newer version outranks them.</p>
 no single file in it over 64 MB. A folder, a pipe or a device chosen as a
 package is refused at once, and so is an archive past these limits, with
 a message that says which.</p>
+<p>What BridgeLab keeps from a package, its distilled index, is read at
+every start and stays in memory, so it has limits of its own: at most
+32 MB, 50,000 definitions and 500,000 items (elements, their types and
+reference targets, and the parts of fixed values and patterns), no URL,
+name, path or code over 4 KB, and no fixed value or pattern over 64 KB. A
+short description or a package title over 4 KB is cut instead, at install
+and when a distilled file is loaded. Published packages stay far below:
+the largest, such as the R5 core and the cross-version extensions, keep
+under 6 MB and 75,000 items. A package past a limit is not installed, with
+a message that says which. A distilled file in the packages folder past
+one (put there by hand, or installed by an earlier version) is not loaded,
+nor read further than the limit it passes, and the dialog names it.</p>
 <p>Every FHIR validation checks, against the built-in core and whatever
 is installed on top:</p>
 <ul>
@@ -303,6 +341,165 @@ minimal Patient, a blood-pressure Observation with components, and a
 transaction Bundle whose entries reference each other via
 <code>urn:uuid</code> — open it and try the Bundle visualizer's graph
 view.</p>
+`,
+};
+
+export const v2FhirSection: ManualSection = {
+	id: 'v2-fhir',
+	heading: 'HL7 v2 to FHIR R4 Conversion',
+	body: `
+<p><strong>Tools → Convert to FHIR R4…</strong>
+(<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>) turns the HL7 v2 message in
+the editor into a FHIR R4 <code>Bundle</code>, in a new tab named after the
+message (<em>ORU^R01 → FHIR</em>). The message itself is left as it is. The
+new tab is an ordinary FHIR tab: it is validated at once, as F6 does (the
+built-in R4 core, the packages you installed, your FHIR rules), and the
+<strong>Conversion</strong> panel opens beside the Validation panel.</p>
+
+<h3>Where the mappings come from</h3>
+<p>BridgeLab follows the mappings of the HL7 <em>Version 2 to FHIR</em>
+implementation guide, version 1.0.0 (package
+<code>hl7.fhir.uv.v2mappings</code>, HL7 International). Its tables are built
+into BridgeLab, compiled ahead of time and corrected where they cannot be
+used as published. <code>THIRD-PARTY-NOTICES.md</code> names the source, its
+licences (CC0-1.0 for the content, Apache-2.0 for the repository) and what
+was changed. The output is base FHIR R4 (4.0.1).</p>
+
+<h3>Supported messages</h3>
+<ul>
+	<li><strong>ADT</strong>: the structures ADT_A01, ADT_A02, ADT_A05,
+		ADT_A06, ADT_A09, ADT_A11 and ADT_A17, and the events that use them
+		(A04, A08, A13, A14, A28, A31, A07, A10…). The guide has no map for
+		ADT^A03: it is converted with the A01 map, and the report says
+		so.</li>
+	<li><strong>ORU^R01</strong>: laboratory results (not the microbiology
+		variant).</li>
+</ul>
+<p>Any other message is refused, with the list of the messages that can
+be converted. Fields are read by position: the guide maps v2.9 and keeps
+the older fields, so messages from v2.3 on convert; an older or newer
+version converts too, with a note.</p>
+
+<h3>Which message</h3>
+<p>In a text of several messages, the one the cursor is in: the one the
+status bar names (<em>Message 3 of 12</em>). With the cursor before the
+first message (on the header lines of a batch) it is the first, after the
+last (on the empty line a paste leaves) the last. With the cursor on a line
+between two messages nothing is converted, and BridgeLab says so. In a text
+read one message at a time (a log, a file over 16 MB) it is the current
+message. Batch envelopes, log lines and MLLP bytes are never part of it.
+The Conversion panel then says <em>converted message 3 of 12</em>.</p>
+
+<h3>The Conversion panel</h3>
+<p>The header shows the map and the guide's version (<em>ORU_R01 · IG
+v2-to-FHIR 1.0.0</em>), a fallback such as A03 with the A01 map, the
+resources made, and the validation's errors and warnings; a click opens the
+Validation panel. Info findings are not counted there: every converted
+Bundle has one, for its missing <code>meta</code>. The buttons open the
+Bundle visualizer, copy the report as text and export it as JSON.</p>
+<p>The list says what the Bundle does not hold, and why: <em>PID-18 ·
+Patient Account Number · the guide does not map it</em>, with the value as
+the message has it, and the notes of the conversion. Group it by segment or
+by reason, and show or hide the values not converted, the warnings and the
+notes. The technical values nobody expects in FHIR (Set IDs, MSH-1, MSH-2)
+are hidden until you tick <em>Show technical values</em>. A long report is
+drawn a page at a time.</p>
+<p>A click on a row selects its field in the message, in the editor and
+in the tree, as a click in the tree does. In a text read whole, the tree
+reads the header line of a message that starts with log text, and every
+line of one that declares delimiters of its own, with the first message's
+rules: the field is then
+selected in the editor, and its segment in the tree. Once the message's tab is closed,
+or its text has changed since the conversion, the rows say so instead:
+convert the message again to follow them. <strong>View →
+Conversion</strong> brings the panel back after you close it.</p>
+<p>The panel belongs to the converted tab while the app is open: after a
+restart the tab is an ordinary FHIR tab, without the report.</p>
+
+<h3>Options</h3>
+<p><strong>Settings → FHIR conversion</strong>:</p>
+<ul>
+	<li><strong>Bundle type</strong>: <em>message</em> (as the guide maps
+		MSH; MessageHeader first), <em>collection</em>, or
+		<em>transaction</em> (every entry a POST).</li>
+	<li><strong>Times without an offset</strong>: a v2 time without a time
+		zone takes MSH-7's; when MSH-7 has none either, this computer's time
+		zone (shown with its offset now) or a fixed offset you choose. The
+		report says when it was used.</li>
+	<li><strong>The same ids for the same message</strong> (on): ids derived
+		from the message, so converting it again gives the same ids (with the
+		Provenance on, the time the conversion is recorded still differs);
+		off, new random ids every time.</li>
+	<li><strong>Include the Provenance resources</strong> (on) the guide makes
+		from MSH and EVN, and the one that records the conversion.</li>
+	<li><strong>Create a ServiceRequest for results</strong> (off): the guide
+		creates one for an ORU only "if a ServiceRequest needs to be created
+		for the receiver". It carries the ordering provider (ORC-12, OBR-16),
+		which goes nowhere else.</li>
+	<li><strong>Diagnoses (DG1)</strong>: Conditions of the patient (the
+		default), diagnoses of the Encounter, or of an EpisodeOfCare.</li>
+	<li><strong>Include the original message in the Provenance</strong>
+		(off), base64-encoded, as a document the Provenance points at: only
+		with the Provenance resources. See <em>Privacy</em>.</li>
+</ul>
+
+<h3>What BridgeLab decides</h3>
+<p>Where the guide leaves a choice to the implementer, or its data cannot
+be followed as written, BridgeLab decides, and the report says so:</p>
+<ul>
+	<li>Ids are derived from the message (see <em>Options</em>). Every
+		reference to an entry is its <code>urn:uuid:</code> full URL, and
+		none points at an entry that is not there; the Provenance resources
+		name the Bundle itself by its identifier (MSH-10).</li>
+	<li>Rows the guide applies only in a case described in words are
+		decided by BridgeLab: some follow the options above (where a DG1
+		goes, the ServiceRequest of an ORU…), some always apply (AL1-4 as
+		the severity of the reaction, PID-19 as a US Social Security
+		number…), some when a condition holds (OBR-2 and OBR-3 identify the
+		report when ORC-2 and ORC-3 are empty; an assigning authority named
+		by an OID, a UUID or a URI is a system, otherwise an organization),
+		and the rest are left off. The values a row left off would have
+		taken are listed with the reason.</li>
+	<li>An element R4 requires and the message does not give gets a value
+		with a warning when one fits: a status the message does not give is
+		<code>unknown</code>, or <code>active</code> for a Coverage or an
+		EpisodeOfCare (a record sent in a message is in force), and an
+		Encounter without a class gets the "unknown" class. OBX-11 codes the
+		guide gives no status for get the closest one: R and S are
+		<code>preliminary</code>, I is <code>registered</code>. A resource
+		that cannot be completed is not created, and the report names the
+		element it lacked.</li>
+	<li>ADT^A03 is converted with the A01 map.</li>
+	<li>The text lines of one OBX (ST, TX, FT repeated) make one value,
+		joined by line breaks.</li>
+	<li>Identical entities (an Organization, a Practitioner, a Location named
+		twice) become one entry.</li>
+</ul>
+
+<h3>Limits</h3>
+<ul>
+	<li>The output is base FHIR R4 as the guide maps it: no national or
+		local profile (US Core, the Italian profiles…) is applied.</li>
+	<li>Validation checks the structure against R4; codes are not checked
+		against their value sets. Pass Bundles that matter through the
+		official HL7 validator as well.</li>
+	<li>One message at a time, from HL7 v2 to FHIR only.</li>
+</ul>
+
+<h3>Privacy</h3>
+<p>Everything happens on this computer. The report shows the message's
+values, patient data included: Copy report and Export report JSON put them
+on the clipboard and in the file you choose. With the Provenance
+resources on, <em>Include the original message</em> puts the whole message
+into the Bundle, every piece of patient data in it, also what the Bundle
+otherwise leaves out. With usage
+statistics on, BridgeLab counts conversions, and sends nothing of the
+message.</p>
+
+<h3>Edition</h3>
+<p>The conversion in the app is part of BridgeLab Pro, and of the trial;
+Community shows how to upgrade. <code>bridgelab-cli convert</code> on the
+command line is free.</p>
 `,
 };
 
@@ -448,6 +645,8 @@ hospitals.</p>
 		<td>—</td><td>✓</td><td>✓</td></tr>
 	<tr><td>FHIRPath Evaluator + Bundle Visualizer</td>
 		<td>—</td><td>✓</td><td>✓</td></tr>
+	<tr><td>HL7 v2 → FHIR R4 conversion</td>
+		<td>—</td><td>✓</td><td>✓</td></tr>
 	<tr><td>Saved test cases</td>
 		<td>10</td><td>Unlimited</td><td>Unlimited</td></tr>
 	<tr><td>SOAP + priority support</td>
@@ -456,7 +655,7 @@ hospitals.</p>
 
 <p class="note">The table is about the desktop app. The free
 <code>bridgelab-cli</code> reads no licence: its <code>anonymize</code>,
-<code>batch</code>, <code>to-json</code>, <code>fhirpath</code> and
+<code>batch</code>, <code>convert</code>, <code>to-json</code>, <code>fhirpath</code> and
 FHIR package checks work in every edition; only its XSD export is limited
 to the Community set, and it applies the 3-pack plugin cap.</p>
 
@@ -628,6 +827,10 @@ key combination, confirm with OK.</p>
 	<tr><td><kbd>Ctrl</kbd>+<kbd>J</kbd></td><td>Validation panel</td></tr>
 	<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd></td><td>Segment grid</td></tr>
 	<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td><td>Interpretation panel</td></tr>
+	<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd></td><td>Message list</td></tr>
+	<tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>PgDn</kbd></td><td>Next message</td></tr>
+	<tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>PgUp</kbd></td><td>Previous message</td></tr>
+	<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></td><td>Convert to FHIR R4</td></tr>
 	<tr><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td><td>Settings</td></tr>
 	<tr><td><kbd>F1</kbd></td><td>This user manual, in its own window: F1 again brings it to the front, and closing the main window closes it too</td></tr>
 	<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></td><td>Editor command palette (all of Monaco's commands: go to line, fold, change case, sort lines…; also in the editor's context menu)</td></tr>
@@ -649,7 +852,11 @@ rebound. A shortcut needs <kbd>Ctrl</kbd> or <kbd>Alt</kbd>, or is one
 of <kbd>F2</kbd>-<kbd>F12</kbd>: a plain letter would fire while you
 type (on macOS <kbd>⌘</kbd> or <kbd>⌃</kbd>, since <kbd>⌥</kbd> with a
 letter types a character). While a dialog is open, the shortcuts wait
-until it is closed; <kbd>F1</kbd> still works. <kbd>F1</kbd> always opens this manual, or brings it to the front. <em>Re-parse message</em>
+until it is closed; <kbd>F1</kbd> still works. A dialog takes the
+keyboard as it opens, also one opened from the editor: what you type,
+<kbd>Tab</kbd> and <kbd>Enter</kbd> go to the dialog, never to the
+message behind it, and <kbd>Esc</kbd> closes it; the editor then has the
+keyboard back, with the caret where it was. <kbd>F1</kbd> always opens this manual, or brings it to the front. <em>Re-parse message</em>
 has no default key; give it one if you want one.</p>
 
 <h3>Reset</h3>

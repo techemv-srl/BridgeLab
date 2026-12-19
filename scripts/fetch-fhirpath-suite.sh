@@ -20,9 +20,16 @@
 set -euo pipefail
 
 DEST="${1:-.fhirpath-suite}"
-TESTS_URL="https://raw.githubusercontent.com/FHIR/fhir-test-cases/master/r4/fhirpath/tests-fhir-r4.xml"
+
+# The suite keeps growing, so it is fetched at a fixed commit of
+# fhir-test-cases. The figures in README.md, ROADMAP.md and the landing
+# page (docs/site/index.html), and the baseline in
+# src-tauri/tests/fhirpath_suite.rs with the breakdown above it, are
+# measured on this commit: when moving it, update them together.
+SUITE_COMMIT="1fa81d21d8ce2fac07a906a1cf406a3c9bf59507"
+TESTS_URL="https://raw.githubusercontent.com/FHIR/fhir-test-cases/$SUITE_COMMIT/r4/fhirpath/tests-fhir-r4.xml"
 SPEC_BASE="https://hl7.org/fhir/R4"
-TEST_CASES_BASE="https://raw.githubusercontent.com/FHIR/fhir-test-cases/master/r5"
+TEST_CASES_BASE="https://raw.githubusercontent.com/FHIR/fhir-test-cases/$SUITE_COMMIT/r5"
 
 # Input resources the suite references, in the JSON encoding this engine
 # evaluates. Ones the specification does not publish as JSON are skipped;

@@ -4,7 +4,15 @@ import {
 	expectedSegmentsKey,
 	fieldAtColumn,
 	fieldRange,
+	focusFrame,
+	frameFieldAt,
+	frameFieldRange,
+	frameInsertionLine,
+	frameLineOfSegment,
+	frameSegmentOfLine,
+	frameSeparators,
 	insertionLine,
+	lineAt,
 	lineOfSegment,
 	placeAbsentSegments,
 	segmentLineIndexes,
@@ -12,6 +20,7 @@ import {
 	segmentSkeleton,
 	separatorsOf,
 	splitLines,
+	wholeTextFrame,
 } from './segment-lines';
 
 const MSH = 'MSH|^~\\&|SEND|FAC|RECV|FAC|20240101120000||ADT^A01|MSG1|P|2.5';
@@ -140,5 +149,83 @@ describe('expectedSegmentsKey', () => {
 		expect(expectedSegmentsKey('', '2.5', msh('^~\\&'))).toBe('');
 		expect(expectedSegmentsKey('ADT^A01', '', msh('^~\\&'))).toBe('');
 		expect(expectedSegmentsKey('ADT^A01', '2.5', undefined)).toBe('ADT^A01|2.5|');
+	});
+});
+
+describe('the frame of a message', () => {
+	// An engine log: the second message starts after a prefix on its line,
+	// declares '#' as its component separator, and has a blank line inside.
+	const PREFIX = '2026-03-02 10:15:04,010 INFO  Received: ';
+	const LOG = [
+		'2026-03-02 10:15:01,224 INFO  Received:',
+		MSH,
+		'PID|1||123^^^H^MR||ROSSI^MARIO',
+		`${PREFIX}MSH|#~\\&|A|B|C|D|20260302||ORU#R01|9002|P|2.5`,
+		'PID|1||456#7#8#H#MR||BIANCHI#ANNA',
+		'',
+		'OBX|1|NM|718-7#Hemoglobin#LN||13.2',
+		'done',
+	].join('\n');
+	const lines = splitLines(LOG);
+	// What the backend says of the second message (ParseResult.focus).
+	const second = focusFrame({ line: 3, last_line: 6, col: PREFIX.length, segment_lines: [0, 1, 3] });
+
+	it('maps the segments of the whole text as the line helpers do', () => {
+		const text = `\r\n${MSH}\n\nEVN|A01\n  \nPID|1||1\n`;
+		const whole = wholeTextFrame(splitLines(text));
+		for (let seg = 0; seg < 4; seg++) expect(frameLineOfSegment(whole, seg)).toBe(lineOfSegment(splitLines(text), seg));
+		for (let line = 0; line < 7; line++) expect(frameSegmentOfLine(whole, line)).toBe(segmentOfLine(splitLines(text), line));
+		const first = frameLineOfSegment(whole, 0)!;
+		expect(frameSeparators(whole, splitLines(text)[first])).toEqual(separatorsOf(splitLines(text)));
+	});
+
+	it('places a message of several on its lines, past blank lines', () => {
+		expect([0, 1, 2, 3].map((seg) => frameLineOfSegment(second, seg))).toEqual([3, 4, 6, null]);
+		expect([2, 3, 4, 5, 6, 7].map((line) => frameSegmentOfLine(second, line))).toEqual([null, 0, 1, null, 2, null]);
+	});
+
+	it('reads its separators past the log prefix', () => {
+		expect(frameSeparators(second, lines[3]).component).toBe('#');
+	});
+
+	it('selects a field of its MSH after the log prefix, and of its other segments as usual', () => {
+		const seps = frameSeparators(second, lines[3]);
+		// MSH-9.1 of the second message: ORU.
+		const msh9 = frameFieldRange(second, 0, lines[3], { field: 9, repetition: null, component: 1 }, seps);
+		expect(lines[3].substr(msh9.column - 1, msh9.length)).toBe('ORU');
+		// The whole MSH segment, not the prefix.
+		const msh = frameFieldRange(second, 0, lines[3], { field: 0, repetition: null, component: null }, seps);
+		expect(msh.column).toBe(PREFIX.length + 1);
+		expect(lines[3].slice(msh.column - 1, msh.column - 1 + msh.length)).toBe(lines[3].slice(PREFIX.length));
+		const pid5 = frameFieldRange(second, 1, lines[4], { field: 5, repetition: null, component: 2 }, seps);
+		expect(lines[4].substr(pid5.column - 1, pid5.length)).toBe('ANNA');
+	});
+
+	it('finds the field under the caret on its MSH line, counting from the header', () => {
+		const seps = frameSeparators(second, lines[3]);
+		const at = lines[3].indexOf('9002') + 2; // 1-based column inside MSH-10
+		expect(frameFieldAt(second, 0, lines[3], at, seps)).toEqual({ field: 10, repetition: null, component: null });
+		expect(frameFieldAt(second, 0, lines[3], PREFIX.length + 1, seps)?.field).toBe(0);
+		// The same line read whole would count the prefix's words as the segment type.
+		expect(fieldAtColumn(lines[3], at, seps, true)?.field).not.toBe(10);
+	});
+
+	it('puts a new segment among its own segments, never into the next message', () => {
+		expect(frameInsertionLine(second, 1, 'NTE', lines.length, false)).toBe(5);
+		expect(frameInsertionLine(second, null, 'EVN', lines.length, false)).toBe(4);
+		// Past its last segment: after the message, before the text that follows.
+		expect(frameInsertionLine(second, 9, 'ZZZ', lines.length, false)).toBe(7);
+		// The whole text: past the end, as before.
+		expect(frameInsertionLine(wholeTextFrame(lines), 99, 'ZZZ', lines.length, false)).toBe(lines.length);
+	});
+});
+
+describe('lineAt', () => {
+	it('finds a line as the editor numbers them, without splitting the text', () => {
+		const text = '\uFEFFMSH|a\r\nPID|1\rOBX|1\n\nNTE|1';
+		expect([0, 1, 2, 3, 4].map((n) => lineAt(text, n))).toEqual(['MSH|a', 'PID|1', 'OBX|1', '', 'NTE|1']);
+		expect(lineAt(text, 9)).toBe('');
+		const lines = splitLines(text);
+		for (let n = 1; n < lines.length; n++) expect(lineAt(text, n)).toBe(lines[n]);
 	});
 });

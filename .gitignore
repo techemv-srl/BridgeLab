@@ -24,3 +24,6 @@ junit*.xml
 docs/BridgeLab-User-Manual-*.docx
 .fhirpath-suite/
 .fhir-packages/
+# The HL7 v2-to-FHIR mapping CSVs: fetched by scripts/fetch-v2-to-fhir.sh,
+# compiled into src-tauri/resources/v2-to-fhir/.
+.v2-to-fhir/

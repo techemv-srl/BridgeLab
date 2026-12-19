@@ -17,7 +17,7 @@ ${mockupValidation}
 	<li><strong>Estructurales:</strong> el primer segmento debe ser MSH;
 		los códigos de segmento deben tener 3 caracteres alfanuméricos;
 		se señala un segundo MSH (dos mensajes en un mismo texto)
-		(STRUCT-004). Un código de más de tres caracteres (<code>PIDX</code>)
+		(STRUCT-004; en un texto leído mensaje a mensaje F6 valida el mensaje actual, ver <em>La lista de mensajes</em>). Un código de más de tres caracteres (<code>PIDX</code>)
 		se informa, nunca se lee como <code>PID</code>; un archivo por lotes
 		puede empezar con FHS/BHS antes del MSH.</li>
 	<li><strong>Cabecera MSH:</strong> MSH-9 (tipo de mensaje), MSH-10
@@ -149,10 +149,12 @@ ${mockupCommunication}
 	<li>El ACK aparece en el área de resultados con el tiempo de ida y
 		vuelta. <em>Accept</em> (AA), <em>Error</em> (AE) y <em>Reject</em>
 		(AR) se muestran todos con el <code>MSA|AA|{control-id}</code>
-		original. Una respuesta que no es HL7, un ACK cuyo MSA-2 nombra
-		otro mensaje, o un AA o CA con MSA-2 vacío para un mensaje que
-		tiene MSH-10 se muestra en ámbar con el motivo: no acepta el
-		mensaje enviado.</li>
+		original. Una respuesta que no es HL7, un MSA-1 que no es un código
+		de acuse (cualquier cosa salvo AA, AE, AR, CA, CE y CR escritos así:
+		un <code>aa</code> en minúsculas, o letras que solo parecen AA), un
+		ACK cuyo MSA-2 nombra otro mensaje, o un AA o CA con MSA-2 vacío
+		para un mensaje que tiene MSH-10 se muestra en ámbar con el motivo:
+		no acepta el mensaje enviado.</li>
 </ol>
 
 <h3>Generador de ACK</h3>
@@ -165,7 +167,9 @@ codificación, emisor y receptor intercambiados (MSH-3/4 y MSH-5/6),
 <code>ACK^&lt;trigger&gt;^ACK</code> en MSH-9, el mismo processing ID
 (MSH-11), versión (MSH-12) y juego de caracteres (MSH-18), y el Message
 Control ID (MSH-10, leído con el separador declarado en MSH-1) en
-MSA-2. Cada ACK tiene su propio MSH-10. El auto-ACK del listener se
+MSA-2. Cuando MSH-1 y MSH-2 no declaran delimitadores utilizables, el ACK
+usa los estándar, <code>|^~\\&amp;</code>, para que se pueda leer. Cada ACK
+tiene su propio MSH-10. El auto-ACK del listener se
 construye igual. El ACK se abre en una pestaña nueva — listo para
 devolverlo o para guardarlo como fixture. Si el mensaje actual no tiene
 MSH-10, el generador se niega en lugar de producir un ACK imposible de
@@ -176,7 +180,18 @@ correlacionar.</p>
 servidor en el puerto seleccionado. Los mensajes entrantes se abren en
 una pestaña nueva (desactivable, ver más abajo) y se devuelve un ACK
 automático con el código configurado (AA/AE/AR). Úsalo para validar
-rápidamente lo que está emitiendo tu sistema origen.</p>
+rápidamente lo que está emitiendo tu sistema origen. Una trama que no es
+un mensaje HL7, o cuya cabecera no se puede leer (MSH-1 y MSH-2 no
+declaran los delimitadores), recibe un AR sea cual sea el código
+configurado, con el motivo en MSA-3, y una fila roja en la consola dice
+qué falla. Ese AR se escribe con los delimitadores estándar
+<code>|^~\\&amp;</code>, no con los que rechaza, para que el remitente pueda
+leerlo. Una cabecera que se puede leer recibe el código configurado
+aunque el mensaje no tenga MSH-10 (y a menudo tampoco MSH-9, MSH-11 ni
+MSH-12), y el MSA-2 del ACK queda entonces vacío. El generador de ACK
+rechaza un mensaje así, pero el listener lo contesta a propósito: el
+código configurado es la forma en que responde el receptor simulado, y
+así ves qué hace con él el remitente.</p>
 <p>Por defecto el listener escucha en <code>127.0.0.1</code>, así que
 solo lo alcanzan los programas de este equipo. Para recibir un flujo de
 otra máquina, pon <strong>Escuchar en</strong> en <code>0.0.0.0</code> (todas
@@ -307,7 +322,10 @@ string (<code>access_token</code>, <code>api_key</code>,
 <code>client_secret</code>…), o un ID de sesión en la ruta de la URL
 (<code>;jsessionid=…</code>) o en un parámetro
 <code>PHPSESSID</code>. Los parámetros de búsqueda FHIR como
-<code>code</code> no son credenciales. Las redirecciones se
+<code>code</code> no son credenciales. Si la URL contiene
+usuario:contraseña y además hay una cabecera Authorization, solo se envía
+la cabecera, como hace curl: el usuario y la contraseña de la URL quedan
+fuera de la petición. Las redirecciones se
 siguen en todas las ediciones, pero solo en el mismo servidor (o de http a
 https en él): una redirección a otro servidor se muestra como el 3xx que es
 y nunca se sigue, para que un mensaje no acabe donde no lo has elegido.
@@ -333,7 +351,10 @@ análisis XML no los convierta en LF) y se envuelve en un elemento
 <code>&lt;payload&gt;</code>; el contenido que ya es XML se inserta tal
 cual, sin su propia declaración <code>&lt;?xml …?&gt;</code> ni la marca
 de orden de bytes (BOM): el sobre ya tiene su declaración, y una segunda
-dentro del Body no es XML válido. La configuración avanzada añade credenciales <strong>WS-Security
+dentro del Body no es XML válido. Un contenido con una declaración de tipo
+de documento (<code>&lt;!DOCTYPE …&gt;</code>) no se envía: un mensaje SOAP
+no debe contenerla, y dentro del Body tampoco es XML válido; quítala antes
+(y sustituye cada entidad que declare por su texto). La configuración avanzada añade credenciales <strong>WS-Security
 UsernameToken</strong>, cabeceras <strong>WS-Addressing</strong>
 (To / Action / MessageID) y una <strong>plantilla de sobre
 personalizada</strong> en la que el marcador literal
@@ -342,16 +363,23 @@ servicio de destino espera un envoltorio concreto. Con una plantilla,
 las cabeceras WS-Security y WS-Addressing se colocan en el SOAP Header
 de la plantilla (si no tiene, se añade uno antes de su Body); una
 plantilla sin SOAP Envelope ni Body no puede llevarlas, y el envío se
-rechaza en lugar de hacerse sin ellas. La importación de WSDL está
-prevista como paso siguiente.</p>
+rechaza en lugar de hacerse sin ellas. Una plantilla que empieza con una
+declaración de tipo de documento (después de su declaración
+<code>&lt;?xml …?&gt;</code>, sus comentarios e instrucciones de
+procesamiento) se envía tal como está escrita, porque es tuya y un
+receptor tolerante puede aceptarla, pero el resultado muestra un aviso:
+SOAP 1.1 y 1.2 prohíben esa declaración en un mensaje, y un receptor
+cuyo analizador la procese toma lo que declara, entidades externas
+incluidas. La importación de WSDL está prevista como paso siguiente.</p>
 
 <h3>Proxy y certificados</h3>
 <p>Las peticiones HTTP y SOAP, la activación en línea, la renovación de
 la licencia y las estadísticas de uso pasan por el proxy indicado en la
-variable de entorno <code>HTTPS_PROXY</code> o <code>HTTP_PROXY</code>,
+variable de entorno <code>HTTPS_PROXY</code>, <code>HTTP_PROXY</code>
+o <code>ALL_PROXY</code> (en mayúsculas o en minúsculas),
 con <code>NO_PROXY</code> para los hosts a los que se accede
 directamente (<code>NO_PROXY=10.0.0.0/8,.hospital.local</code>). Si no
-hay ninguna de las dos, usan el proxy manual del sistema operativo: en
+hay ninguna, usan el proxy manual del sistema operativo: en
 Windows <em>Configuración → Red e Internet → Proxy → Configuración
 manual del proxy</em>, en macOS el <em>Proxy web (HTTP)</em> y el
 <em>Proxy web seguro (HTTPS)</em> de los ajustes de proxy de la red. La
@@ -359,7 +387,14 @@ configuración automática del proxy no se lee: ni un script de
 configuración (PAC) ni la detección automática (WPAD). En una red así,
 pide a tu departamento de TI la dirección del proxy e indícala en
 <code>HTTPS_PROXY</code> o como proxy manual. MLLP nunca pasa por un
-proxy.</p>
+proxy. Los mensajes y las credenciales también pasan por el proxy, así
+que el resultado de una petición HTTP o SOAP indica el proxy por el que
+ha pasado (<em>A través del proxy http://proxy.hospital.local:3128</em>):
+una variable definida para otro programa no puede enviarlos por un proxy
+sin que se vea. Una redirección seguida de http a https puede pasar por
+otro proxy que la primera petición (el de https, cuando solo está
+definida <code>HTTPS_PROXY</code>); el resultado indica entonces cada
+proxy usado.</p>
 <p><code>localhost</code>, <code>127.0.0.1</code> y <code>::1</code> se
 alcanzan siempre directamente. De las excepciones de la configuración de
 proxy de Windows solo valen los nombres de host y de dominio
@@ -394,9 +429,10 @@ registra además el <strong>código ACK</strong> con el que respondió el
 receptor (MSA-1), mostrado como insignia verde o roja en la fila: un
 envío que llegó al par y recibió un <code>AE</code> es "OK" a nivel de
 transporte y un rechazo a nivel de aplicación, y la insignia distingue
-ambos casos. Un ACK cuyo MSA-2 nombra otro mensaje, o un AA o CA con
-MSA-2 vacío (no indica ningún mensaje), no confirma nada de
-lo enviado: no lleva insignia y aparece en <em>Sin ACK</em>, como una
+ambos casos. Un MSA-1 que no es un código de acuse, un ACK cuyo MSA-2
+nombra otro mensaje, o un AA o CA con MSA-2 vacío (no indica ningún
+mensaje) no confirma nada de lo enviado: no lleva insignia y aparece en
+<em>Sin ACK</em>, como una
 respuesta que no es HL7. Los chips de filtro sobre la lista — <em>AA</em>,
 <em>AE</em>, <em>AR</em>, <em>Sin ACK</em>, <em>Fallidos</em> — llevan
 contadores y reducen la lista a un solo resultado; los códigos
@@ -410,8 +446,11 @@ la fila <strong>Perfil</strong>: escribe un nombre y haz clic en
 <em>Guardar</em>. Los perfiles MLLP almacenan host, puerto, tiempo de
 espera y auto-ACK; los perfiles HTTP almacenan URL, cabeceras y tiempo
 de espera; los perfiles SOAP almacenan endpoint, SOAPAction y tiempo de
-espera. Al seleccionar un perfil, este se aplica al formulario;
-guardar con un nombre existente lo sobrescribe; <em>Eliminar</em> borra
+espera. Al seleccionar un perfil, este se aplica al formulario, con
+cada campo que almacena, también uno vacío (un perfil guardado sin
+cabeceras vacía el cuadro Cabeceras, para que las cabeceras del perfil
+elegido antes no vayan a su servidor); guardar con un nombre existente
+lo sobrescribe; <em>Eliminar</em> borra
 el seleccionado. Los perfiles se guardan en la base de datos local y
 sobreviven a los reinicios.</p>
 <p class="note">Los perfiles HTTP guardan la URL y el campo
@@ -420,7 +459,12 @@ cabecera <code>Authorization</code> incluidos, en la base de datos
 local; los perfiles SOAP guardan su endpoint del mismo modo. Para no
 guardar ahí una contraseña o un token, introdúcelo en
 <em>Autenticación</em> en la configuración HTTP avanzada, que nunca se
-guarda.</p>
+guarda. Lo que se escribe ahí vale para el servidor de la URL: elegir
+un perfil de otro servidor (otro esquema, host o puerto) vacía el
+usuario, la contraseña y el token, para que no vayan a ese servidor; un
+perfil del mismo servidor los conserva. Elegir un perfil SOAP hace lo
+mismo con el usuario y la contraseña de <em>WS-Security
+UsernameToken</em>.</p>
 `,
 };
 
@@ -471,6 +515,12 @@ enmascarado, de modo que puedas revisar qué va a cambiar. La salida:</p>
 		segmentos, el número de pipes y los separadores de componentes no
 		cambian, por lo que el resultado sigue analizándose como HL7
 		válido.</li>
+	<li><strong>Trabaja mensaje a mensaje</strong> - en un texto de varios
+		mensajes (un log, un archivo batch) cada mensaje se lee y se
+		enmascara con los delimitadores que declara su propio MSH, y el
+		diálogo enumera los campos de todos los mensajes; el texto entre
+		mensajes se copia tal cual. En un mensaje cuya cabecera no se puede
+		leer, cada campo PHI se enmascara entero.</li>
 </ul>
 
 <h3>Campos PHI personalizados mediante plugins</h3>
@@ -603,8 +653,11 @@ lectura — BridgeLab arranca igualmente, con una base de datos en memoria,
 y un aviso indica el archivo y el motivo. Hasta que se resuelva, las
 pestañas abiertas, los archivos recientes, el historial de comunicaciones,
 los perfiles de conexión, los casos de prueba y las preferencias no se
-conservan al cerrar BridgeLab. El archivo en sí nunca se borra ni se
-sobrescribe.</p>
+conservan al cerrar BridgeLab, así que cerrar la ventana pregunta antes
+de perder las pestañas sin guardar, como con la restauración desactivada
+(una segunda ventana de BridgeLab en Linux que no pudo comunicarse con la
+primera también trabaja con una base de datos en memoria, y pregunta
+igual). El archivo en sí nunca se borra ni se sobrescribe.</p>
 
 <h3>Archivos modificados por otros programas</h3>
 <p>BridgeLab detecta cuando otro programa modifica o elimina un archivo

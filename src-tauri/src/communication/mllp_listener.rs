@@ -892,22 +892,29 @@ async fn handle_message<S: Sink>(stream: &mut TcpStream, bytes: &[u8], source_ad
     // A UTF-8 byte-order mark is not part of the message, and blank lines
     // before the header are not a reason to refuse it.
     let content = content.trim_start_matches('\u{FEFF}').to_string();
-    let is_hl7 = matches!(content.trim_start().get(..3), Some("MSH" | "FHS" | "BHS"));
+    let unreadable = unreadable(&content);
 
     let started = Instant::now();
     let mut ack_sent: Option<String> = None;
     let mut ack_text = String::new();
     if cfg.auto_ack {
-        // Something that is not HL7 gets AR whatever code is configured:
-        // accepting it would tell the sender a message was delivered.
-        let (code, text) = if is_hl7 { (cfg.ack_code.as_str(), None) } else { ("AR", Some("Not an HL7 message")) };
+        // A frame that is not HL7, or whose header does not declare its
+        // delimiters, cannot be read as a message at all: it gets AR
+        // whatever code is configured, with the reason, since accepting it
+        // would tell the sender a message was delivered. The AR is written
+        // with the standard delimiters (see `ack_for`).
+        let (code, text) = match &unreadable {
+            None => (cfg.ack_code.as_str(), None),
+            Some(u) => ("AR", Some(u.ack_text)),
+        };
         if let Ok(ack) = write_ack(stream, &content, code, text, &label).await {
             ack_sent = Some(code.to_string());
             ack_text = ack;
         }
     }
-    if !is_hl7 {
-        sink.on_error(format!("{} sent a frame that is not an HL7 message (answered AR)", source_addr));
+    if let Some(u) = &unreadable {
+        let answered = if ack_sent.is_some() { " (answered AR)" } else { "" };
+        sink.on_error(format!("{} sent {}{}", source_addr, u.console_text, answered));
     }
 
     sink.on_message(Received {
@@ -919,6 +926,43 @@ async fn handle_message<S: Sink>(stream: &mut TcpStream, bytes: &[u8], source_ad
         encoding: if is_auto(&cfg.encoding) { format!("{} (auto)", label) } else { label },
         elapsed_ms: started.elapsed().as_millis() as u64,
     });
+}
+
+/// Why a received frame cannot be acknowledged as a message.
+#[derive(Debug, PartialEq)]
+struct Unreadable {
+    /// MSA-3 of the AR: short, and free of HL7 delimiters.
+    ack_text: &'static str,
+    /// The console row, after the sender's address.
+    console_text: String,
+}
+
+/// Why `content` (a decoded frame, without its byte-order mark) cannot be
+/// acknowledged as a message: it is not HL7 v2, or its header does not
+/// declare the delimiters as the editor's parser reads them (MSH-1 and
+/// MSH-2). None when it can, whatever its other header fields hold.
+///
+/// A header that can be read is answered with the configured code even
+/// when it has no MSH-10, and often no MSH-9, MSH-11 or MSH-12 either: the
+/// ACK's MSA-2 is then empty, and where the message lacks them its MSH-9,
+/// MSH-11 and MSH-12 are `ACK`, `P` and `2.5` (see `ack_for`). This is on
+/// purpose: the configured code is how the simulated receiver answers,
+/// chosen by whoever tests the sender. Only a header whose delimiters
+/// cannot be read is refused with AR: such a frame cannot be read as a
+/// message at all, and accepting it would tell the sender that one was
+/// delivered.
+fn unreadable(content: &str) -> Option<Unreadable> {
+    let head = content.trim_start();
+    if !matches!(head.get(..3), Some("MSH" | "FHS" | "BHS")) {
+        return Some(Unreadable {
+            ack_text: "Not an HL7 message",
+            console_text: "a frame that is not an HL7 message".into(),
+        });
+    }
+    crate::parser::hl7::delimiters::Delimiters::from_msh(head.as_bytes()).err().map(|reason| Unreadable {
+        ack_text: "Message header cannot be read",
+        console_text: format!("a message whose header cannot be read: {}", reason),
+    })
 }
 
 fn is_auto(label: &str) -> bool {
@@ -1538,6 +1582,94 @@ mod tests {
         assert_eq!(sink.messages(), 6 * 200 + 300);
         tx.send(()).unwrap();
         assert_eq!(task.await.unwrap(), Ok(()));
+    }
+
+    /// A frame whose header the parser cannot read is refused with AR and
+    /// the reason, whatever code is configured: it was accepted with AA in
+    /// an ACK that named no message. A message that can be read still gets
+    /// the configured code, an FHS batch header included.
+    #[tokio::test]
+    async fn a_frame_whose_header_cannot_be_read_is_answered_ar_with_the_reason() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (sink, tx, task) = spawn_listener(listener, test_config(), LIMITS);
+        let mut c = TcpStream::connect(addr).await.unwrap();
+
+        // The frame, the reason the console gives, and MSA-2 of the AR.
+        let unreadable = [
+            ("MSH", "too short", ""),
+            ("MSHELLO|^~\\&|A|B|C|D|20240101||ADT^A01|X1|P|2.5\r", "field separator", ""),
+            ("MSH|^^\\&|A|B|C|D|20240101||ADT^A01|X2|P|2.5\r", "both the component separator and the repetition separator", "X2"),
+            ("MSH|A~\\&|A|B|C|D|20240101||ADT^A01|X3|P|2.5\r", "'A' as the component separator", "X3"),
+            ("MSH|^~\r", "too short", ""),
+            ("\r\nMSH\nPID|1\r", "the line ends after MSH", ""),
+        ];
+        for (i, (frame, reason, control_id)) in unreadable.into_iter().enumerate() {
+            c.write_all(&framed(frame)).await.unwrap();
+            let ack = read_frame(&mut c).await;
+            let ack = ack.trim_start_matches(MLLP_START as char).trim_end_matches(['\x1c', '\r']);
+            // The refusal can be read: it does not copy the delimiters it
+            // refuses, and still names the message when MSH-10 is there.
+            crate::parser::hl7::delimiters::Delimiters::from_msh(ack.as_bytes())
+                .unwrap_or_else(|e| panic!("{frame:?}: the AR cannot be read ({e}): {ack:?}"));
+            assert!(ack.starts_with("MSH|^~\\&|"), "{frame:?}: {ack:?}");
+            assert!(ack.ends_with(&format!("\rMSA|AR|{control_id}|Message header cannot be read")), "{frame:?}: {ack:?}");
+            wait_until("the console row", || sink.errors().len() == i + 1).await;
+            let error = sink.errors().pop().unwrap_or_default();
+            assert!(error.contains("whose header cannot be read") && error.contains(reason), "{frame:?}: {error}");
+            assert!(error.ends_with("(answered AR)"), "{error}");
+        }
+        c.write_all(&framed("hello")).await.unwrap();
+        assert!(read_frame(&mut c).await.contains("\rMSA|AR||Not an HL7 message\r"));
+
+        c.write_all(&framed(&hl7("OK1"))).await.unwrap();
+        assert!(read_frame(&mut c).await.contains("\rMSA|AA|OK1\r"));
+        let batch = format!("FHS|^~\\&|A\rBHS|^~\\&|A\r{}BTS|1\rFTS|1\r", hl7("B1"));
+        c.write_all(&framed(&batch)).await.unwrap();
+        assert!(read_frame(&mut c).await.contains("\rMSA|AA|B1\r"));
+        // Every frame is still shown in the console.
+        wait_until("every message", || sink.messages() == unreadable.len() + 3).await;
+        assert_eq!(sink.errors().len(), unreadable.len() + 1, "{:?}", sink.errors());
+
+        tx.send(()).unwrap();
+        assert_eq!(task.await.unwrap(), Ok(()));
+    }
+
+    /// A header whose MSH-1 and MSH-2 can be read gets the configured code
+    /// even when the message has no MSH-10, and often no MSH-9, MSH-11 or
+    /// MSH-12 either: the ACK's MSA-2 is empty, and it is not an AR. On
+    /// purpose: the configured code is how the simulated receiver answers.
+    #[tokio::test]
+    async fn a_readable_header_without_msh_10_gets_the_configured_code() {
+        // The frame, the field separator it declares, and MSH-9, MSH-11 and
+        // MSH-12 of its ACK.
+        let frames = [
+            ("MSH|^~\\&\r", '|', "ACK", "P", "2.5"),
+            ("MSH|^~\\&|A|B|C|D\rPID|1\r", '|', "ACK", "P", "2.5"),
+            ("MSH|^~\\&|A|B|C|D|20240101||ADT^A01||T|2.4\rPID|1\r", '|', "ACK^A01^ACK", "T", "2.4"),
+            ("MSH#^~\\&#A#B\r", '#', "ACK", "P", "2.5"),
+        ];
+        for code in ["AA", "AE"] {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let addr = listener.local_addr().unwrap();
+            let cfg = ListenerConfig { ack_code: code.into(), ..test_config() };
+            let (sink, tx, task) = spawn_listener(listener, cfg, LIMITS);
+            let mut c = TcpStream::connect(addr).await.unwrap();
+            for (frame, sep, message_type, processing_id, version) in frames {
+                c.write_all(&framed(frame)).await.unwrap();
+                let ack = read_frame(&mut c).await;
+                let ack = ack.trim_start_matches(MLLP_START as char).trim_end_matches(['\x1c', '\r']);
+                let (msh, msa) = ack.split_once('\r').unwrap_or_else(|| panic!("{frame:?}: {ack:?}"));
+                assert_eq!(msa, format!("MSA{sep}{code}{sep}"), "{frame:?}: {ack:?}");
+                let fields: Vec<&str> = msh.split(sep).collect();
+                assert_eq!(fields[1], "^~\\&", "{frame:?}: {ack:?}");
+                assert_eq!((fields[8], fields[10], fields[11]), (message_type, processing_id, version), "{frame:?}: {ack:?}");
+            }
+            wait_until("every message", || sink.messages() == frames.len()).await;
+            assert!(sink.errors().is_empty(), "{:?}", sink.errors());
+            tx.send(()).unwrap();
+            assert_eq!(task.await.unwrap(), Ok(()));
+        }
     }
 
     #[test]

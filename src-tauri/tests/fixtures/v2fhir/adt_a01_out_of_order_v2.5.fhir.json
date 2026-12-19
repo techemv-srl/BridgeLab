@@ -1,0 +1,600 @@
+{
+  "resourceType": "Bundle",
+  "id": "f6507abf-fb80-807d-9e0d-9e2b7b1780e8",
+  "identifier": {
+    "value": "R0105"
+  },
+  "type": "message",
+  "timestamp": "2026-10-05T09:00:00+02:00",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:1334897a-a9a8-832d-a537-de4c41a04ba8",
+      "resource": {
+        "resourceType": "MessageHeader",
+        "id": "1334897a-a9a8-832d-a537-de4c41a04ba8",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0103",
+              "code": "P",
+              "display": "Production"
+            }
+          ]
+        },
+        "eventCoding": {
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0003",
+          "code": "A01",
+          "display": "ADT^A01^ADT_A01"
+        },
+        "destination": [
+          {
+            "name": "EHR",
+            "target": {
+              "reference": "urn:uuid:f3105c9d-42db-8028-97c8-392b75ccbfc9"
+            },
+            "_endpoint": {
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                  "valueCode": "unknown"
+                }
+              ]
+            },
+            "receiver": {
+              "reference": "urn:uuid:269539c2-ee07-8531-98da-f3f338a79003"
+            }
+          }
+        ],
+        "sender": {
+          "reference": "urn:uuid:269539c2-ee07-8531-98da-f3f338a79003"
+        },
+        "source": {
+          "name": "HIS",
+          "_endpoint": {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                "valueCode": "unknown"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:269539c2-ee07-8531-98da-f3f338a79003",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "269539c2-ee07-8531-98da-f3f338a79003",
+        "identifier": [
+          {
+            "value": "RGH"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:f3105c9d-42db-8028-97c8-392b75ccbfc9",
+      "resource": {
+        "resourceType": "Device",
+        "id": "f3105c9d-42db-8028-97c8-392b75ccbfc9",
+        "identifier": [
+          {
+            "value": "EHR"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:1c6adf18-4475-8bb3-97c7-1f99df5e540c",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "1c6adf18-4475-8bb3-97c7-1f99df5e540c",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "R0105"
+            }
+          },
+          {
+            "reference": "urn:uuid:1334897a-a9a8-832d-a537-de4c41a04ba8"
+          }
+        ],
+        "occurredDateTime": "2026-10-05T09:00:00+02:00",
+        "recorded": "2026-10-05T09:00:00+02:00",
+        "activity": {
+          "coding": [
+            {
+              "display": "message - ADT^A01^ADT_A01"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "author"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:269539c2-ee07-8531-98da-f3f338a79003"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:8a685c29-f11a-81e0-be3b-646acfe8abf4",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "8a685c29-f11a-81e0-be3b-646acfe8abf4",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "R0105"
+            }
+          }
+        ],
+        "recorded": "2026-12-17T10:00:00+01:00",
+        "policy": [
+          "http://hl7.org/fhir/uv/v2mappings/ImplementationGuide/hl7.fhir.uv.v2mappings|1.0.0"
+        ],
+        "activity": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/uv/v2mappings/CodeSystem/provenance-activity-type-v2-to-fhir",
+              "code": "v2-fhir-transformation"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "assembler"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:8daeadba-6cb5-8783-9b25-f83dbdb010b4"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:8daeadba-6cb5-8783-9b25-f83dbdb010b4",
+      "resource": {
+        "resourceType": "Device",
+        "id": "8daeadba-6cb5-8783-9b25-f83dbdb010b4",
+        "manufacturer": "TECHEMV SRL",
+        "deviceName": [
+          {
+            "name": "BridgeLab",
+            "type": "manufacturer-name"
+          }
+        ],
+        "version": [
+          {
+            "value": "2.2.0"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:b058a1b2-2c86-889b-a97f-2415859b6f4f",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "b058a1b2-2c86-889b-a97f-2415859b6f4f",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "MR",
+                  "display": "Medical record number"
+                }
+              ]
+            },
+            "value": "MRN500500",
+            "assigner": {
+              "reference": "urn:uuid:269539c2-ee07-8531-98da-f3f338a79003"
+            }
+          }
+        ],
+        "name": [
+          {
+            "family": "Gatti",
+            "given": [
+              "Sara"
+            ]
+          }
+        ],
+        "gender": "female",
+        "birthDate": "1985-09-17",
+        "address": [
+          {
+            "line": [
+              "Via Po 3"
+            ],
+            "city": "Torino",
+            "state": "TO",
+            "postalCode": "10123",
+            "country": "IT"
+          }
+        ],
+        "contact": [
+          {
+            "relationship": [
+              {
+                "coding": [
+                  {
+                    "system": "http://terminology.hl7.org/CodeSystem/v3-RoleCode",
+                    "code": "SPS",
+                    "display": "spouse"
+                  }
+                ]
+              }
+            ],
+            "name": {
+              "family": "Gatti",
+              "given": [
+                "Marco"
+              ]
+            },
+            "telecom": [
+              {
+                "extension": [
+                  {
+                    "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-country",
+                    "valueString": "39"
+                  },
+                  {
+                    "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-area",
+                    "valueString": "347"
+                  },
+                  {
+                    "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-local",
+                    "valueString": "5551234"
+                  }
+                ],
+                "system": "phone",
+                "value": "+39 347 5551234",
+                "use": "home"
+              }
+            ]
+          }
+        ],
+        "generalPractitioner": [
+          {
+            "reference": "urn:uuid:3b62ec26-5de7-8f06-8273-e295ee758169"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:73c6bbfc-b0bc-83df-8096-c2bacfbf102d",
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "73c6bbfc-b0bc-83df-8096-c2bacfbf102d",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "VN"
+                }
+              ],
+              "text": "visit number"
+            },
+            "value": "V5050"
+          }
+        ],
+        "status": "in-progress",
+        "class": {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+          "code": "IMP",
+          "display": "inpatient encounter"
+        },
+        "subject": {
+          "reference": "urn:uuid:b058a1b2-2c86-889b-a97f-2415859b6f4f"
+        },
+        "participant": [
+          {
+            "type": [
+              {
+                "coding": [
+                  {
+                    "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationType",
+                    "code": "ATND",
+                    "display": "attender"
+                  }
+                ]
+              }
+            ],
+            "individual": {
+              "reference": "urn:uuid:43f4a37d-a2e6-8a9c-8138-a8ae8a99091b"
+            }
+          }
+        ],
+        "location": [
+          {
+            "location": {
+              "reference": "urn:uuid:d8974a45-f684-8bee-8196-7643f7752e5a"
+            },
+            "status": "active"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:5439e6b6-8a70-8313-b294-fa04f9aefdbe",
+      "resource": {
+        "resourceType": "Location",
+        "id": "5439e6b6-8a70-8313-b294-fa04f9aefdbe",
+        "identifier": [
+          {
+            "value": "ORT"
+          }
+        ],
+        "mode": "instance",
+        "partOf": {
+          "reference": "urn:uuid:26f52d4a-1bd2-8837-89d4-2d1c4891fc8c"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:26f52d4a-1bd2-8837-89d4-2d1c4891fc8c",
+      "resource": {
+        "resourceType": "Location",
+        "id": "26f52d4a-1bd2-8837-89d4-2d1c4891fc8c",
+        "identifier": [
+          {
+            "value": "RGH"
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "si"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:c06c0a0a-2d9d-840f-84d5-c00ed5010fdc",
+      "resource": {
+        "resourceType": "Location",
+        "id": "c06c0a0a-2d9d-840f-84d5-c00ed5010fdc",
+        "identifier": [
+          {
+            "value": "305"
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "ro"
+            }
+          ]
+        },
+        "partOf": {
+          "reference": "urn:uuid:5439e6b6-8a70-8313-b294-fa04f9aefdbe"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:d8974a45-f684-8bee-8196-7643f7752e5a",
+      "resource": {
+        "resourceType": "Location",
+        "id": "d8974a45-f684-8bee-8196-7643f7752e5a",
+        "identifier": [
+          {
+            "value": "A"
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "bd"
+            }
+          ]
+        },
+        "partOf": {
+          "reference": "urn:uuid:c06c0a0a-2d9d-840f-84d5-c00ed5010fdc"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:43f4a37d-a2e6-8a9c-8138-a8ae8a99091b",
+      "resource": {
+        "resourceType": "Practitioner",
+        "id": "43f4a37d-a2e6-8a9c-8138-a8ae8a99091b",
+        "identifier": [
+          {
+            "value": "DOC6630"
+          }
+        ],
+        "name": [
+          {
+            "family": "Riva",
+            "given": [
+              "Paolo"
+            ],
+            "prefix": [
+              "Dr."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:29b1c625-fb1e-8566-981a-2a03dcfa3fb6",
+      "resource": {
+        "resourceType": "Condition",
+        "id": "29b1c625-fb1e-8566-981a-2a03dcfa3fb6",
+        "code": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/sid/icd-10",
+              "code": "S82.1",
+              "display": "Fracture of upper end of tibia"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:b058a1b2-2c86-889b-a97f-2415859b6f4f"
+        },
+        "onsetDateTime": "2026-10-05"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:d54f4a9e-6a97-83c5-8013-cf76406be632",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "d54f4a9e-6a97-83c5-8013-cf76406be632",
+        "target": [
+          {
+            "reference": "urn:uuid:1334897a-a9a8-832d-a537-de4c41a04ba8"
+          }
+        ],
+        "recorded": "2026-10-05T09:00:00+02:00",
+        "activity": {
+          "coding": [
+            {
+              "display": "event - :ADT^A01"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "who": {
+              "reference": "urn:uuid:269539c2-ee07-8531-98da-f3f338a79003"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:0acef403-622e-805f-9d5f-1107c65bab2d",
+      "resource": {
+        "resourceType": "RelatedPerson",
+        "id": "0acef403-622e-805f-9d5f-1107c65bab2d",
+        "patient": {
+          "reference": "urn:uuid:b058a1b2-2c86-889b-a97f-2415859b6f4f"
+        },
+        "relationship": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-RoleCode",
+                "code": "SPS",
+                "display": "spouse"
+              }
+            ]
+          }
+        ],
+        "name": [
+          {
+            "family": "Gatti",
+            "given": [
+              "Marco"
+            ]
+          }
+        ],
+        "telecom": [
+          {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-country",
+                "valueString": "39"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-area",
+                "valueString": "347"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-local",
+                "valueString": "5551234"
+              }
+            ],
+            "system": "phone",
+            "value": "+39 347 5551234",
+            "use": "home"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:7cf6465a-4648-80f6-b0dc-08fb9d01f2cd",
+      "resource": {
+        "resourceType": "AllergyIntolerance",
+        "id": "7cf6465a-4648-80f6-b0dc-08fb9d01f2cd",
+        "clinicalStatus": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical",
+              "code": "active"
+            }
+          ]
+        },
+        "type": "allergy",
+        "category": [
+          "medication"
+        ],
+        "_category": [
+          {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/alternate-codes",
+                "valueCodeableConcept": {
+                  "coding": [
+                    {
+                      "system": "http://terminology.hl7.org/CodeSystem/v2-0127",
+                      "code": "DA",
+                      "display": "Drug allergy"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "display": "Latex"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "urn:uuid:b058a1b2-2c86-889b-a97f-2415859b6f4f"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:3b62ec26-5de7-8f06-8273-e295ee758169",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "3b62ec26-5de7-8f06-8273-e295ee758169",
+        "name": "Studio Medico Torino"
+      }
+    }
+  ]
+}

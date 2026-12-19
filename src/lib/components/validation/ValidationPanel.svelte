@@ -1,8 +1,8 @@
 <script lang="ts">
-	import type { ValidationIssue } from '$lib/ipc/validation';
-	import { t, subscribeLocale } from '$lib/i18n';
+	import type { ValidationIssue } from '#lib/ipc/validation.ts';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
 	import { ISSUE_PAGE, keyedIssues, listedIssues } from './issue-list';
-	import { capNoteText } from '$lib/plugin-notices';
+	import { capNoteText } from '#lib/plugin-notices.ts';
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }
 	function tr(key: string, params?: Record<string, string | number>): string { void localeVersion; return t(key, params); }

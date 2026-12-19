@@ -1,18 +1,20 @@
 <script lang="ts">
-	import { saveTarget } from '$lib/save-target';
-	import { baseName } from '$lib/paths';
-	import { parseDbTime } from '$lib/db-time';
+	import { saveTarget } from '#lib/save-target.ts';
+	import { baseName } from '#lib/paths.ts';
+	import { parseDbTime } from '#lib/db-time.ts';
+	import { parseFailureReason } from '#lib/unparsed.ts';
+	import { detectFhir } from '#lib/fhir-detect.ts';
 	import {
 		getTestCases, saveTestCase, deleteTestCase, scanTestCasesPhi, exportTestCases,
 		previewTestCaseImport, importTestCases, importCounts,
 		type TestCase, type PhiScan, type ImportPreview, type ConflictChoice,
-	} from '$lib/ipc/testcases';
-	import { parseMessage } from '$lib/ipc/parser';
+	} from '#lib/ipc/testcases.ts';
+	import { parseMessage } from '#lib/ipc/parser.ts';
 	import { typeMatches, expectsInvalid, fhirNotCheckedReasons, caseOutcome, runSummaryOf, type CaseOutcome } from './expectations';
-	import { validateMessage, validateFhir, parseFhirMessage } from '$lib/ipc/validation';
-	import { dialogStore } from '$lib/stores/dialog.svelte';
-	import { parseUpgradeError, getAvailableFeatures } from '$lib/ipc/licensing';
-	import { t, subscribeLocale } from '$lib/i18n';
+	import { validateMessage, validateFhir, parseFhirMessage } from '#lib/ipc/validation.ts';
+	import { dialogStore } from '#lib/stores/dialog.svelte.ts';
+	import { parseUpgradeError, getAvailableFeatures } from '#lib/ipc/licensing.ts';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
 
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }
@@ -191,11 +193,11 @@
 	let checkResults = $state<Record<string, CheckResult>>({});
 	let runningAll = $state(false);
 
-	/** True when the content is a FHIR resource rather than HL7 v2 —
-	 *  the library accepts both, so the runner must route accordingly. */
+	/** True when the content goes to the FHIR parser rather than the HL7
+	 *  v2 one, as the editor routes it — the library accepts both, so the
+	 *  runner must route accordingly. */
 	function isFhirContent(content: string): boolean {
-		const t = content.trim();
-		return (t.startsWith('{') && t.includes('"resourceType"')) || t.startsWith('<');
+		return detectFhir(content) !== null;
 	}
 
 	/** Parse + validate a case's content and compare against its
@@ -231,7 +233,7 @@
 		const isValid = parseError === '' && errorCount === 0;
 		if (!expectsInvalid(tc.expected_validation_result) && !isValid) {
 			problems.push(parseError
-				? tr('tc.checkParseFailed', { error: parseError })
+				? tr('tc.checkParseFailed', { error: parseFailureReason(parseError) })
 				: tr('tc.checkUnexpectedErrors', { count: errorCount ?? 0 }));
 		} else if (expectsInvalid(tc.expected_validation_result) && isValid) {
 			problems.push(tr('tc.checkUnexpectedlyValid'));

@@ -38,7 +38,7 @@ describe('translations', () => {
 
 	it('the components show no English labels of their own', () => {
 		const root = path.resolve(__dirname, '../components');
-		const english = [/aria-label="Close"/, /title="MLLP /, /placeholder="Bearer token"/, /name: 'All Files'/, /name: 'FHIR package'/];
+		const english = [/aria-label="Close"/, /title="MLLP /, /placeholder="Bearer token"/, /name: 'All Files'/, /name: 'FHIR package'/, /<label>Email<\/label>/];
 		for (const f of svelteFiles(root)) {
 			const text = fs.readFileSync(f, 'utf8');
 			for (const re of english) expect(re.test(text), `${path.basename(f)}: ${re}`).toBe(false);

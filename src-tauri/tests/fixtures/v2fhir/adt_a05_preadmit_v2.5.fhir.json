@@ -1,0 +1,887 @@
+{
+  "resourceType": "Bundle",
+  "id": "3df70018-7abe-8231-853d-5b5feca5a64d",
+  "identifier": {
+    "value": "CH50311"
+  },
+  "type": "message",
+  "timestamp": "2026-10-03T09:12:00+01:00",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:3f935a1c-8a3d-88a6-993b-5453f0fec4bc",
+      "resource": {
+        "resourceType": "MessageHeader",
+        "id": "3f935a1c-8a3d-88a6-993b-5453f0fec4bc",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0103",
+              "code": "P",
+              "display": "Production"
+            }
+          ]
+        },
+        "eventCoding": {
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0003",
+          "code": "A05",
+          "display": "ADT^A05^ADT_A05"
+        },
+        "destination": [
+          {
+            "name": "REG",
+            "target": {
+              "reference": "urn:uuid:b1f4a28c-e103-84cb-9699-71e5881021c6"
+            },
+            "_endpoint": {
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                  "valueCode": "unknown"
+                }
+              ]
+            },
+            "receiver": {
+              "reference": "urn:uuid:723e2ec7-2d8a-8f34-a331-a6ce52a5e682"
+            }
+          }
+        ],
+        "sender": {
+          "reference": "urn:uuid:723e2ec7-2d8a-8f34-a331-a6ce52a5e682"
+        },
+        "source": {
+          "name": "ADM",
+          "_endpoint": {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                "valueCode": "unknown"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:723e2ec7-2d8a-8f34-a331-a6ce52a5e682",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "723e2ec7-2d8a-8f34-a331-a6ce52a5e682",
+        "identifier": [
+          {
+            "value": "CITYHOSP"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:b1f4a28c-e103-84cb-9699-71e5881021c6",
+      "resource": {
+        "resourceType": "Device",
+        "id": "b1f4a28c-e103-84cb-9699-71e5881021c6",
+        "identifier": [
+          {
+            "value": "REG"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:abd34b66-a3f6-80ed-9400-0e76460b476c",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "abd34b66-a3f6-80ed-9400-0e76460b476c",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "CH50311"
+            }
+          },
+          {
+            "reference": "urn:uuid:3f935a1c-8a3d-88a6-993b-5453f0fec4bc"
+          }
+        ],
+        "occurredDateTime": "2026-10-03T09:12:00+01:00",
+        "recorded": "2026-10-03T09:12:00+01:00",
+        "activity": {
+          "coding": [
+            {
+              "display": "message - ADT^A05^ADT_A05"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "author"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:723e2ec7-2d8a-8f34-a331-a6ce52a5e682"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:f8afc76f-c173-80ca-8794-282bf48c8b12",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "f8afc76f-c173-80ca-8794-282bf48c8b12",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "CH50311"
+            }
+          }
+        ],
+        "recorded": "2026-12-17T10:00:00+01:00",
+        "policy": [
+          "http://hl7.org/fhir/uv/v2mappings/ImplementationGuide/hl7.fhir.uv.v2mappings|1.0.0"
+        ],
+        "activity": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/uv/v2mappings/CodeSystem/provenance-activity-type-v2-to-fhir",
+              "code": "v2-fhir-transformation"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "assembler"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:5e1a2a6b-604d-8d63-b6e8-e2efb9ba47a5"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:5e1a2a6b-604d-8d63-b6e8-e2efb9ba47a5",
+      "resource": {
+        "resourceType": "Device",
+        "id": "5e1a2a6b-604d-8d63-b6e8-e2efb9ba47a5",
+        "manufacturer": "TECHEMV SRL",
+        "deviceName": [
+          {
+            "name": "BridgeLab",
+            "type": "manufacturer-name"
+          }
+        ],
+        "version": [
+          {
+            "value": "2.2.0"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:58b71e46-6236-8374-bb73-517832df419c",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "58b71e46-6236-8374-bb73-517832df419c",
+        "target": [
+          {
+            "reference": "urn:uuid:3f935a1c-8a3d-88a6-993b-5453f0fec4bc"
+          }
+        ],
+        "recorded": "2026-10-03T09:12:00+01:00",
+        "activity": {
+          "coding": [
+            {
+              "display": "event - :ADT^A05"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "who": {
+              "reference": "urn:uuid:723e2ec7-2d8a-8f34-a331-a6ce52a5e682"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:b49ccb31-63fa-84d2-8250-131ffd3c4727",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "b49ccb31-63fa-84d2-8250-131ffd3c4727",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "MR",
+                  "display": "Medical record number"
+                }
+              ]
+            },
+            "value": "555123",
+            "assigner": {
+              "reference": "urn:uuid:723e2ec7-2d8a-8f34-a331-a6ce52a5e682"
+            }
+          }
+        ],
+        "name": [
+          {
+            "use": "official",
+            "family": "Rossi",
+            "given": [
+              "Giovanni"
+            ]
+          },
+          {
+            "use": "nickname",
+            "family": "Rossi",
+            "given": [
+              "Gianni"
+            ]
+          }
+        ],
+        "telecom": [
+          {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-country",
+                "valueString": "39"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-area",
+                "valueString": "011"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-local",
+                "valueString": "4455667"
+              }
+            ],
+            "system": "phone",
+            "value": "+39 011 4455667",
+            "use": "home"
+          },
+          {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-country",
+                "valueString": "39"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-area",
+                "valueString": "333"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-local",
+                "valueString": "1234567"
+              }
+            ],
+            "system": "phone",
+            "value": "+39 333 1234567",
+            "use": "work"
+          }
+        ],
+        "gender": "male",
+        "birthDate": "1958-06-11",
+        "address": [
+          {
+            "use": "home",
+            "line": [
+              "Corso Italia 4",
+              "Scala B, interno 3 è al piano terra"
+            ],
+            "city": "Torino",
+            "state": "TO",
+            "postalCode": "10128",
+            "country": "IT"
+          }
+        ],
+        "maritalStatus": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-MaritalStatus",
+              "code": "W",
+              "display": "Widowed"
+            }
+          ]
+        },
+        "contact": [
+          {
+            "relationship": [
+              {
+                "coding": [
+                  {
+                    "system": "http://terminology.hl7.org/CodeSystem/v2-0063",
+                    "code": "DAU",
+                    "display": "Daughter"
+                  }
+                ]
+              }
+            ],
+            "name": {
+              "family": "Rossi",
+              "given": [
+                "Marta"
+              ]
+            },
+            "telecom": [
+              {
+                "extension": [
+                  {
+                    "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-country",
+                    "valueString": "39"
+                  },
+                  {
+                    "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-area",
+                    "valueString": "011"
+                  },
+                  {
+                    "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-local",
+                    "valueString": "998877"
+                  }
+                ],
+                "system": "phone",
+                "value": "+39 011 998877",
+                "use": "home"
+              },
+              {
+                "system": "email",
+                "value": "marta.rossi@example.it"
+              }
+            ],
+            "address": {
+              "line": [
+                "Via Po 9"
+              ],
+              "city": "Torino",
+              "state": "TO",
+              "postalCode": "10124",
+              "country": "IT"
+            }
+          },
+          {
+            "relationship": [
+              {
+                "coding": [
+                  {
+                    "system": "http://terminology.hl7.org/CodeSystem/v2-0131",
+                    "code": "C",
+                    "display": "Emergency Contact"
+                  }
+                ]
+              }
+            ],
+            "name": {
+              "family": "Neri",
+              "given": [
+                "Carlo"
+              ]
+            },
+            "telecom": [
+              {
+                "extension": [
+                  {
+                    "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-country",
+                    "valueString": "39"
+                  },
+                  {
+                    "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-area",
+                    "valueString": "347"
+                  },
+                  {
+                    "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-local",
+                    "valueString": "5554433"
+                  }
+                ],
+                "system": "phone",
+                "value": "+39 347 5554433",
+                "use": "home"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:3e43ca63-a901-8457-83bc-6231423899ae",
+      "resource": {
+        "resourceType": "RelatedPerson",
+        "id": "3e43ca63-a901-8457-83bc-6231423899ae",
+        "patient": {
+          "reference": "urn:uuid:b49ccb31-63fa-84d2-8250-131ffd3c4727"
+        },
+        "relationship": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v2-0063",
+                "code": "DAU",
+                "display": "Daughter"
+              }
+            ]
+          }
+        ],
+        "name": [
+          {
+            "family": "Rossi",
+            "given": [
+              "Marta"
+            ]
+          }
+        ],
+        "telecom": [
+          {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-country",
+                "valueString": "39"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-area",
+                "valueString": "011"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-local",
+                "valueString": "998877"
+              }
+            ],
+            "system": "phone",
+            "value": "+39 011 998877",
+            "use": "home"
+          },
+          {
+            "system": "email",
+            "value": "marta.rossi@example.it"
+          }
+        ],
+        "address": [
+          {
+            "line": [
+              "Via Po 9"
+            ],
+            "city": "Torino",
+            "state": "TO",
+            "postalCode": "10124",
+            "country": "IT"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:b6454f7b-ed8b-8cb3-8b1a-32748947118c",
+      "resource": {
+        "resourceType": "RelatedPerson",
+        "id": "b6454f7b-ed8b-8cb3-8b1a-32748947118c",
+        "patient": {
+          "reference": "urn:uuid:b49ccb31-63fa-84d2-8250-131ffd3c4727"
+        },
+        "relationship": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v2-0131",
+                "code": "C",
+                "display": "Emergency Contact"
+              }
+            ]
+          }
+        ],
+        "name": [
+          {
+            "family": "Neri",
+            "given": [
+              "Carlo"
+            ]
+          }
+        ],
+        "telecom": [
+          {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-country",
+                "valueString": "39"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-area",
+                "valueString": "347"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-local",
+                "valueString": "5554433"
+              }
+            ],
+            "system": "phone",
+            "value": "+39 347 5554433",
+            "use": "home"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:4a11da5d-9677-845c-91bd-efe3df14e45f",
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "4a11da5d-9677-845c-91bd-efe3df14e45f",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/5.0/StructureDefinition/extension-Encounter.plannedStartDate",
+            "valueDateTime": "2026-10-10T08:00:00+01:00"
+          }
+        ],
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "VN"
+                }
+              ],
+              "text": "visit number"
+            },
+            "value": "PRE20261003001"
+          }
+        ],
+        "status": "planned",
+        "class": {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+          "code": "PRENC",
+          "display": "pre-admission"
+        },
+        "type": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v2-0007",
+                "code": "R",
+                "display": "Routine"
+              }
+            ]
+          }
+        ],
+        "serviceType": {
+          "coding": [
+            {
+              "code": "ORT"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:b49ccb31-63fa-84d2-8250-131ffd3c4727"
+        },
+        "participant": [
+          {
+            "type": [
+              {
+                "coding": [
+                  {
+                    "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationType",
+                    "code": "ATND",
+                    "display": "attender"
+                  }
+                ]
+              }
+            ],
+            "individual": {
+              "reference": "urn:uuid:374a3a09-0110-8140-86b8-90a9c247ac3c"
+            }
+          }
+        ],
+        "reasonCode": [
+          {
+            "coding": [
+              {
+                "system": "http://hl7.org/fhir/sid/icd-10",
+                "code": "M17.1",
+                "display": "Primary osteoarthritis of knee"
+              }
+            ]
+          }
+        ],
+        "hospitalization": {
+          "admitSource": {
+            "coding": [
+              {
+                "code": "1"
+              }
+            ]
+          }
+        },
+        "location": [
+          {
+            "location": {
+              "reference": "urn:uuid:e30fa46d-69b3-8e44-ad78-5011744c4905"
+            },
+            "status": "planned"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:e30fa46d-69b3-8e44-ad78-5011744c4905",
+      "resource": {
+        "resourceType": "Location",
+        "id": "e30fa46d-69b3-8e44-ad78-5011744c4905",
+        "identifier": [
+          {
+            "value": "ORTO"
+          }
+        ],
+        "mode": "instance",
+        "partOf": {
+          "reference": "urn:uuid:dd962788-c57a-8225-a0b7-fff62e08b0a9"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:dd962788-c57a-8225-a0b7-fff62e08b0a9",
+      "resource": {
+        "resourceType": "Location",
+        "id": "dd962788-c57a-8225-a0b7-fff62e08b0a9",
+        "identifier": [
+          {
+            "value": "CITYHOSP"
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "si"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:374a3a09-0110-8140-86b8-90a9c247ac3c",
+      "resource": {
+        "resourceType": "Practitioner",
+        "id": "374a3a09-0110-8140-86b8-90a9c247ac3c",
+        "identifier": [
+          {
+            "value": "DOC2001"
+          }
+        ],
+        "name": [
+          {
+            "family": "Galli",
+            "given": [
+              "Paolo"
+            ],
+            "prefix": [
+              "Dr."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:3887ab50-c58f-894b-8356-d7759cf5951b",
+      "resource": {
+        "resourceType": "AllergyIntolerance",
+        "id": "3887ab50-c58f-894b-8356-d7759cf5951b",
+        "clinicalStatus": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical",
+              "code": "active"
+            }
+          ]
+        },
+        "type": "allergy",
+        "category": [
+          "medication"
+        ],
+        "_category": [
+          {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/alternate-codes",
+                "valueCodeableConcept": {
+                  "coding": [
+                    {
+                      "system": "http://terminology.hl7.org/CodeSystem/v2-0127",
+                      "code": "DA",
+                      "display": "Drug allergy"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+              "code": "70618",
+              "display": "Penicillin"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "urn:uuid:b49ccb31-63fa-84d2-8250-131ffd3c4727"
+        },
+        "reaction": [
+          {
+            "manifestation": [
+              {
+                "text": "Anaphylaxis"
+              }
+            ],
+            "severity": "severe"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:601c6eca-33d2-8ec1-9631-4109ad0591ac",
+      "resource": {
+        "resourceType": "AllergyIntolerance",
+        "id": "601c6eca-33d2-8ec1-9631-4109ad0591ac",
+        "clinicalStatus": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical",
+              "code": "active"
+            }
+          ]
+        },
+        "type": "allergy",
+        "category": [
+          "food"
+        ],
+        "_category": [
+          {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/alternate-codes",
+                "valueCodeableConcept": {
+                  "coding": [
+                    {
+                      "system": "http://terminology.hl7.org/CodeSystem/v2-0127",
+                      "code": "FA",
+                      "display": "Food allergy"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "system": "http://snomed.info/sct",
+              "code": "227493005",
+              "display": "Cashew nuts"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "urn:uuid:b49ccb31-63fa-84d2-8250-131ffd3c4727"
+        },
+        "reaction": [
+          {
+            "manifestation": [
+              {
+                "text": "Itching"
+              },
+              {
+                "text": "Hives"
+              }
+            ],
+            "severity": "mild"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:9c74af25-5b32-8b41-a5fe-43aa2aafebd6",
+      "resource": {
+        "resourceType": "Condition",
+        "id": "9c74af25-5b32-8b41-a5fe-43aa2aafebd6",
+        "code": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/sid/icd-10",
+              "code": "M17.1",
+              "display": "Primary osteoarthritis of knee"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:b49ccb31-63fa-84d2-8250-131ffd3c4727"
+        },
+        "onsetDateTime": "2026-10-03"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:d48e6569-1bda-83d3-83da-9b8a4902b687",
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "d48e6569-1bda-83d3-83da-9b8a4902b687",
+        "identifier": [
+          {
+            "value": "SSN01"
+          }
+        ],
+        "status": "active",
+        "beneficiary": {
+          "reference": "urn:uuid:b49ccb31-63fa-84d2-8250-131ffd3c4727"
+        },
+        "relationship": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-RoleCode",
+              "code": "ONESELF",
+              "display": "self"
+            }
+          ]
+        },
+        "period": {
+          "start": "2026-01-01",
+          "end": "2026-12-31"
+        },
+        "payor": [
+          {
+            "reference": "urn:uuid:c5a745c4-4222-8cc4-ac1d-c5aa53a133e0"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:c5a745c4-4222-8cc4-ac1d-c5aa53a133e0",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "c5a745c4-4222-8cc4-ac1d-c5aa53a133e0",
+        "name": "Servizio Sanitario Nazionale",
+        "address": [
+          {
+            "line": [
+              "Via Ribotta 5"
+            ],
+            "city": "Roma",
+            "state": "RM",
+            "postalCode": "00144",
+            "country": "IT"
+          }
+        ]
+      }
+    }
+  ]
+}

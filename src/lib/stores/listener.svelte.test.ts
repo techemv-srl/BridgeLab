@@ -8,14 +8,14 @@ vi.mock('@tauri-apps/api/event', () => ({
 		return () => handlers.set(name, (handlers.get(name) ?? []).filter((h) => h !== cb));
 	}),
 }));
-vi.mock('$lib/ipc/communication', () => ({
+vi.mock('#lib/ipc/communication.ts', () => ({
 	mllpListenStatus: vi.fn(async () => ({ running: false, port: null, bind_address: null })),
 	mllpListenStart: vi.fn(async (c: { port: number; bind_address: string }) => ({ running: true, port: c.port, bind_address: c.bind_address })),
 	mllpListenStop: vi.fn(async () => ({ running: false, port: null, bind_address: null })),
 }));
 
 import { listen } from '@tauri-apps/api/event';
-import { mllpListenStart, mllpListenStatus } from '$lib/ipc/communication';
+import { mllpListenStart, mllpListenStatus } from '#lib/ipc/communication.ts';
 import { listenerStore, CONSOLE_CAP, CONSOLE_CONTENT_BUDGET, AUTO_OPEN_BURST, AUTO_OPEN_BYTES } from './listener.svelte';
 
 function emit(name: string, payload: unknown) {

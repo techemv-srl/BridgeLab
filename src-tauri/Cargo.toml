@@ -1,6 +1,6 @@
 [package]
 name = "bridgelab"
-version = "2.1.0"
+version = "2.2.0"
 edition = "2021"
 description = "BridgeLab - HL7 made simple"
 authors = ["TECHEMV SRL <info@techemv.it>"]
@@ -31,13 +31,11 @@ desktop = [
     "dep:tauri",
     "dep:tauri-plugin-dialog",
     "dep:tauri-plugin-fs",
-    "dep:tauri-plugin-updater",
     "dep:tauri-plugin-single-instance",
     "dep:tauri-plugin-opener",
-    "dep:tauri-plugin-process",
     # The proxy set in the Windows and macOS network settings, for the HTTP
-    # tool, SOAP, activation and telemetry. Asked for here: it used to be on
-    # only because the updater plugin's own reqwest turns it on.
+    # tool, SOAP, activation and telemetry. Asked for here: it was once on
+    # only because another plugin's own reqwest turned it on.
     "reqwest/system-proxy",
 ]
 
@@ -50,10 +48,8 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [], optional = true }
 tauri-plugin-dialog = { version = "2", optional = true }
 tauri-plugin-fs = { version = "2", optional = true }
-tauri-plugin-updater = { version = "2", optional = true }
 tauri-plugin-single-instance = { version = "2", optional = true }
 tauri-plugin-opener = { version = "2", optional = true }
-tauri-plugin-process = { version = "2", optional = true }
 serde = { version = "1", features = ["derive"] }
 # A JSON number keeps the digits it was written with (`6.30`, not the double
 # 6.3): a FHIR decimal's precision is in its digits, and FHIRPath's
@@ -71,6 +67,11 @@ dirs = "6"
 # system's store, so a company's own CA (a TLS-inspecting proxy) is trusted
 # for activation, renewal, telemetry and the HTTP tool as it is by the OS.
 reqwest = { version = "0.12", features = ["json", "rustls-tls", "rustls-tls-native-roots"], default-features = false }
+# The proxy matcher reqwest itself uses, read the same way, so the HTTP and
+# SOAP results can name the proxy a request went through. Already built
+# for reqwest.
+hyper-util = { version = "0.1.22", default-features = false, features = ["client-proxy"] }
+http = "1"
 chrono = { version = "0.4", features = ["serde"] }
 hostname = "0.4"
 ed25519-dalek = { version = "2", features = ["rand_core"] }

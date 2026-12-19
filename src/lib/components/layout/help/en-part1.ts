@@ -41,7 +41,8 @@ ${mockupAppShell}
 		or MLLP framing before <code>MSH</code>, UTF-16 files (Notepad's
 		"Unicode") and FHS/BHS batch files are read as they are. A file
 		BridgeLab cannot parse still opens, as text you can fix, and a note
-		says why.</li>
+		says why. A file of two messages or more opens with the message list
+		(see <em>The message list</em>). An interface engine's log whose first line is no header opens on its first message.</li>
 	<li><strong>How large:</strong> a file up to 16 MB opens at once.
 		Between 16 and 64 MB BridgeLab asks first: the app takes far more
 		memory than the file (a file of many short messages can take it to
@@ -50,7 +51,7 @@ ${mockupAppShell}
 		whose file has since grown past a limit comes back empty, with the
 		reason, instead of being read at every start. Pasted text follows
 		the same limits: over 16 MB BridgeLab asks first, over 64 MB it
-		does not paste it.</li>
+		does not paste it. A text of several messages over 16 MB is read one message at a time (see <em>The message list</em>).</li>
 	<li><strong>File → New Message from Template...</strong> (<kbd>Ctrl</kbd>+<kbd>N</kbd>) -
 		pre-filled ADT, ORM, ORU, SIU and more. Fields like MSH-7 and
 		MSH-10 are filled with the current timestamp and a unique message
@@ -70,7 +71,8 @@ save of a new tab, offer the type that matches the tab — HL7 Messages
 extension gets that type's extension (BridgeLab asks first if a file of
 that name already exists). A save goes through a temporary copy only you
 can read, and keeps the file's permissions, ACL and extended
-attributes.</p>
+attributes. A device, a named pipe or a folder is never saved or
+exported over: a message says why.</p>
 
 <div class="note">On first launch you get a <strong>14-day Pro trial</strong>
 with every Pro feature enabled (SOAP and priority support are
@@ -137,7 +139,9 @@ Changes apply at once. Each tab keeps its own undo and redo history
 (Ctrl+Z, Ctrl+Y) while you switch between tabs.
 With clickable links on, <kbd>Ctrl</kbd>+click on an http, https or mailto
 address, or <em>Follow link</em> in its hover, opens it in your browser or
-mail client; any other kind of link does nothing. Links elsewhere in the
+mail client; any other kind of link does nothing, and so does a mailto
+link that asks for more than recipients, a subject and a body (a file to
+attach, for one). Links elsewhere in the
 app, in About or in this manual, open the same way, with a click or a
 middle click.</p>
 
@@ -259,6 +263,192 @@ the editor, or click the segment badge to go to the segment. The
 sentences follow the interface language and the message as you edit;
 the meanings come from the HL7 tables and stay in English. Long values
 (an embedded PDF in OBX-5) are cut; the editor keeps them whole.</p>
+
+<h3>The message list</h3>
+<p>Interface engine logs, FHS/BHS batch files, exports and MLLP captures
+hold many messages in one text. <strong>View → Messages</strong>
+(<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>) opens a bottom panel with
+one row per message: number, line, date and time (MSH-7 written the
+readable way, as written in its tooltip), type (MSH-9), control ID
+(MSH-10), sender (MSH-3 / MSH-4), patient ID (PID-3) and patient (PID-5,
+<em>FAMILY, Given</em>), the log line the message came with when the file
+has them, and a ⚠ for a header that cannot be read or a message whose
+MSH-18 names another charset than the one the file was read in. Batch
+envelopes (FHS, BHS, BTS, FTS, with their date, batch ID or declared
+message count) and the text between messages (<em>⋯ 3 lines of
+text</em>) have rows of their own, where they are in the file. Only the
+rows in view are drawn: a list of tens of thousands of messages scrolls
+like a short one.</p>
+<p>The panel opens by itself when you open a file of two messages or
+more; <strong>Settings → Parser</strong> can turn that off. Pasting,
+editing and restoring the session never open it: the status bar then
+shows <em>3 messages</em>, or <em>Message 2 of 3</em> while the caret is
+in one, and a click on it opens or closes the panel.</p>
+<ul>
+	<li><strong>Going to a message:</strong> a click selects its MSH line
+		in the editor, in the middle of the view, and its MSH in the tree.
+		<kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Home</kbd>/<kbd>End</kbd> and
+		<kbd>PgUp</kbd>/<kbd>PgDn</kbd> move through the rows and the editor
+		follows when you pause; <kbd>Enter</kbd> goes to the message and
+		puts the keyboard in the editor. Moving the caret in the editor
+		selects its message in the list. <strong>View → Next Message</strong>
+		(<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>PgDn</kbd>) and <strong>Previous
+		Message</strong> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>PgUp</kbd>) go to
+		the message after or before the caret's, with the panel open or
+		not.</li>
+	<li><strong>One message on its own:</strong> a double click,
+		<kbd>Alt</kbd>+<kbd>Enter</kbd> or <em>Open in a new tab</em> in the
+		row's right-click menu opens the message in a tab of its own, named
+		after the file and the message (<code>log.hl7 · #12 ORU^R01</code>),
+		where every tool works on it as on any message. The tab keeps the
+		file's charset, so Save As writes it in that charset; its edits do
+		not go back to the file. <em>Copy message</em> puts the message on
+		the clipboard.</li>
+	<li><strong>Searching:</strong> type in <em>Search messages</em> to keep
+		the messages that hold a text, in the message or in its log line,
+		capitals ignored. During a search envelopes and text rows are
+		hidden. <kbd>Ctrl</kbd>+<kbd>F</kbd> in the panel goes to the box;
+		<kbd>Esc</kbd> empties it, and on an empty box goes back to the
+		editor.</li>
+	<li><strong>Filtering by field:</strong> <em>+ Condition</em> adds a
+		condition: a field, a comparison and a value, as in
+		<code>PID-8 = F</code> (see <em>Conditions</em> below). Choose whether
+		a message must meet <em>All conditions</em> or <em>Any condition</em>;
+		<em>Aa</em> makes capitals count in that condition. A condition with
+		no value yet waits; a field that is not one is pointed out. Right-click
+		a cell and choose <em>Filter by this value</em> to add a condition on
+		its field: on a patient ID, every message of that patient. The filter
+		is written out under the conditions, as in <code>PID-8 = F and MSH-9
+		^= ORU</code>; <em>Copy filter</em> copies it.</li>
+	<li><strong>Columns:</strong> the <em>Columns</em> menu hides and shows
+		columns (receiver, version and segment count too), moves them, and
+		adds a column for any field (<code>OBR-4</code>, <code>PV1-19</code>),
+		its header naming the field as the first message's HL7 version does.
+		<em>+2</em> after a value says the message holds two more values of
+		that field (other repetitions or segments). Drag the edge of a header
+		to make a column wider or narrower. The columns, their order and
+		widths are remembered for every file and after a restart; the search,
+		the conditions and the order of the rows belong to each tab.</li>
+	<li><strong>Sorting:</strong> click a header to sort the rows by that
+		column, again to reverse; click <em>#</em> to go back to the order of
+		the file. Rows with the same value keep their order in the file, and
+		empty values come last. MSH-7 and date fields sort as dates, numbers
+		as numbers. While the rows are filtered or in another order than the
+		file's, envelopes and text rows are hidden.</li>
+	<li><strong>Saving and exporting:</strong> the <em>Export</em> menu above
+		the rows, and a row's right-click menu, offer two things. <em>Save the
+		messages shown to a new file</em> writes the messages the list shows,
+		in the order shown, each as it is in the text, from its MSH to its last
+		segment, ended by the line ending the messages use (CR, CR LF or LF).
+		Log lines and prefixes, the text between messages and batch envelopes
+		are left out: a BTS would count messages the new file does not hold.
+		With no search and no condition every message is saved: a log comes
+		out as a file of messages alone. A message whose header cannot be
+		read is saved as written, as the list counts it among the messages; a
+		condition on a field reads its fields as empty, so <code>MSH-10 !=
+		""</code> leaves it out. The file is written in the charset the tab
+		would be saved in, and you are offered to open it. <em>Export the list
+		as CSV</em> writes the rows shown with the columns shown, in their
+		order, headed as in the panel (a field column with its path and
+		name). Each cell holds the whole value, not cut as in the panel: a
+		field column its first value, MSH-7 as written, ⚠ why the message is
+		marked. In the order of the file envelope and text rows are there too,
+		as written. After the rows, past an empty one, the search and the
+		filter (<code>Filter, PID-8 = F and MSH-9 ^= ORU</code>). The file is
+		UTF-8 with a mark that spreadsheets need to read accented letters, and
+		a value that a spreadsheet would take for a formula (starting with
+		<code>=</code>, <code>+</code>, <code>-</code> or <code>@</code>) gets
+		an apostrophe before it. If the text changed since the list was made,
+		it is parsed first: what is written is the text as it is now. Both are
+		unavailable while no row is shown.</li>
+	<li><strong>After an edit</strong> the list says <em>The text changed
+		after the list was made</em> until the text is parsed again, which
+		the automatic parse does on its own. With it off, press
+		<em>Refresh</em> or <kbd>F6</kbd>.</li>
+</ul>
+<p><strong>Conditions.</strong> A field is written as in the tree:
+<code>PID-8</code>, <code>PID-3(2)</code> for its second repetition,
+<code>MSH-9.1</code> for a component, <code>PID-5.1.1</code> for a
+subcomponent (capitals or not). How each comparison reads a value:</p>
+<ul>
+	<li><em>is</em> (<code>=</code>) compares the whole value:
+		<code>MSH-9 = ORU^R01</code> does not find a message whose MSH-9 is
+		<code>ORU^R01^ORU_R01</code>. Use <code>MSH-9 ^= ORU^R01</code>
+		(<em>starts with</em>) or <code>MSH-9.1 = ORU</code>.</li>
+	<li><em>contains</em> (<code>~</code>), <em>starts with</em>
+		(<code>^=</code>), <em>is one of</em> (<code>in</code>, values
+		separated by commas: <code>MSH-9.1 in ADT,ORU</code>), <em>is
+		empty</em> (<code>= ""</code>).</li>
+	<li><em>is not</em>, <em>does not contain</em> and <em>is not empty</em>
+		are the opposite of the positive ones: <code>PID-8 != F</code> keeps
+		every message in which no PID-8 is <code>F</code>, messages without a
+		PID included.</li>
+	<li>A condition holds when any segment of that type, and any repetition,
+		matches (unless a repetition is named); a missing field is empty.
+		Values are compared as they read, escapes resolved
+		(<code>O\\T\\BRIEN</code> contains <code>&amp;</code>), capitals
+		ignored unless <em>Aa</em> is on. Write <code>^</code>,
+		<code>~</code> and <code>&amp;</code> between components, repetitions
+		and subcomponents: in a message that declares other separators they
+		stand for its own.</li>
+	<li><code>&gt;</code>, <code>&gt;=</code>, <code>&lt;</code> and
+		<code>&lt;=</code> (<em>after</em>, <em>from</em>, <em>before</em>,
+		<em>up to</em>) compare by the field's data type in the message's
+		version. A date or time is cut to the length of the value searched, so
+		<code>MSH-7 &lt;= 20260302</code> takes in the whole of 2 March;
+		<code>2026-03-02</code> and <code>2026-03-02T10:15</code> are read as
+		HL7 dates, and time zones are ignored. A number compares as a number,
+		never cut: <code>OBX-5 &lt; 20</code> does not take in
+		<code>100</code>. Any other value compares as a number when both are
+		numbers, else as text. An empty or missing value is in no range.</li>
+</ul>
+<p>In the written filter, <code>[Aa]</code> after the field says that
+capitals count (<code>PID-5.1 [Aa] = ROSSI</code>), and a value with
+spaces at either end is quoted.</p>
+<p><strong>One message at a time.</strong> An interface engine's log
+whose first line is not a header (MSH, FHS or BHS), and any text of several
+messages over 16 MB, is not parsed as a whole: that would stop at the first
+line, or take the app to GB of memory. The tree, the Field Inspector, the
+Segment Grid, the Interpretation, validation (<kbd>F6</kbd>), the status
+bar, the Communication panel and the tools that work on the message (Copy
+Full Message, Copy Truncated Message, Export JSON and CSV, Anonymize) take
+the <em>current message</em>: the one the caret is in, or the one chosen in
+the list. A bar in the editor's margin marks its lines, the status bar says
+<em>Message 2 of 3</em>, its number stands out in the list, and the tools'
+dialogs name it. When the caret moves into another message, they follow it
+after a short pause; on a line between two messages the current message
+stays. Save, Save As, Find and Replace and Compare work on the whole text.
+Such a file opens with no note that it is not parsed; a message whose
+header cannot be read has no tree, and its row says why. Over 16 MB the
+automatic parse waits at least two seconds after the last key, as each
+parse reads the whole text again.</p>
+<p>Where a message starts and ends:</p>
+<ul>
+	<li>A line that starts with <code>MSH</code>, past MLLP frame bytes
+		and blanks, starts a message; so does <code>MSH|^~\\&amp;|…</code>
+		after a log time stamp on the same line, as in <code>2026-03-02
+		10:15:04,010 INFO Received: MSH|^~\\&amp;|…</code>. The text before
+		it is the message's log line, and so is the line just before a
+		message that has none. <code>MSH|</code> inside a field starts
+		nothing, and neither does a lower-case <code>msh|</code>.</li>
+	<li>A message runs to its last segment: lines that are not segments in
+		between stay in it (validation reports them), lines after it are
+		text between messages.</li>
+	<li>Each message is read with the delimiters its own MSH declares. The
+		file is read in one charset: a message whose MSH-18 names another is
+		marked, not read again.</li>
+</ul>
+<p class="note">Not recognised: segment ends written as text
+(<code>&lt;CR&gt;</code>, <code>\\r</code>), messages inside JSON or XML
+exports, indented segments, log lines a logger wrapped, binary capture
+files (save the TCP stream as raw data first), and a message length
+written just before <code>MSH</code> (the ten digits some Cloverleaf
+setups write). When a file is not split the way it should, put each
+message on lines of its own, starting with <code>MSH</code>. A text of several messages
+that starts with a header and is not over 16 MB is still read as one
+message by the tree and validation: each MSH after the first is reported
+as STRUCT-004. Open a message from the list in a new tab to see it parsed
+on its own.</p>
 
 <h3>Comparing two messages</h3>
 <p><strong>Tools → Compare messages…</strong> opens a side-by-side diff

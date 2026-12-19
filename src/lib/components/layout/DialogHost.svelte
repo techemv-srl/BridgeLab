@@ -1,31 +1,31 @@
 <script lang="ts">
-	import { t, subscribeLocale } from '$lib/i18n';
-	import { messageStore } from '$lib/stores/messages.svelte';
-	import { sessionStore } from '$lib/stores/session.svelte';
-	import { editorOptionsStore } from '$lib/stores/editor-options.svelte';
-	import HelpWindow from '$lib/components/layout/HelpWindow.svelte';
-	import AnonymizeDialog from '$lib/components/anonymization/AnonymizeDialog.svelte';
-	import SettingsModal from '$lib/components/layout/SettingsModal.svelte';
-	import SchemaExportDialog from '$lib/components/layout/SchemaExportDialog.svelte';
-	import CompareDialog from '$lib/components/diff/CompareDialog.svelte';
-	import BatchValidateDialog from '$lib/components/batch/BatchValidateDialog.svelte';
-	import BatchAnonymizeDialog from '$lib/components/batch/BatchAnonymizeDialog.svelte';
-	import GenerateDialog from '$lib/components/generator/GenerateDialog.svelte';
-	import ActivationDialog from '$lib/components/licensing/ActivationDialog.svelte';
-	import TemplateDialog from '$lib/components/templates/TemplateDialog.svelte';
-	import SampleLibraryDialog from '$lib/components/samples/SampleLibraryDialog.svelte';
-	import type { Sample } from '$lib/ipc/samples';
-	import BundleVisualizer from '$lib/components/bundle/BundleVisualizer.svelte';
-	import FhirRulesDialog from '$lib/components/fhir/FhirRulesDialog.svelte';
-	import FhirPackagesDialog from '$lib/components/fhir/FhirPackagesDialog.svelte';
-	import TestCaseLibrary from '$lib/components/testcases/TestCaseLibrary.svelte';
-	import type { TestCase } from '$lib/ipc/testcases';
-	import type { LicenseStatus } from '$lib/ipc/licensing';
-	import type { MessageTemplate } from '$lib/ipc/templates';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
+	import { messageStore } from '#lib/stores/messages.svelte.ts';
+	import { sessionStore } from '#lib/stores/session.svelte.ts';
+	import { editorOptionsStore } from '#lib/stores/editor-options.svelte.ts';
+	import HelpWindow from '#lib/components/layout/HelpWindow.svelte';
+	import AnonymizeDialog from '#lib/components/anonymization/AnonymizeDialog.svelte';
+	import SettingsModal from '#lib/components/layout/SettingsModal.svelte';
+	import SchemaExportDialog from '#lib/components/layout/SchemaExportDialog.svelte';
+	import CompareDialog from '#lib/components/diff/CompareDialog.svelte';
+	import BatchValidateDialog from '#lib/components/batch/BatchValidateDialog.svelte';
+	import BatchAnonymizeDialog from '#lib/components/batch/BatchAnonymizeDialog.svelte';
+	import GenerateDialog from '#lib/components/generator/GenerateDialog.svelte';
+	import ActivationDialog from '#lib/components/licensing/ActivationDialog.svelte';
+	import TemplateDialog from '#lib/components/templates/TemplateDialog.svelte';
+	import SampleLibraryDialog from '#lib/components/samples/SampleLibraryDialog.svelte';
+	import type { Sample } from '#lib/ipc/samples.ts';
+	import BundleVisualizer from '#lib/components/bundle/BundleVisualizer.svelte';
+	import FhirRulesDialog from '#lib/components/fhir/FhirRulesDialog.svelte';
+	import FhirPackagesDialog from '#lib/components/fhir/FhirPackagesDialog.svelte';
+	import TestCaseLibrary from '#lib/components/testcases/TestCaseLibrary.svelte';
+	import type { TestCase } from '#lib/ipc/testcases.ts';
+	import type { LicenseStatus } from '#lib/ipc/licensing.ts';
+	import type { MessageTemplate } from '#lib/ipc/templates.ts';
 	import pkg from '../../../../package.json';
-	import { getBuildId } from '$lib/ipc/app';
-	import { dialogStore } from '$lib/stores/dialog.svelte';
-	import { previewText } from '$lib/text-preview';
+	import { getBuildId } from '#lib/ipc/app.ts';
+	import { previewText } from '#lib/text-preview.ts';
+	import { dialogFocus } from '#lib/dialog-focus.ts';
 
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }
@@ -109,25 +109,25 @@
 	}: Props = $props();
 
 	let activeTab = $derived(messageStore.activeTab);
+	/** Anonymize works on the current message of a text read one message
+	 *  at a time: the title says which. */
+	let anonymizeTitle = $derived.by(() => {
+		const focus = activeTab?.messageList?.mode === 'current' ? activeTab.messageFocus : null;
+		const count = activeTab?.messageList?.count;
+		if (!focus || !count) return undefined;
+		return tr('list.inTitle', { title: tr('menu.tools.anonymize'), current: tr('list.current', { index: focus.index + 1, count }) });
+	});
 
 	function closeExpandedField() {
 		expandedFieldContent = null;
 	}
 
-	// Escape closes the dialogs that have no key handling of their own, as
-	// it does the others. Settings closes like Cancel. Not when something
-	// inside already used the key (shortcut capture) or a message box is up.
-	function handleEscape(e: KeyboardEvent) {
-		if (e.key !== 'Escape' || e.defaultPrevented || dialogStore.active) return;
-		if (showSettings) showSettings = false;
-		else if (showAbout) showAbout = false;
-		else if (expandedFieldContent !== null) closeExpandedField();
-		else return;
-		e.preventDefault();
-	}
+	// Each dialog takes the keyboard focus as it opens and gives it back as
+	// it closes (see dialog-focus.ts). Escape closes the dialogs that have
+	// no key handling of their own, as it does the others; Settings closes
+	// like Cancel. Not when something inside already used the key (shortcut
+	// capture) or a message box is up over the dialog.
 </script>
-
-<svelte:window onkeydown={handleEscape} />
 
 <!-- Expanded field modal -->
 {#if expandedFieldContent !== null}
@@ -137,7 +137,7 @@
 	<div class="modal-overlay" onclick={closeExpandedField} role="presentation">
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
-		<div class="modal" onclick={(e) => e.stopPropagation()} role="dialog">
+		<div class="modal" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" use:dialogFocus={{ onEscape: closeExpandedField }}>
 			<div class="modal-header">
 				<span>{tr('modal.fullContent')}</span>
 				<button class="modal-close" onclick={closeExpandedField}>&times;</button>
@@ -168,9 +168,10 @@
 	<div class="modal-overlay" onclick={() => { showAnonymize = false; }} role="presentation">
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
-		<div class="modal" onclick={(e) => e.stopPropagation()} role="dialog">
+		<div class="modal" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" use:dialogFocus={{ onEscape: () => { showAnonymize = false; } }}>
 			<AnonymizeDialog
 				messageId={activeTab.parseResult.message_id}
+				title={anonymizeTitle}
 				{onAnonymized}
 				onClose={() => { showAnonymize = false; }}
 			/>
@@ -183,7 +184,7 @@
 	<div class="modal-overlay" onclick={() => { showAbout = false; }} role="presentation">
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
-		<div class="modal modal-small" onclick={(e) => e.stopPropagation()} role="dialog">
+		<div class="modal modal-small" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" use:dialogFocus={{ onEscape: () => { showAbout = false; } }}>
 			<div class="modal-header">
 				<span>{tr('about.title')}</span>
 				<button class="modal-close" onclick={() => { showAbout = false; }}>&times;</button>
@@ -216,6 +217,8 @@
 				</div>
 				<p class="about-desc">{tr('about.description')}</p>
 				<p class="about-license">{tr('about.license')}</p>
+				<p class="about-third-party">{tr('about.thirdParty', { file: 'THIRD-PARTY-NOTICES.md' })}</p>
+				<p class="about-trademark">{tr('about.trademark')}</p>
 
 				<div class="about-company">
 					<div class="about-company-name">TECHEMV SRL</div>
@@ -237,7 +240,7 @@
 	<div class="modal-overlay" onclick={() => { showBundleVisualizer = false; }} role="presentation">
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
-		<div class="modal modal-xl" onclick={(e) => e.stopPropagation()} role="dialog">
+		<div class="modal modal-xl" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" use:dialogFocus={{ onEscape: () => { showBundleVisualizer = false; } }}>
 			<BundleVisualizer
 				messageId={activeTab.parseResult.message_id}
 				onClose={() => { showBundleVisualizer = false; }}
@@ -251,7 +254,8 @@
 	<div class="modal-overlay" onclick={() => { showTestCases = false; }} role="presentation">
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
-		<div class="modal modal-xl" onclick={(e) => e.stopPropagation()} role="dialog">
+		<!-- Escape: the library's own (it leaves a form first). -->
+		<div class="modal modal-xl" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" use:dialogFocus>
 			<TestCaseLibrary
 				currentContent={activeTab?.content ?? ''}
 				currentLabel={activeTab?.label ?? ''}
@@ -267,7 +271,7 @@
 	<div class="modal-overlay" onclick={() => { showTemplates = false; }} role="presentation">
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
-		<div class="modal modal-lg" onclick={(e) => e.stopPropagation()} role="dialog">
+		<div class="modal modal-lg" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" use:dialogFocus>
 			<TemplateDialog
 				onSelect={onTemplateSelected}
 				onClose={() => { showTemplates = false; }}
@@ -281,7 +285,7 @@
 	<div class="modal-overlay" onclick={() => { showSamples = false; }} role="presentation">
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
-		<div class="modal modal-lg" onclick={(e) => e.stopPropagation()} role="dialog">
+		<div class="modal modal-lg" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" use:dialogFocus>
 			<SampleLibraryDialog
 				onOpen={onSampleSelected}
 				onClose={() => { showSamples = false; }}
@@ -295,7 +299,7 @@
 	<div class="modal-overlay" onclick={() => { showActivation = false; }} role="presentation">
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
-		<div class="modal modal-lg" onclick={(e) => e.stopPropagation()} role="dialog">
+		<div class="modal modal-lg" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" use:dialogFocus={{ onEscape: () => { showActivation = false; } }}>
 			<ActivationDialog
 				currentStatus={licenseStatus}
 				onClose={() => { showActivation = false; }}
@@ -310,7 +314,7 @@
 	<div class="modal-overlay" onclick={() => { showSettings = false; }} role="presentation">
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
-		<div class="modal modal-lg" onclick={(e) => e.stopPropagation()} role="dialog">
+		<div class="modal modal-lg" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" use:dialogFocus={{ onEscape: () => { showSettings = false; } }}>
 			<SettingsModal
 				initialSection={settingsSection}
 				onRestoreSessionChange={(enabled) => { void sessionStore.setRestoreEnabled(enabled); }}
@@ -530,7 +534,20 @@
 	.about-license {
 		font-size: 11px;
 		color: var(--color-text-secondary);
-		margin-bottom: 16px;
+		margin-bottom: 8px;
+	}
+
+	.about-third-party,
+	.about-trademark {
+		font-size: 10px;
+		color: var(--color-text-secondary);
+		margin-bottom: 6px;
+		user-select: text;
+	}
+
+	.about-trademark {
+		margin-bottom: 12px;
+		opacity: 0.8;
 	}
 
 	.about-company {

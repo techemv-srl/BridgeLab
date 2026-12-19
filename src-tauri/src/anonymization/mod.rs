@@ -1,6 +1,11 @@
+use std::ops::Range;
+
 use serde::Serialize;
 
-use crate::parser::hl7::message::Hl7Message;
+use crate::parser::hl7::delimiters::Delimiters;
+use crate::parser::hl7::lexer::Hl7Lexer;
+use crate::parser::hl7::message::{Hl7Message, SegmentIndex, Span};
+use crate::parser::hl7::message_list::{self, flags};
 
 /// A detected PHI location in the message.
 #[derive(Debug, Clone, Serialize)]
@@ -212,14 +217,118 @@ pub fn detect_phi(msg: &Hl7Message) -> Vec<PhiLocation> {
     detect_phi_with_extra(msg, &[])
 }
 
-/// Detect PHI fields, merging the built-in catalogue with extra plugin rules.
+/// The parts of `msg`'s text to read with other delimiters than the
+/// first header's, which the whole text was parsed with, and the
+/// delimiters to read each with, in text order.
+///
+/// A text can hold several messages (an engine log, a batch file, an MLLP
+/// capture), and each is read with the delimiters its own MSH declares,
+/// as the message list reads it: read with the first header's, the
+/// segments of a later `MSH*^~\&*…` message did not even split into
+/// fields, and its patient was copied unmasked. The parts are the list's
+/// rows (see [`message_list::boundaries`]): its messages, the log line
+/// before one, batch envelopes and the text between messages, each with
+/// the delimiters in force there. A message (or batch header) whose
+/// header cannot be read is split on the character after its `MSH` (or
+/// `FHS`, `BHS`) and nothing else, so each PHI field is masked whole. A
+/// part read the same way as the whole text is left out: a text of one
+/// message has none.
+fn parts_read_apart(msg: &Hl7Message) -> Vec<(Range<usize>, Delimiters)> {
+    let found = message_list::boundaries(&msg.raw);
+    // An unreadable header keeps only its field separator. A byte that is
+    // not ASCII is part of a character, not a separator: such a part is
+    // read as the whole text is.
+    let read_with = |d: [u8; 5]| -> Option<Delimiters> {
+        let [field, component, repetition, escape, subcomponent] = d;
+        match component {
+            0 => field.is_ascii().then_some(Delimiters { field, component: field, repetition: field, escape: field, subcomponent: field }),
+            _ => Some(Delimiters { field, component, repetition, escape, subcomponent }),
+        }
+    };
+    let mut parts = Vec::new();
+    let mut add = |range: Range<usize>, d: Option<Delimiters>, apart: bool| {
+        if let Some(d) = d.filter(|d| apart || *d != msg.delimiters) {
+            parts.push((range, d));
+        }
+    };
+    // The delimiters in force between messages: the last readable header's.
+    let mut context = msg.delimiters;
+    let mut others = found.others.iter().peekable();
+    for (i, entry) in found.entries.iter().map(Some).chain([None]).enumerate() {
+        while let Some(other) = others.next_if(|o| entry.is_none() || o.before as usize <= i) {
+            let d = read_with(other.delimiters);
+            if other.delimiters[1] != 0 {
+                context = d.unwrap_or(context);
+            }
+            add(other.range(), d, false);
+        }
+        let Some(entry) = entry else { break };
+        let d = read_with(entry.delimiters);
+        // A log prefix is on the MSH line: that segment must be read from
+        // the MSH, whatever the delimiters.
+        let prefixed = entry.flags & flags::LOG_PREFIX != 0;
+        if !prefixed && !entry.log.is_empty() {
+            add(entry.log.range(), Some(context), false);
+        }
+        add(entry.range(), d, prefixed);
+        if !entry.bad_header() {
+            context = d.unwrap_or(context);
+        }
+    }
+    parts
+}
+
+/// Calls `f` for each segment of `msg` as its part of the text reads it
+/// (see [`parts_read_apart`]): with the segment's index in `msg`, the
+/// segment, the message it was indexed in (`msg`, or a part of its text
+/// read alone) and where that message's bytes start in `msg.raw`. One
+/// part is held at a time.
+fn for_each_segment(msg: &Hl7Message, mut f: impl FnMut(usize, &SegmentIndex, &Hl7Message, usize)) {
+    let mut parts = parts_read_apart(msg).into_iter().peekable();
+    // The part being read: where it starts, the part parsed alone, and
+    // its next segment.
+    let mut read: Option<(usize, Hl7Message, usize)> = None;
+    for (i, whole) in msg.segments.iter().enumerate() {
+        let Span { start, end } = whole.span;
+        if read.as_ref().is_some_and(|(at, part, _)| at + part.raw.len() <= start) {
+            read = None;
+        }
+        if read.is_none() {
+            while parts.next_if(|(range, _)| range.end <= start).is_some() {}
+            if let Some((range, d)) = parts.next_if(|(range, _)| range.start < end) {
+                let part = Hl7Lexer::new().parse_with_delimiters(msg.raw[range.clone()].to_vec(), d);
+                read = Some((range.start, part, 0));
+            }
+        }
+        if let Some((at, part, next)) = read.as_mut() {
+            while part.segments.get(*next).is_some_and(|s| *at + s.span.start < start) {
+                *next += 1;
+            }
+            // The same line: from its start, or from the MSH after a log
+            // prefix, to its end at most.
+            if part.segments.get(*next).is_some_and(|s| *at + s.span.start < end && *at + s.span.end <= end) {
+                let j = *next;
+                *next += 1;
+                let (at, part) = (*at, &*part);
+                f(i, &part.segments[j], part, at);
+                continue;
+            }
+        }
+        f(i, whole, msg, 0);
+    }
+}
+
+/// Detect PHI fields, merging the built-in catalogue with extra plugin
+/// rules. A text of several messages is read message by message, each
+/// with its own delimiters; `segment_idx` counts the segments of the
+/// whole text.
 pub fn detect_phi_with_extra(msg: &Hl7Message, extra: &[ExtraPhiField]) -> Vec<PhiLocation> {
     let extra = plugin_fields(extra);
     let mut locations = Vec::new();
 
-    // Built-in PHI fields
-    for (seg_idx, seg) in msg.segments.iter().enumerate() {
+    for_each_segment(msg, |seg_idx, seg, msg, _| {
         let name = phi_segment_name(seg);
+        // Built-in PHI fields
         for (field_pos, field_name, sensitivity, _) in builtin_targets(seg, &msg.raw, &extra) {
             if let Some(field) = seg.fields.iter().find(|f| f.position == field_pos) {
                 let value = field.span.as_str(&msg.raw).trim();
@@ -257,7 +366,7 @@ pub fn detect_phi_with_extra(msg: &Hl7Message, extra: &[ExtraPhiField]) -> Vec<P
                 }
             }
         }
-    }
+    });
 
     locations
 }
@@ -321,41 +430,112 @@ pub fn anonymize_keeping_layout(msg: &Hl7Message, extra: &[ExtraPhiField]) -> St
     out
 }
 
+/// The text before the first header of a text that does not start with
+/// one, its PHI masked: the first lines of an engine log, or the end of a
+/// message whose MSH is not in the text (a log rotated, or a capture
+/// started, in the middle of one; a header written `msh|`). The parser
+/// reads the text from its first header, so these lines were copied in
+/// clear. `first` is that header's delimiters.
+///
+/// No header declares the delimiters of these lines. A line that looks
+/// like a segment, a segment ID (a letter and two letters or digits, in
+/// either case) followed by a delimiter, is split on that delimiter: with
+/// `first` when it is `first`'s field separator, with the standard ones
+/// when it is `|`, else on that delimiter alone, so each PHI field is
+/// masked whole. Every other line (log text, the log prefix before the
+/// first MSH) and every line end is kept as it is.
+pub fn anonymize_text_before_header(text: &str, first: &Delimiters, extra: &[ExtraPhiField]) -> String {
+    let extra = plugin_fields(extra);
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while !rest.is_empty() {
+        let (line, after) = rest.split_at(rest.find(['\r', '\n']).unwrap_or(rest.len()));
+        out.push_str(&masked_line(line, first, &extra));
+        let eol = if after.starts_with("\r\n") { 2 } else { after.len().min(1) };
+        out.push_str(&after[..eol]);
+        rest = &after[eol..];
+    }
+    out
+}
+
+/// One line of the text before the first header, its PHI masked if it is
+/// a segment (see [`anonymize_text_before_header`]).
+fn masked_line(line: &str, first: &Delimiters, extra: &[ExtraPhiField]) -> String {
+    use crate::parser::hl7::lexer::is_blank_byte;
+    let bytes = line.as_bytes();
+    let body = &bytes[bytes.iter().position(|&b| !is_blank_byte(b)).unwrap_or(bytes.len())..];
+    let id = body.len() > 3
+        && body[0].is_ascii_alphabetic()
+        && body[1].is_ascii_alphanumeric()
+        && body[2].is_ascii_alphanumeric();
+    let Some(sep) = body.get(3).copied().filter(|b| id && b.is_ascii_punctuation()) else {
+        return line.to_string();
+    };
+    let d = if sep == first.field {
+        *first
+    } else if sep == b'|' {
+        Delimiters::default()
+    } else {
+        Delimiters { field: sep, component: sep, repetition: sep, escape: sep, subcomponent: sep }
+    };
+    let part = Hl7Lexer::new().parse_with_delimiters(bytes.to_vec(), d);
+    let Some(seg) = part.segments.first() else {
+        return line.to_string();
+    };
+    let Span { start, end } = seg.span;
+    format!("{}{}{}", &line[..start], masked_segment(seg, &part, extra), &line[end..])
+}
+
 /// Anonymize by building a new message with PHI fields replaced.
 fn anonymize_by_replacement(msg: &Hl7Message, extra: &[ExtraPhiField]) -> String {
     anonymized_segments(msg, extra).join("\r")
 }
 
-/// Every segment of `msg` with its PHI fields replaced, in order.
+/// Every segment of `msg` with its PHI fields replaced, in order. A text
+/// of several messages is masked message by message, each read with its
+/// own delimiters (see [`parts_read_apart`]); a log prefix before an MSH
+/// is kept as it is.
 fn anonymized_segments(msg: &Hl7Message, extra: &[ExtraPhiField]) -> Vec<String> {
+    let extra = plugin_fields(extra);
+    let mut result_segments: Vec<String> = Vec::with_capacity(msg.segments.len());
+    for_each_segment(msg, |i, seg, part, at| {
+        let masked = masked_segment(seg, part, &extra);
+        let whole = msg.segments[i].span;
+        let (from, to) = (at + seg.span.start, at + seg.span.end);
+        result_segments.push(if (from, to) == (whole.start, whole.end) {
+            masked
+        } else {
+            let lossy = |r: Range<usize>| String::from_utf8_lossy(&msg.raw[r]).into_owned();
+            format!("{}{}{}", lossy(whole.start..from), masked, lossy(to..whole.end))
+        });
+    });
+    result_segments
+}
+
+/// One segment of `msg` with its PHI fields replaced, split with `msg`'s
+/// delimiters.
+fn masked_segment(seg: &SegmentIndex, msg: &Hl7Message, extra: &[ExtraPhiField]) -> String {
     let d = &msg.delimiters;
     let sep = d.field as char;
-    let extra = plugin_fields(extra);
-    let mut result_segments: Vec<String> = Vec::new();
+    let seg_text = seg.span.as_str(&msg.raw);
+    let mut fields: Vec<String> = seg_text.split(sep).map(|s| s.to_string()).collect();
+    // Split on the field separator, MSH-n sits at index n - 1 (the
+    // separator itself is MSH-1); in every other segment at index n.
+    let name = phi_segment_name(seg);
+    let index = |field: usize| if name == "MSH" { field - 1 } else { field };
 
-    for seg in msg.segments.iter() {
-        let seg_text = seg.span.as_str(&msg.raw);
-        let mut fields: Vec<String> = seg_text.split(sep).map(|s| s.to_string()).collect();
-        // Split on the field separator, MSH-n sits at index n - 1 (the
-        // separator itself is MSH-1); in every other segment at index n.
-        let name = phi_segment_name(seg);
-        let index = |field: usize| if name == "MSH" { field - 1 } else { field };
-
-        let targets = builtin_targets(seg, &msg.raw, &extra)
-            .into_iter()
-            .map(|(field, _, sensitivity, shape)| (field, sensitivity, shape))
-            .chain(extra.iter().filter(|r| name == r.segment).map(|r| (r.field, r.sensitivity.clone(), Plain)));
-        for (field, sensitivity, shape) in targets {
-            let idx = index(field);
-            if idx < fields.len() && !fields[idx].trim().is_empty() {
-                fields[idx] = generate_replacement(&fields[idx], d, &sensitivity, shape);
-            }
+    let targets = builtin_targets(seg, &msg.raw, extra)
+        .into_iter()
+        .map(|(field, _, sensitivity, shape)| (field, sensitivity, shape))
+        .chain(extra.iter().filter(|r| name == r.segment).map(|r| (r.field, r.sensitivity.clone(), Plain)));
+    for (field, sensitivity, shape) in targets {
+        let idx = index(field);
+        if idx < fields.len() && !fields[idx].trim().is_empty() {
+            fields[idx] = generate_replacement(&fields[idx], d, &sensitivity, shape);
         }
-
-        result_segments.push(fields.join(&sep.to_string()));
     }
 
-    result_segments
+    fields.join(&sep.to_string())
 }
 
 /// Generate a replacement value that keeps the field's shape: every
@@ -883,6 +1063,138 @@ IN1|1|P|I|Acme||||||||||||Roe^Al|SEL|197012311159-0800");
         let written = encode_output(&out, decoded.charset.as_deref().unwrap());
         assert!(!written.windows(8).any(|w| w == b"19900515"));
         assert_eq!(decode_input(&written).text, out);
+    }
+
+    /// Two patients, the second in a message that declares `*` as its
+    /// field separator. Read with the first header's `|`, its segments did
+    /// not even split into fields: the second patient was copied in clear
+    /// and left out of the list of PHI fields.
+    const TWO_SEPARATORS: &str = "MSH|^~\\&|A|B|C|D|20260101||ADT^A01|1|P|2.5\r\
+PID|1||111^^^H^MR||ALPHA^ANNA||19800101\r\
+MSH*^~\\&*A*B*C*D*20260101**ADT^A01*2*P*2.5\r\
+PID*1**222^^^H^MR**BRAVO^BORIS**19900202\r\
+NK1*1*CHARLIE^CARL*SPO\r";
+
+    #[test]
+    fn each_message_is_masked_with_the_delimiters_its_own_msh_declares() {
+        let msg = parse(TWO_SEPARATORS);
+        let out = anonymize_message(&msg);
+        for value in ["111", "ALPHA", "ANNA", "19800101", "222", "BRAVO", "BORIS", "19900202", "CHARLIE", "CARL"] {
+            assert!(!out.contains(value), "{value} left in clear: {out}");
+        }
+        assert!(out.contains("\rPID|1||000^^^H^MR||REDACTED^REDACTED||19000101\r"), "{out}");
+        assert!(out.contains("\rPID*1**000^^^H^MR**REDACTED^REDACTED**19000101\rNK1*1*C***^C****SPO"), "{out}");
+        // The dialog lists the second patient's fields too, where they are.
+        let found: Vec<_> = detect_phi(&msg).into_iter().map(|p| (p.segment_idx, format!("{}-{}", p.segment_type, p.field_position), p.current_value)).collect();
+        assert!(found.contains(&(1, "PID-5".into(), "ALPHA^ANNA".into())), "{found:?}");
+        assert!(found.contains(&(3, "PID-5".into(), "BRAVO^BORIS".into())), "{found:?}");
+        assert!(found.contains(&(3, "PID-7".into(), "19900202".into())), "{found:?}");
+        assert!(found.contains(&(4, "NK1-2".into(), "CHARLIE^CARL".into())), "{found:?}");
+        // A masked copy of the file keeps its layout.
+        let lf = TWO_SEPARATORS.replace('\r', "\n");
+        let kept = anonymize_keeping_layout(&parse(&lf), &[]);
+        assert_eq!(kept, out.replace('\r', "\n") + "\n");
+        // Other component separators: the masked values keep their shape.
+        let dollar = parse("MSH|^~\\&|A|B|C|D|1||ADT^A01|1|P|2.5\rPID|1||1^^^H^MR\rMSH|$~\\&|A|B|C|D|1||ADT^A01|2|P|2.5\rPID|1||222$$$H$MR||BRAVO$BORIS");
+        assert!(anonymize_message(&dollar).ends_with("\rPID|1||000$$$H$MR||REDACTED$REDACTED"), "{}", anonymize_message(&dollar));
+    }
+
+    /// A message logged after a time stamp on its MSH line keeps the log
+    /// text as it was, and is masked with its own delimiters.
+    #[test]
+    fn a_logged_message_keeps_its_log_prefix_and_is_masked() {
+        let text = "MSH|^~\\&|A|B|C|D|1||ADT^A01|1|P|2.5\rPID|1||111||ALPHA^ANNA\n\
+            2026-03-02 10:15:04 INFO Received: MSH*^~\\&*A*B*C*D*1**ADT^A08*2*P*2.5\rPID*1**222**BRAVO^BORIS**19900202\n\
+            2026-03-02 10:15:05 INFO response: AA\n";
+        let msg = parse(text);
+        let out = anonymize_keeping_layout(&msg, &[]);
+        assert!(!out.contains("BRAVO") && !out.contains("222") && !out.contains("19900202") && !out.contains("ALPHA"), "{out}");
+        assert!(out.contains("\n2026-03-02 10:15:04 INFO Received: MSH*^~\\&*A*B*C*D*1**ADT^A08*2*P*2.5\rPID*1**000**REDACTED^REDACTED**19000101\n"), "{out}");
+        assert!(out.ends_with("\n2026-03-02 10:15:05 INFO response: AA\n"), "{out}");
+        // A plugin field on MSH reaches the logged header too.
+        let rules = [ExtraPhiField { segment: "MSH".into(), field: 4, name: String::new(), sensitivity: PhiSensitivity::High }];
+        assert!(anonymize_message_with_extra(&msg, &rules).contains("Received: MSH*^~\\&*A*REDACTED*C*"));
+    }
+
+    /// A header that cannot be read declares no components: each PHI
+    /// field of its message is masked whole, on the field separator it
+    /// does declare. A batch header with delimiters of its own does not
+    /// change how the messages after it are read.
+    #[test]
+    fn messages_with_an_unreadable_or_another_header_are_masked() {
+        let bad = parse("MSH|^~\\&|A|B|C|D|1||ADT^A01|1|P|2.5\rPID|1||111||ALPHA^ANNA\rMSH*^~\\&&*A*B*C*D*1**ADT^A01*2*P*2.5\rPID*1**222^^^H^MR**BRAVO^BORIS**19900202");
+        let out = anonymize_message(&bad);
+        assert!(out.ends_with("\rPID*1**REDACTED**REDACTED**19000101"), "{out}");
+        assert!(detect_phi(&bad).iter().any(|p| p.segment_idx == 3 && p.field_position == 5), "{:?}", detect_phi(&bad));
+        let batch = parse("FHS*^~\\&*LIS\rMSH|^~\\&|A|B|C|D|1||ADT^A01|1|P|2.5\rPID|1||111^^^H^MR||ALPHA^ANNA||19800101\rFTS*1");
+        let out = anonymize_message(&batch);
+        assert!(out.contains("\rPID|1||000^^^H^MR||REDACTED^REDACTED||19000101\r"), "{out}");
+        assert!(out.starts_with("FHS*^~\\&*LIS\r") && out.ends_with("\rFTS*1"), "{out}");
+    }
+
+    /// A log rotated in the middle of a message starts with the end of one
+    /// whose MSH is not in the text, and a header written `msh|` is not
+    /// one to the parser: these segments come before the first header and
+    /// must be masked too, whatever their field separator. Log lines and
+    /// line ends stay as they were.
+    #[test]
+    fn segments_before_the_first_header_are_masked() {
+        let pipe = Delimiters::default();
+        let rotated = "PID|1||111^^^H^MR||ROSSI^MARIO||19800101\rPV1|1|I\r";
+        assert_eq!(anonymize_text_before_header(rotated, &pipe, &[]), "PID|1||000^^^H^MR||REDACTED^REDACTED||19000101\rPV1|1|I\r");
+        let lower = "msh|^~\\&|A|B|C|D|20260101||ADT^A01|1|P|2.5\r\n  pid|1||111^^^H^MR||ROSSI^MARIO||19800101\r\n";
+        assert_eq!(
+            anonymize_text_before_header(lower, &pipe, &[]),
+            "msh|^~\\&|A|B|C|D|20260101||ADT^A01|1|P|2.5\r\n  pid|1||000^^^H^MR||REDACTED^REDACTED||19000101\r\n"
+        );
+        // Split on the separator the line uses: the first header's
+        // delimiters, the standard ones for `|`, else that one alone.
+        let star = Delimiters { field: b'*', ..pipe };
+        assert_eq!(anonymize_text_before_header("PID*1**111^^^H^MR**ROSSI^MARIO\n", &star, &[]), "PID*1**000^^^H^MR**REDACTED^REDACTED\n");
+        assert_eq!(anonymize_text_before_header("PID|1||111^^^H^MR||ROSSI^MARIO", &star, &[]), "PID|1||000^^^H^MR||REDACTED^REDACTED");
+        assert_eq!(anonymize_text_before_header("\x0bPID#1##111^^^H^MR##ROSSI^MARIO##19800101", &pipe, &[]), "\x0bPID#1##REDACTED##REDACTED##19000101");
+        // A plugin field, and a lower-case segment.
+        let zpi = [ExtraPhiField { segment: "ZPI".into(), field: 2, name: String::new(), sensitivity: PhiSensitivity::High }];
+        assert_eq!(anonymize_text_before_header("zpi|1|SECRET\r", &pipe, &zpi), "zpi|1|REDACTED\r");
+        // Log text is no segment, and keeps its line ends.
+        for log in [
+            "INFO  2026-03-02 10:15:01,001 [ADT_IN Source Connector] transformer: Received: ",
+            "2026-03-02 10:15:01.001 INFO  [Route 'Lab'] Message 900001 received:\r\n",
+            "[2026/03/02] Message 1:\n\n",
+            "ERR: connection reset by peer\rWARN|retrying\r",
+        ] {
+            assert_eq!(anonymize_text_before_header(log, &pipe, &[]), log);
+        }
+    }
+
+    /// Masking a text of many messages masks each message as it would be
+    /// masked alone, in every layout the message list reads.
+    #[test]
+    fn every_message_of_a_log_is_masked_as_it_is_alone() {
+        use crate::parser::hl7::message_list::samples::{sample, Style};
+        for style in Style::ALL {
+            let s = sample(style, 12, 7);
+            // The whole-text parser needs a header first.
+            let text = &s.text[["MSH", "FHS"].iter().filter_map(|h| s.text.find(h)).min().unwrap()..];
+            let msg = parse(text);
+            let out = anonymize_keeping_layout(&msg, &[]);
+            let (before, after) = (message_list::boundaries(text.as_bytes()), message_list::boundaries(out.as_bytes()));
+            assert_eq!(before.entries.len(), after.entries.len(), "{style:?}");
+            for (i, (b, a)) in before.entries.iter().zip(&after.entries).enumerate() {
+                let alone = anonymize_keeping_layout(&parse(&text[b.range()]), &[]);
+                assert_eq!(&out[a.range()], alone, "{style:?}, message {i}");
+            }
+            let found = detect_phi(&msg);
+            for entry in &before.entries {
+                let alone = detect_phi(&parse(&text[entry.range()]));
+                let here: Vec<_> = found
+                    .iter()
+                    .filter(|p| (msg.segments[p.segment_idx].span.end as u32) > entry.start && (msg.segments[p.segment_idx].span.start as u32) < entry.end)
+                    .map(|p| (&p.field_name, &p.current_value))
+                    .collect();
+                assert_eq!(here, alone.iter().map(|p| (&p.field_name, &p.current_value)).collect::<Vec<_>>(), "{style:?}");
+            }
+        }
     }
 }
 

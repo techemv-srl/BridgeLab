@@ -1,0 +1,24 @@
+# Translations the guide's concept maps lack (see messages.toml for the format).
+
+[[vocab_add]]
+map = "ObservationResultStatusCodesInterpretation"
+reason = "Observation.status is required (1..1) in R4, and the guide leaves R, I and S without a FHIR status, so an OBX with the very common R would make an invalid Observation. R (entered, not verified) and S (partial) are preliminary results; I (specimen in lab, results pending) is registered."
+codes = [
+    { system = "HL70085", v2 = "R", code = "preliminary", fhir_system = "http://hl7.org/fhir/observation-status", display = "Preliminary" },
+    { system = "HL70085", v2 = "S", code = "preliminary", fhir_system = "http://hl7.org/fhir/observation-status", display = "Preliminary" },
+    { system = "HL70085", v2 = "I", code = "registered", fhir_system = "http://hl7.org/fhir/observation-status", display = "Registered" },
+]
+
+[[vocab_add]]
+map = "ResultStatus[Non-Queries]"
+reason = "DiagnosticReport.status is required, and the guide leaves OBR-25 A (some, but not all, results available) without a status, so the report fell back to unknown. Some results available is a partial report."
+codes = [
+    { system = "HL70123", v2 = "A", code = "partial", fhir_system = "http://hl7.org/fhir/diagnostic-report-status", display = "Partial" },
+]
+
+[[vocab_add]]
+map = "ObservationResultStatusCodesInterpretation"
+reason = "Observation.status is required, and the guide leaves U without a FHIR status. U (results status change to final without retransmitting results already sent as preliminary) says the result is final."
+codes = [
+    { system = "HL70085", v2 = "U", code = "final", fhir_system = "http://hl7.org/fhir/observation-status", display = "Final" },
+]

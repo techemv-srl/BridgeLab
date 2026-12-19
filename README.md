@@ -8,7 +8,7 @@
 
 Free and open-source core (MIT), free for commercial use. **Pro** adds the MLLP
 listener, batch validation, PHI masking, FHIRPath, JSON/CSV export, FHIR package
-installation and the full XSD catalogue - EUR 249 per
+installation, HL7 v2 to FHIR R4 conversion and the full XSD catalogue - EUR 249 per
 seat per year, EUR 199 for the first year on licenses bought by 31 December 2026.
 [Download or buy](https://techemv-srl.github.io/BridgeLab/)
 
@@ -30,10 +30,12 @@ seat per year, EUR 199 for the first year on licenses bought by 31 December 2026
   — ten selectable versions, 1,965 message definitions. The version is read from MSH-12, so field names,
   data types and lengths come from the catalogue the message itself declares; v2.7.1 is a technical correction
   of v2.7 and shares its definitions, so it is offered as an alias. HL7 v2.8+ is not covered:
-  [hl7-dictionary](https://github.com/Ensighten/hl7-dictionary), the MIT-licensed source behind these, stops at v2.7
+  [hl7-dictionary](https://github.com/fernandojsg/hl7-dictionary) by Fernando Serrano, the MIT-licensed source behind these, stops at v2.7
 - **FHIR support** - Parse and validate JSON/XML FHIR resources (Patient, Observation, Bundle, ...), with profile validation against the built-in FHIR R4 core and any installed FHIR NPM package (cardinality, element types, choice elements, fixed values, unknown elements, primitive formats, Bundle references) — offline, nothing to download. Installing a package is Pro; packages already installed keep validating in every tier
-- **FHIRPath 2.0** - Full operator set and ~70 functions, checked against the official HL7 FHIRPath test suite (984 of 1,053 runnable cases pass, `lowBoundary()`/`highBoundary()` included; the gaps are listed in [ROADMAP.md](ROADMAP.md))
+- **FHIRPath 2.0** - Full operator set and ~70 functions, checked against the official HL7 FHIRPath test suite (1,327 of 1,521 runnable cases pass, `lowBoundary()`/`highBoundary()` included; the gaps are listed in [ROADMAP.md](ROADMAP.md))
+- **HL7 v2 to FHIR R4** - Tools → Convert to FHIR R4… (Pro) turns the message the caret is in into a FHIR R4 Bundle with the mappings of the HL7 Version 2 to FHIR implementation guide (1.0.0): ADT (A01, A02, A05, A06, A09, A11, A17 and the events that use them, A03 with the A01 map) and ORU^R01. The Bundle opens validated in a new tab, with a Conversion panel listing the resources made and every value not converted, each a click away from its field. `bridgelab-cli convert` does the same from the command line, free
 - **Folded long fields** - Large fields show as a chip such as `⟨Base64 · 4.7 MB⟩`, expandable inline or all at once; the file keeps the full text
+- **Message list** - A file of several messages (an interface engine's log, an FHS/BHS batch, an MLLP capture) gets a list of them (View → Messages): date, type, control ID, sender, patient, the log line; search, conditions on any field (`PID-8 = F`, `MSH-7 <= 2026-03-02`), columns for any field, sorting; each message opens on its own, and the messages or the rows shown export to a file or to CSV. A log that starts with a line of its own, and any text of several messages over 16 MB, is read one message at a time: the one the caret is in
 - **Validation** - Structural, field-level, data-type validation with 5 rule categories
 - **MLLP transport** - Client & server with custom framing, auto-ACK, encoding selection
 - **HTTP client** - GET/POST/PUT/DELETE/PATCH with Basic/Bearer auth, headers, timeout
@@ -48,7 +50,7 @@ seat per year, EUR 199 for the first year on licenses bought by 31 December 2026
 - **ACK filters** - The listener console and the send history filter by outcome (AA / AE / AR / no ACK / failed) with live counts; MLLP sends record the ACK code they got back
 - **Schema-aware Tree** - Optional view that injects placeholder rows for every field defined by the standard so you see what _could_ be populated
 - **Precise Editor ↔ Tree navigation** - Right-click a field in the editor to highlight it in the tree, or right-click a tree node to select the matching range in Monaco
-- **Command line** - `bridgelab-cli` validates, anonymizes, converts, tests and sends from a terminal or a CI pipeline, with JUnit output: a binary for each platform in every release, and the container image `ghcr.io/techemv-srl/bridgelab-cli` (tagged with the version and `latest`). See [tools/bridgelab-cli/README.md](tools/bridgelab-cli/README.md)
+- **Command line** - `bridgelab-cli` validates, anonymizes, converts (to JSON, and to FHIR R4 with `convert`), tests and sends from a terminal or a CI pipeline, with JUnit output, free: a binary for each platform in every release, and the container image `ghcr.io/techemv-srl/bridgelab-cli` (tagged with the version and `latest`). See [tools/bridgelab-cli/README.md](tools/bridgelab-cli/README.md)
 
 ## Stack
 
@@ -162,13 +164,14 @@ More checks belong to every release, none of them automatable:
   mention a feature and "Quote on request" where no price is published,
   and update the date in the footnote. A cell that cannot be verified is
   removed, not guessed.
-- **Dependency advisories**: `cargo audit` on `src-tauri/`,
-  `tools/bridgelab-cli/` and `tools/hl7-schema-importer/`, `pnpm audit`
-  at the root on every dependency (not `--prod`: build and test tooling
-  count too). Fix what has a fix; note in the CHANGELOG what does not
-  (today `glib` 0.18, transitive through Tauri, and crates marked
-  unmaintained with no successor release). Updates that are not security fixes go in a
-  planned round at the start of the next release, not just before one.
+- **Dependency advisories**: `cargo audit` on every `Cargo.lock`
+  (`src-tauri/` and each tool under `tools/`, as the cargo audit
+  workflow does), `pnpm audit` at the root on every dependency (not
+  `--prod`: build and test tooling count too). Fix what has a fix; note
+  in the CHANGELOG what does not (today `curve25519-dalek` 4.1.3, through
+  `ed25519-dalek` for licence signatures, and crates marked unmaintained
+  with no successor release). Updates that are not security fixes go in
+  a planned round at the start of the next release, not just before one.
 - **The release note ends with the company footer**, after a horizontal
   rule, exactly as below. The release workflow's placeholder body already
   carries it; keep it when you paste the real note over the draft.
@@ -276,6 +279,13 @@ licence run `node scripts/gen-license-bundle.mjs`; a test
 is out of date. The bundle's `license` field, which ends up in the Linux
 package metadata, says `MIT AND BUSL-1.1` accordingly.
 
+[`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) and the
+[`LICENSES/`](LICENSES/) folder are bundle resources too, installed beside
+`LICENSE.txt`, and the `.deb` and `.rpm` also put them in
+`/usr/share/doc/bridgelab/`. The CLI's container image has them in
+`/usr/share/doc/bridgelab-cli/`, next to `LICENSE`, and the CLI binary
+carries them: `bridgelab-cli licenses` prints them.
+
 ## Building a Release
 
 Releases are built via GitHub Actions and require maintainer access.
@@ -374,6 +384,28 @@ Licenses are bought from the [website](https://techemv-srl.github.io/BridgeLab/)
 For invoices, purchase orders, multi-seat quotes, enterprise inquiries,
 integration support and bug reports outside GitHub Issues, reach us at the
 email above.
+
+## Third-party data and licences
+
+BridgeLab builds in data from other projects: the HL7 v2 catalogue and
+value tables come from [hl7-dictionary](https://github.com/fernandojsg/hl7-dictionary)
+(MIT, Copyright (c) 2015 Fernando Serrano), the HL7 v2 to FHIR conversion
+from the mapping tables of the
+[HL7 Version 2 to FHIR implementation guide](https://github.com/HL7/v2-to-fhir)
+(content CC0-1.0, repository Apache-2.0; converted and corrected by
+TECHEMV SRL), and FHIR validation from the FHIR R4 core definitions
+(CC0-1.0). The desktop app also builds in the
+[Monaco Editor](https://github.com/microsoft/monaco-editor) (MIT) with its
+[Codicons](https://github.com/microsoft/vscode-codicons) icon font
+(CC-BY-4.0), and Mozilla's root certificates through the
+[webpki-roots](https://github.com/rustls/webpki-roots) crate
+(CDLA-Permissive-2.0). [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) gives the
+sources, copyright notices, licences and changes; the licence texts are
+in [`LICENSES/`](LICENSES/). Every installer, the CLI's container image
+and the CLI itself carry both (`bridgelab-cli licenses`).
+
+HL7® and FHIR® are the registered trademarks of Health Level Seven
+International and their use does not constitute endorsement by HL7.
 
 ## License
 

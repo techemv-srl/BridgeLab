@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-vi.mock('$lib/ipc/database', () => ({
+vi.mock('#lib/ipc/database.ts', () => ({
 	getPreference: vi.fn(async () => null),
 	setPreference: vi.fn(async () => undefined),
 }));
 
-import { getPreference, setPreference } from '$lib/ipc/database';
+import { getPreference, setPreference } from '#lib/ipc/database.ts';
 import {
 	displayKeys,
 	monacoKeys,

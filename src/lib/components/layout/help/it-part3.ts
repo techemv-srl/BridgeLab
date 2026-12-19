@@ -96,6 +96,17 @@ apri un file il cui primo carattere non bianco è <code>{</code> e che
 contiene <code>"resourceType"</code>. Il tree passa a una vista
 specifica FHIR che mostra la gerarchia della risorsa come path JSON.</p>
 
+<p>Un altro JSON (un array, o un oggetto senza <code>"resourceType"</code>)
+viene segnalato come non risorsa FHIR; un JSON che non si riesce a leggere
+viene segnalato con la riga e la colonna in cui si interrompe. Un testo che inizia
+con <code>{</code> o <code>[</code> viene letto come HL7 v2 solo se contiene
+un'intestazione di messaggio fuori dalle stringhe tra virgolette: il log di
+un motore di integrazione le cui righe iniziano con un timestamp tra
+parentesi quadre o graffe (<code>[2026/03/02 08:00:07] …</code>) viene letto
+come il log di ogni altro motore, mentre una risorsa che contiene un
+messaggio incollato in una stringa resta JSON, anche quando la barra
+rovesciata o gli a capo del messaggio non sono preceduti da escape.</p>
+
 <h3>Formati supportati</h3>
 <ul>
 	<li><strong>JSON</strong> - Patient, Observation, Bundle,
@@ -172,7 +183,23 @@ della specifica, e circa settanta funzioni.</p>
 		nella stessa dimensione (<code>4 'g' = 4000 'mg'</code>);
 		<code>lowBoundary()</code>, <code>highBoundary()</code> e
 		<code>precision()</code> restituiscono l'intervallo rappresentato da
-		una data o da un decimale e la precisione con cui è scritto</li>
+		una data o da un decimale e la precisione con cui è scritto. I
+		decimali mantengono le cifre con cui sono scritti, anche nei calcoli,
+		con <code>round()</code> e con <code>toDecimal()</code> (<code>6.30 + 1.00</code> dà
+		<code>7.30</code>), e i risultati li mostrano così. Un quoziente
+		mantiene tutte le cifre quando finisce (<code>0.3 / 0.1</code> dà
+		<code>3.0</code>, <code>6.30 / 2</code> dà <code>3.15</code>), e
+		così una quantità convertita in un'altra unità (<code>500 'g'</code>
+		è <code>0.500 'kg'</code>). Uno che non finisce mai, come
+		<code>1 / 3</code> o dei minuti in ore, è arrotondato come lo
+		arrotonda la virgola mobile, a circa 16 cifre, ed è vuoto quando un
+		valore ha più cifre di così. Per un decimale
+		che una risorsa scrive con un esponente, caso che la specifica lascia
+		aperto, <code>toString()</code> scrive il valore senza esponente e
+		<code>precision()</code> conta le cifre decimali di questa forma:
+		<code>9.5e2</code> dà <code>950</code> e 0, <code>1.5E-3</code> dà
+		<code>0.0015</code> e 4. I suoi limiti seguono invece le cifre
+		scritte: quelli di <code>9.5e2</code> sono 945 e 955</li>
 	<li><strong>Estensioni FHIR:</strong> <code>extension(url)</code>,
 		<code>hasValue()</code> e <code>resolve()</code>, che segue una
 		Reference verso una risorsa contained o nel Bundle</li>
@@ -227,6 +254,20 @@ recente le scavalca.</p>
 massimo 1 GB, senza alcun file interno oltre i 64 MB. Una cartella, una pipe
 o un dispositivo scelti come package vengono rifiutati subito, come pure un
 archivio oltre questi limiti, con un messaggio che dice quale.</p>
+<p>Ciò che BridgeLab conserva di un package, il suo indice distillato,
+viene letto a ogni avvio e resta in memoria, quindi ha limiti propri: al
+massimo 32 MB, 50.000 definizioni e 500.000 voci (elementi, i loro tipi e
+target dei riferimenti, le parti di valori fissi e pattern), nessun URL,
+nome, percorso o codice oltre 4 KB e nessun valore fisso o pattern oltre
+64 KB. Una descrizione breve o un titolo di package oltre 4 KB viene
+invece troncato, all'installazione e quando si carica un file distillato.
+I package pubblicati ne restano molto al di sotto: i più grandi, come il
+core R5 e le estensioni cross-version, conservano meno di 6 MB e 75.000
+voci. Un package oltre un limite non viene installato, con un messaggio
+che dice quale. Un file distillato nella cartella dei package oltre un
+limite (messo lì a mano o installato da una versione precedente) non viene
+caricato, né letto oltre il limite che supera, e la finestra lo
+indica.</p>
 <p>Ogni validazione FHIR controlla, contro il core integrato e ciò che è
 installato sopra:</p>
 <ul>
@@ -315,6 +356,170 @@ un Patient minimale, una Observation di pressione arteriosa con
 componenti e un Bundle transaction le cui entry si referenziano a
 vicenda tramite <code>urn:uuid</code> — aprilo e prova la vista a
 grafo del Visualizzatore Bundle.</p>
+`,
+},
+{
+	id: 'v2-fhir',
+	heading: 'Conversione HL7 v2 → FHIR R4',
+	body: `
+<p><strong>Strumenti → Converti in FHIR R4…</strong>
+(<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>) trasforma il messaggio HL7
+v2 dell'editor in un <code>Bundle</code> FHIR R4, in una nuova scheda che
+porta il nome del messaggio (<em>ORU^R01 → FHIR</em>). Il messaggio resta
+com'è. La nuova scheda è una normale scheda FHIR: viene subito validata come
+fa F6 (il core R4 incorporato, i pacchetti installati, le tue regole FHIR) e
+accanto al pannello Validazione si apre il pannello
+<strong>Conversione</strong>.</p>
+
+<h3>Da dove vengono le mappe</h3>
+<p>BridgeLab segue le mappe della guida di implementazione HL7 <em>Version 2
+to FHIR</em>, versione 1.0.0 (pacchetto <code>hl7.fhir.uv.v2mappings</code>,
+HL7 International). Le sue tabelle sono incorporate in BridgeLab, compilate
+in anticipo e corrette dove non si possono usare così come sono pubblicate.
+<code>THIRD-PARTY-NOTICES.md</code> indica la fonte, le sue licenze (CC0-1.0
+per il contenuto, Apache-2.0 per il repository) e cosa è stato modificato.
+Il risultato è FHIR R4 (4.0.1) di base.</p>
+
+<h3>Messaggi supportati</h3>
+<ul>
+	<li><strong>ADT</strong>: le strutture ADT_A01, ADT_A02, ADT_A05,
+		ADT_A06, ADT_A09, ADT_A11 e ADT_A17, e gli eventi che le usano (A04,
+		A08, A13, A14, A28, A31, A07, A10…). La guida non ha una mappa per
+		ADT^A03: viene convertito con la mappa di A01, e il rapporto lo
+		dice.</li>
+	<li><strong>ORU^R01</strong>: risultati di laboratorio (non la variante
+		di microbiologia).</li>
+</ul>
+<p>Qualsiasi altro messaggio viene rifiutato, con l'elenco dei messaggi che
+si possono convertire. I campi si leggono per posizione: la guida mappa la
+v2.9 e conserva i campi più vecchi, quindi si convertono i messaggi dalla
+v2.3 in poi; una versione più vecchia o più recente si converte comunque,
+con una nota.</p>
+
+<h3>Quale messaggio</h3>
+<p>In un testo con più messaggi, quello in cui si trova il cursore: quello
+che indica la barra di stato (<em>Messaggio 3 di 12</em>). Con il cursore
+prima del primo messaggio (sulle righe d'intestazione di un batch) è il
+primo, dopo l'ultimo (sulla riga vuota che lascia un incolla) l'ultimo. Con
+il cursore su una riga tra due messaggi non si converte niente, e BridgeLab
+lo dice. In un
+testo letto un messaggio alla volta (un log, un file oltre 16 MB) è il
+messaggio corrente. Buste batch, righe di log e byte MLLP non ne fanno mai
+parte. Il pannello Conversione dice allora <em>convertito il messaggio 3 di
+12</em>.</p>
+
+<h3>Il pannello Conversione</h3>
+<p>L'intestazione mostra la mappa e la versione della guida (<em>ORU_R01 ·
+IG v2-to-FHIR 1.0.0</em>), un ripiego come A03 con la mappa di A01, le
+risorse create, e gli errori e gli avvisi della validazione; un clic apre il
+pannello Validazione. Le note informative non sono contate: ogni Bundle
+convertito ne ha una, per il <code>meta</code> che manca. I pulsanti aprono
+il Visualizzatore Bundle, copiano il rapporto come testo e lo esportano in
+JSON.</p>
+<p>L'elenco dice cosa il Bundle non contiene, e perché: <em>PID-18 ·
+Patient Account Number · la guida non lo mappa</em>, con il valore com'è nel
+messaggio, e le note della conversione. Si raggruppa per segmento o per
+motivo, e si possono mostrare o nascondere i valori non convertiti, gli
+avvisi e le note. I valori tecnici che nessuno si aspetta in FHIR (i Set ID,
+MSH-1, MSH-2) restano nascosti finché non spunti <em>Mostra i valori
+tecnici</em>. Un rapporto lungo si disegna una pagina alla volta.</p>
+<p>Un clic su una riga seleziona il suo campo nel messaggio, nell'editor e
+nell'albero, come un clic nell'albero. In un testo letto per intero,
+l'albero legge con le regole del primo messaggio la riga d'intestazione di
+un messaggio che comincia con testo di log, e ogni riga di uno che dichiara
+delimitatori propri: il campo viene allora selezionato nell'editor, e il suo segmento
+nell'albero. Se la scheda del messaggio è stata
+chiusa, o il suo testo è cambiato dopo la conversione, le righe lo dicono:
+converti di nuovo il messaggio per seguirle. <strong>Visualizza →
+Conversione</strong> riapre il pannello dopo averlo chiuso.</p>
+<p>Il pannello appartiene alla scheda convertita finché l'app è aperta:
+dopo un riavvio la scheda è una normale scheda FHIR, senza rapporto.</p>
+
+<h3>Opzioni</h3>
+<p><strong>Impostazioni → Conversione FHIR</strong>:</p>
+<ul>
+	<li><strong>Tipo di Bundle</strong>: <em>message</em> (come la guida
+		mappa MSH; MessageHeader per primo), <em>collection</em> o
+		<em>transaction</em> (ogni voce un POST).</li>
+	<li><strong>Orari senza fuso</strong>: un orario v2 senza fuso prende
+		quello di MSH-7; se nemmeno MSH-7 lo indica, il fuso orario di questo
+		computer (mostrato con il suo scostamento attuale) o uno scostamento
+		fisso a tua scelta. Il rapporto dice quando è stato usato.</li>
+	<li><strong>Gli stessi id per lo stesso messaggio</strong> (attivo): id
+		ricavati dal messaggio, così riconvertirlo dà gli stessi id (con la
+		Provenance attiva cambia comunque l'ora in cui la conversione è
+		registrata); disattivato, nuovi id casuali ogni volta.</li>
+	<li><strong>Includi le risorse Provenance</strong> (attivo) che la guida
+		crea da MSH ed EVN, e quella che registra la conversione.</li>
+	<li><strong>Crea una ServiceRequest per i risultati</strong>
+		(disattivato): la guida ne crea una per un ORU solo "if a
+		ServiceRequest needs to be created for the receiver". Porta il medico
+		richiedente (ORC-12, OBR-16), che non va da nessun'altra parte.</li>
+	<li><strong>Diagnosi (DG1)</strong>: condizioni (Condition) del paziente
+		(il default), diagnosi dell'incontro (Encounter) o di un episodio di
+		cura (EpisodeOfCare).</li>
+	<li><strong>Includi il messaggio originale nella Provenance</strong>
+		(disattivato), in base64, come documento a cui la Provenance rimanda:
+		solo con le risorse Provenance. Vedi <em>Privacy</em>.</li>
+</ul>
+
+<h3>Cosa decide BridgeLab</h3>
+<p>Dove la guida lascia una scelta all'implementatore, o i suoi dati non si
+possono seguire alla lettera, decide BridgeLab, e il rapporto lo dice:</p>
+<ul>
+	<li>Gli id sono ricavati dal messaggio (vedi <em>Opzioni</em>). Ogni
+		riferimento a una voce è il suo full URL <code>urn:uuid:</code>, e
+		nessuno punta a una voce che non c'è; le risorse Provenance indicano
+		il Bundle stesso con il suo identificativo (MSH-10).</li>
+	<li>Le righe che la guida applica solo in un caso descritto a parole le
+		decide BridgeLab: alcune seguono le opzioni qui sopra (dove va un DG1,
+		la ServiceRequest di un ORU…), alcune si applicano sempre (AL1-4 come
+		gravità della reazione, PID-19 come numero di
+		previdenza sociale USA…), alcune quando una condizione è vera (OBR-2
+		e OBR-3 identificano il referto quando ORC-2 e ORC-3 sono vuoti; un
+		ente assegnatario indicato da un OID, un UUID o un URI è un sistema,
+		altrimenti un'organizzazione), e le altre restano escluse. I valori
+		che una riga esclusa avrebbe preso sono elencati con il motivo.</li>
+	<li>Un elemento che R4 richiede e il messaggio non dà riceve un valore,
+		con un avviso, quando ce n'è uno adatto: uno stato che il messaggio non
+		indica è <code>unknown</code>, oppure <code>active</code> per una
+		Coverage o un EpisodeOfCare (un dato inviato in un messaggio è in
+		vigore), e un Encounter senza classe riceve la classe "unknown". I
+		codici di OBX-11 per cui la guida non dà uno stato ricevono quello più
+		vicino: R e S sono <code>preliminary</code>, I è
+		<code>registered</code>. Una risorsa che non si può completare non
+		viene creata, e il rapporto indica l'elemento che le mancava.</li>
+	<li>ADT^A03 si converte con la mappa di A01.</li>
+	<li>Le righe di testo di un OBX (ST, TX, FT ripetuti) formano un solo
+		valore, unito da a capo.</li>
+	<li>Le entità identiche (un'Organization, un Practitioner, una Location
+		nominati due volte) diventano una sola voce.</li>
+</ul>
+
+<h3>Limiti</h3>
+<ul>
+	<li>Il risultato è FHIR R4 di base come lo mappa la guida: nessun profilo
+		nazionale o locale (US Core, i profili italiani…) viene applicato.</li>
+	<li>La validazione controlla la struttura rispetto a R4; i codici non
+		sono verificati sui loro value set. Per i Bundle che contano usa anche
+		il validatore ufficiale HL7.</li>
+	<li>Un messaggio alla volta, solo da HL7 v2 a FHIR.</li>
+</ul>
+
+<h3>Privacy</h3>
+<p>Tutto avviene su questo computer. Il rapporto mostra i valori del
+messaggio, dati del paziente compresi: Copia rapporto ed Esporta rapporto
+JSON li mettono negli appunti e nel file che scegli. Con le risorse
+Provenance attive, <em>Includi il messaggio originale</em> mette nel Bundle
+l'intero messaggio, con tutti i dati del
+paziente che contiene, anche quelli che il Bundle altrimenti tralascia. Con
+le statistiche d'uso attive, BridgeLab conta le conversioni e non invia
+nulla del messaggio.</p>
+
+<h3>Edizione</h3>
+<p>La conversione nell'app fa parte di BridgeLab Pro, e del trial;
+Community mostra come passare a Pro. <code>bridgelab-cli convert</code> da
+riga di comando è gratuito.</p>
 `,
 },
 {
@@ -462,6 +667,8 @@ team di integrazione e ospedali.</p>
 		<td>—</td><td>✓</td><td>✓</td></tr>
 	<tr><td>Valutatore FHIRPath + Visualizzatore Bundle</td>
 		<td>—</td><td>✓</td><td>✓</td></tr>
+	<tr><td>Conversione HL7 v2 → FHIR R4</td>
+		<td>—</td><td>✓</td><td>✓</td></tr>
 	<tr><td>Test case salvati</td>
 		<td>10</td><td>Illimitati</td><td>Illimitati</td></tr>
 	<tr><td>SOAP + supporto prioritario</td>
@@ -470,7 +677,7 @@ team di integrazione e ospedali.</p>
 
 <p class="note">La tabella riguarda l'app desktop. La
 <code>bridgelab-cli</code> gratuita non legge licenze: i suoi comandi
-<code>anonymize</code>, <code>batch</code>, <code>to-json</code>,
+<code>anonymize</code>, <code>batch</code>, <code>convert</code>, <code>to-json</code>,
 <code>fhirpath</code> e i controlli con i pacchetti FHIR funzionano in
 ogni edizione; solo l'export XSD è limitato al set Community, e applica
 il limite di 3 plugin pack.</p>
@@ -649,6 +856,10 @@ una nuova combinazione di tasti, conferma con OK.</p>
 	<tr><td><kbd>Ctrl</kbd>+<kbd>J</kbd></td><td>Pannello validazione</td></tr>
 	<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd></td><td>Griglia segmenti</td></tr>
 	<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td><td>Pannello interpretazione</td></tr>
+	<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd></td><td>Elenco messaggi</td></tr>
+	<tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>PgGiù</kbd></td><td>Messaggio successivo</td></tr>
+	<tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>PgSu</kbd></td><td>Messaggio precedente</td></tr>
+	<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></td><td>Converti in FHIR R4</td></tr>
 	<tr><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td><td>Impostazioni</td></tr>
 	<tr><td><kbd>F1</kbd></td><td>Questo manuale, in una finestra propria: un altro F1 la porta in primo piano, e chiudendo la finestra principale si chiude anche questa</td></tr>
 	<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></td><td>Palette dei comandi dell'editor (tutti i comandi di Monaco: vai alla riga, piega, maiuscole/minuscole, ordina righe…; anche nel menu contestuale dell'editor)</td></tr>
@@ -672,7 +883,11 @@ richiede <kbd>Ctrl</kbd> o <kbd>Alt</kbd>, oppure è uno tra
 scrivi (su macOS <kbd>⌘</kbd> o <kbd>⌃</kbd>, perché <kbd>⌥</kbd> con
 una lettera scrive un carattere). Mentre è aperta una finestra di
 dialogo, le scorciatoie aspettano che venga chiusa; <kbd>F1</kbd>
-funziona comunque. <kbd>F1</kbd> apre sempre questo manuale, o lo porta in primo
+funziona comunque. Una finestra di dialogo prende la tastiera quando si
+apre, anche se aperta dall'editor: ciò che scrivi, <kbd>Tab</kbd> e
+<kbd>Invio</kbd> vanno alla finestra, mai al messaggio dietro, e
+<kbd>Esc</kbd> la chiude; l'editor riprende poi la tastiera, con il
+cursore dov'era. <kbd>F1</kbd> apre sempre questo manuale, o lo porta in primo
 piano. <em>Ri-analizza messaggio</em> non ha un tasto predefinito;
 assegnagliene uno se ti serve.</p>
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { interpretMessage, formatHl7Date, type Reading, type ReadValue, type Part } from './interpretation';
-import { setLocale } from '$lib/i18n';
+import { setLocale } from '#lib/i18n/index.ts';
 
 /** A value as interpret_message returns it. */
 function v(text: string, meaning: string | null = null, componentMeanings: (string | null)[] = []): ReadValue {
@@ -192,6 +192,39 @@ describe('sentence wording', () => {
 		expect(parts.find((p) => p.text === 'home')?.link).toEqual({ segmentIdx: 2, field: 6, repetition: 1, component: null });
 		expect(parts.find((p) => p.text === 'work')?.link).toEqual({ segmentIdx: 2, field: 6, repetition: 2, component: null });
 		expect(parts.find((p) => p.text === 'a b')?.link).toEqual({ segmentIdx: 2, field: 5, repetition: null, component: null });
+	});
+});
+
+describe('values cut by the backend', () => {
+	setLocale('en');
+	/** A value of 200 characters, the rest of the field left out. */
+	const cut = (text: string): ReadValue => ({ ...v(text), truncated: true });
+	const long = 'x'.repeat(200);
+	const read = (segment: Reading['segments'][number]) =>
+		text(interpretMessage({ version: '2.5', message_type: 'ORU^R01', segments: [segment] })[0].sentences[0]);
+	const obx = (type: string, values: ReadValue[]) => ({
+		segment_idx: 0, segment_type: 'OBX', segment_name: 'Observation/Result',
+		fields: [
+			{ position: 2, name: 'Value Type', data_type: 'ID', repetitions: [v(type)] },
+			{ position: 3, name: 'Observation Identifier', data_type: 'CWE', repetitions: [v('NOTE^Report')] },
+			{ position: 5, name: 'Observation Value', data_type: 'varies', repetitions: values },
+		],
+	});
+
+	it('end a long note with the ellipsis, as a single value does', () => {
+		const nte = {
+			segment_idx: 0, segment_type: 'NTE', segment_name: 'Notes and Comments',
+			fields: [{ position: 3, name: 'Comment', data_type: 'FT', repetitions: [cut(long)] }],
+		};
+		expect(read(nte)).toBe(`Note: ${long}….`);
+		expect(read(obx('ST', [cut(long)]))).toBe(`Report (NOTE): ${long}….`);
+	});
+
+	it('end a long TX or FT result with the ellipsis, after the repetition that was cut', () => {
+		expect(read(obx('TX', [cut(long)]))).toBe(`Report (NOTE): ${long}….`);
+		expect(read(obx('FT', [cut(long), v('Seen.')]))).toBe(`Report (NOTE): ${long}… Seen.`);
+		// Whole values keep no mark.
+		expect(read(obx('TX', [v('Seen.')]))).toBe('Report (NOTE): Seen.');
 	});
 });
 

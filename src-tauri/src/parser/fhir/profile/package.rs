@@ -9,7 +9,11 @@
 //! `<config>/BridgeLab/fhir-packages/<name>#<version>.json`. The core R4
 //! package is ~50 MB unpacked and 4581 files; the distilled index is a
 //! couple of megabytes in a single file, which is what makes loading it at
-//! startup reasonable.
+//! startup reasonable. A package whose index would not stay small, however
+//! small its archive, is refused ([`MAX_INDEX_BYTES`],
+//! [`MAX_INDEX_DEFINITIONS`], [`MAX_INDEX_ITEMS`], [`MAX_TEXT_BYTES`],
+//! [`MAX_FIXED_BYTES`]), and a distilled file over those limits is not
+//! loaded.
 
 use std::cell::Cell;
 use std::fs;
@@ -19,7 +23,8 @@ use std::rc::Rc;
 
 use serde_json::Value;
 
-use super::model::{from_structure_definition, Profile, ProfilePackage};
+use super::model::{cut_to_limit, from_structure_definition, kept, NotRead, Profile, ProfilePackage, TextTooLong};
+pub use super::model::MAX_TEXT_BYTES;
 
 /// Where installed packages live.
 pub fn packages_root() -> Option<PathBuf> {
@@ -41,10 +46,11 @@ const MAX_TOTAL_BYTES: u64 = 1024 * 1024 * 1024;
 /// tens of bytes, so a few MB of `[0,0,…]` or `[{},{},…]` would take
 /// gigabytes; the largest core definition has about 12 000.
 const MAX_JSON_ITEMS: usize = 1_000_000;
-/// Largest `fixed[x]` / `pattern[x]` value kept from a definition. Kept
-/// values stay in memory for as long as the package is installed; real
-/// ones are a code or a small CodeableConcept.
-const MAX_FIXED_BYTES: usize = 64 * 1024;
+/// Largest `fixed[x]` / `pattern[x]` value kept from a definition, written
+/// as compact JSON. Kept values stay in memory for as long as the package
+/// is installed; real ones are a code or a small CodeableConcept (in the
+/// published packages, none over 400 bytes).
+pub const MAX_FIXED_BYTES: usize = 64 * 1024;
 /// Largest GNU long-name or PAX header entry read. These describe the entry
 /// after them (a path, a size) and are read whole; real ones hold a path
 /// of a few hundred bytes. tar itself reads one whole before any check
@@ -58,6 +64,186 @@ const MAX_STREAM_BYTES: u64 = MAX_TOTAL_BYTES + 64 * 1024 * 1024;
 /// to about 50 MB); this is room for what MAX_TOTAL_BYTES of JSON
 /// compresses to.
 const MAX_PACKAGE_FILE_BYTES: u64 = 256 * 1024 * 1024;
+/// Largest distilled index kept from a package, as written to disk. It is
+/// read whole at every start and stays in memory for as long as the
+/// package is installed, so the limits on the archive say nothing about
+/// it: a 1 MB archive of definitions with 64 MB URLs distilled to 1 GB.
+/// The largest published packages come to under 6 MB (the cross-version
+/// extensions 5.6 MB, the R5 core 3.4 MB, the R4 core 2.9 MB).
+pub const MAX_INDEX_BYTES: u64 = 32 * 1024 * 1024;
+/// Most items a distilled index may hold: elements, their types and
+/// reference targets, and the parts of fixed values and patterns. Each
+/// costs memory beyond its text (a one-letter type code takes 4 bytes on
+/// disk and over 50 in memory), so an index of tiny items within
+/// [`MAX_INDEX_BYTES`] could still take ten times its size. The largest
+/// published packages hold under 75 000 (the R4 core about 32 000).
+pub const MAX_INDEX_ITEMS: usize = 500_000;
+/// Most definitions a distilled index may hold. Each costs about a
+/// kilobyte in memory once loaded and indexed, whatever it holds, so
+/// 32 MB of definitions without elements (no items) took 600 MB. Of the
+/// published packages (the R4, R4B and R5 cores, the extensions packs, the
+/// cross-version extensions, US Core, IPS and others), none holds 1 500:
+/// the cross-version extensions 1 426, the R4 core 653.
+pub const MAX_INDEX_DEFINITIONS: usize = 50_000;
+
+/// A limit on what is kept from a package that it goes past.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OverLimit {
+    /// The distilled index comes to more than [`MAX_INDEX_BYTES`].
+    Bytes,
+    /// It holds more than [`MAX_INDEX_DEFINITIONS`] definitions.
+    Definitions,
+    /// It holds more than [`MAX_INDEX_ITEMS`] items.
+    Items,
+    /// A definition holds a text over [`MAX_TEXT_BYTES`].
+    Text(TextTooLong),
+    /// A definition holds a fixed value or pattern over
+    /// [`MAX_FIXED_BYTES`]; `field` is `element.fixed` or `element.pattern`.
+    Fixed(TextTooLong),
+}
+
+impl OverLimit {
+    /// `bytes`, `definitions`, `items`, `text` or `fixed`: which limit,
+    /// for the window to say it in the user's language.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            OverLimit::Bytes => "bytes",
+            OverLimit::Definitions => "definitions",
+            OverLimit::Items => "items",
+            OverLimit::Text(_) => "text",
+            OverLimit::Fixed(_) => "fixed",
+        }
+    }
+
+    /// The limit, in the unit the messages give it: MB, definitions, items
+    /// or KB.
+    pub fn limit(&self) -> u64 {
+        match self {
+            OverLimit::Bytes => MAX_INDEX_BYTES >> 20,
+            OverLimit::Definitions => MAX_INDEX_DEFINITIONS as u64,
+            OverLimit::Items => MAX_INDEX_ITEMS as u64,
+            OverLimit::Text(_) => (MAX_TEXT_BYTES >> 10) as u64,
+            OverLimit::Fixed(_) => (MAX_FIXED_BYTES >> 10) as u64,
+        }
+    }
+
+    /// For a text or a fixed value, where it is (`url`, `element.path`,
+    /// `element.fixed`…).
+    pub fn field(&self) -> Option<&'static str> {
+        match self {
+            OverLimit::Text(too_long) | OverLimit::Fixed(too_long) => Some(too_long.field),
+            _ => None,
+        }
+    }
+
+    /// What goes past the limit, in English.
+    pub fn describe(&self) -> String {
+        match self {
+            OverLimit::Bytes => format!(
+                "the definitions kept from it come to more than {} MB (published packages come to a few MB)",
+                self.limit()
+            ),
+            OverLimit::Definitions => format!(
+                "it holds more than {} StructureDefinitions (published packages hold a few thousand at most)",
+                self.limit()
+            ),
+            OverLimit::Items => format!(
+                "the definitions kept from it hold more than {} elements, element types, reference targets \
+                 and parts of fixed values (published packages hold under 100000)",
+                self.limit()
+            ),
+            OverLimit::Text(too_long) => format!(
+                "one of its texts ({}) is {}, and none over {} KB is kept (published packages have none over 1 KB)",
+                too_long.field,
+                size_in_words(too_long.bytes as u64),
+                self.limit()
+            ),
+            OverLimit::Fixed(too_long) => format!(
+                "one of its fixed values or patterns ({}) is {}, and none over {} KB is kept (published packages have none over 1 KB)",
+                too_long.field,
+                size_in_words(too_long.bytes as u64),
+                self.limit()
+            ),
+        }
+    }
+
+    /// The error an install refused for it returns, naming the `file` in
+    /// the package when there is one. It starts with
+    /// `FHIR_PACKAGE_LIMIT:<kind>:<limit>:`, and `<field>:` for a text or a
+    /// fixed value, which the window reads to give the reason in the user's
+    /// language.
+    fn refusal(&self, file: Option<&Path>) -> String {
+        let code = match self.field() {
+            Some(field) => format!("FHIR_PACKAGE_LIMIT:{}:{}:{}:", self.kind(), self.limit(), field),
+            None => format!("FHIR_PACKAGE_LIMIT:{}:{}:", self.kind(), self.limit()),
+        };
+        let file = file.map(|f| format!(" ({})", f.display())).unwrap_or_default();
+        format!("{} The package was not installed: {}{}", code, self.describe(), file)
+    }
+}
+
+/// Bytes `value` takes written as compact JSON, as the distilled index is.
+fn json_len(value: &impl serde::Serialize) -> u64 {
+    struct Count(u64);
+    impl std::io::Write for Count {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0 += buf.len() as u64;
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut count = Count(0);
+    // Nothing here fails to serialise; a failure counts as too large.
+    match serde_json::to_writer(&mut count, value) {
+        Ok(()) => count.0,
+        Err(_) => u64::MAX,
+    }
+}
+
+/// What makes a distilled package one BridgeLab does not keep, if anything:
+/// the limits [`read_package`] enforces on what it distils.
+pub fn over_limits(package: &ProfilePackage) -> Option<OverLimit> {
+    over_limits_but_size(package).or_else(|| (json_len(package) > MAX_INDEX_BYTES).then_some(OverLimit::Bytes))
+}
+
+/// [`over_limits`] but for the size, which for a distilled package on disk
+/// is that of its file, checked before it is read. The texts only ever
+/// shown (short descriptions, the title) are cut rather than refused, by
+/// [`ProfilePackage::cut_shown_texts`] on a package read from disk.
+fn over_limits_but_size(package: &ProfilePackage) -> Option<OverLimit> {
+    if package.profiles.len() > MAX_INDEX_DEFINITIONS {
+        return Some(OverLimit::Definitions);
+    }
+    let header = [
+        ("package.json name", &package.name),
+        ("package.json version", &package.version),
+        ("package.json fhirVersions", &package.fhir_version),
+    ];
+    if let Some((field, text)) = header.into_iter().find(|(_, text)| text.len() > MAX_TEXT_BYTES) {
+        return Some(OverLimit::Text(TextTooLong { field, bytes: text.len() }));
+    }
+    if let Some(too_long) = package.profiles.iter().find_map(Profile::text_over_limit) {
+        return Some(OverLimit::Text(too_long));
+    }
+    if let Some(too_large) = package.profiles.iter().find_map(fixed_over_limit) {
+        return Some(OverLimit::Fixed(too_large));
+    }
+    (package.profiles.iter().map(Profile::item_count).sum::<usize>() > MAX_INDEX_ITEMS).then_some(OverLimit::Items)
+}
+
+/// The first fixed value or pattern `profile` holds over
+/// [`MAX_FIXED_BYTES`], with its size.
+fn fixed_over_limit(profile: &Profile) -> Option<TextTooLong> {
+    profile.elements.iter().find_map(|e| {
+        [("element.fixed", &e.fixed), ("element.pattern", &e.pattern)]
+            .into_iter()
+            .filter_map(|(field, value)| Some((field, json_len(value.as_ref()?))))
+            .find(|&(_, bytes)| bytes > MAX_FIXED_BYTES as u64)
+            .map(|(field, bytes)| TextTooLong { field, bytes: usize::try_from(bytes).unwrap_or(usize::MAX) })
+    })
+}
 
 /// A reader that gives at most `left` bytes and then fails, setting `over`
 /// so the caller can say why rather than report a corrupt archive.
@@ -162,6 +348,9 @@ fn read_package_from(compressed: impl Read, tgz: &Path, stream_limit: u64) -> Re
     let mut title = String::new();
     let mut fhir_version = String::new();
     let mut profiles: Vec<Profile> = Vec::new();
+    // What the distilled index holds so far.
+    let mut index_bytes: u64 = 0;
+    let mut index_items: usize = 0;
 
     // Raw entries: tar does not read the long-name and PAX entries itself,
     // so each one's size is checked here before a byte of it is read.
@@ -306,35 +495,48 @@ fn read_package_from(compressed: impl Read, tgz: &Path, stream_limit: u64) -> Re
         drop(text);
 
         if file_name == "package.json" {
-            name = string_at(&json, "name");
-            version = string_at(&json, "version");
-            title = string_at(&json, "title");
-            fhir_version = json
-                .get("fhirVersions")
-                .and_then(|v| v.as_array())
-                .and_then(|a| a.first())
-                .and_then(|v| v.as_str())
-                .unwrap_or_default()
-                .to_string();
+            let text = |key: &str, field: &'static str| {
+                let value = json.get(key).and_then(|v| v.as_str()).unwrap_or_default();
+                kept(value, field).map_err(|too_long| OverLimit::Text(too_long).refusal(Some(&path)))
+            };
+            name = text("name", "package.json name")?;
+            version = text("version", "package.json version")?;
+            // Shown in the package list only: a long one is cut.
+            title = cut_to_limit(json.get("title").and_then(|v| v.as_str()).unwrap_or_default());
+            fhir_version = kept(
+                json.get("fhirVersions")
+                    .and_then(|v| v.as_array())
+                    .and_then(|a| a.first())
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default(),
+                "package.json fhirVersions",
+            )
+            .map_err(|too_long| OverLimit::Text(too_long).refusal(Some(&path)))?;
             continue;
         }
 
         if json.get("resourceType").and_then(|v| v.as_str()) != Some("StructureDefinition") {
             continue;
         }
-        if let Some(profile) = from_structure_definition(&json) {
-            let oversized = profile.elements.iter().find(|e| {
-                [&e.fixed, &e.pattern].into_iter().flatten().any(|v| {
-                    serde_json::to_string(v).map_or(true, |t| t.len() > MAX_FIXED_BYTES)
-                })
-            });
-            if let Some(e) = oversized {
-                return Err(format!(
-                    "{} fixes {} to a value over {} KB; not installed",
-                    profile.url,
-                    e.path,
-                    MAX_FIXED_BYTES >> 10
-                ));
+        let distilled = from_structure_definition(&json)
+            .map_err(|too_long| OverLimit::Text(too_long).refusal(Some(&path)))?;
+        if let Some(profile) = distilled {
+            if let Some(too_large) = fixed_over_limit(&profile) {
+                return Err(OverLimit::Fixed(too_large).refusal(Some(&path)));
+            }
+            // What the index will hold, counted as each definition comes,
+            // so a package past the limits stops here, not once all of it
+            // is in memory.
+            index_bytes = index_bytes.saturating_add(json_len(&profile) + 1);
+            index_items = index_items.saturating_add(profile.item_count());
+            if index_bytes > MAX_INDEX_BYTES {
+                return Err(OverLimit::Bytes.refusal(None));
+            }
+            if index_items > MAX_INDEX_ITEMS {
+                return Err(OverLimit::Items.refusal(None));
+            }
+            if profiles.len() == MAX_INDEX_DEFINITIONS {
+                return Err(OverLimit::Definitions.refusal(None));
             }
             profiles.push(profile);
         }
@@ -354,13 +556,18 @@ fn read_package_from(compressed: impl Read, tgz: &Path, stream_limit: u64) -> Re
         ));
     }
 
-    Ok(ProfilePackage {
+    let package = ProfilePackage {
         name,
         version,
         title,
         fhir_version,
         profiles,
-    })
+    };
+    // The whole index, its header included, as it will be written.
+    if let Some(over) = over_limits(&package) {
+        return Err(over.refusal(None));
+    }
+    Ok(package)
 }
 
 /// File name a distilled package is stored under.
@@ -439,6 +646,9 @@ pub fn load_installed_from(root: &Path) -> Vec<ProfilePackage> {
 pub struct InstalledScan {
     pub packages: Vec<ProfilePackage>,
     pub skipped: Vec<(PathBuf, String)>,
+    /// The distilled packages among `skipped` that go past a limit on what
+    /// is kept from a package, with the limit, for the window to say.
+    pub over_limits: Vec<(PathBuf, OverLimit)>,
 }
 
 /// As [`load_installed_from`], but reports what went wrong instead of
@@ -447,10 +657,12 @@ pub struct InstalledScan {
 /// CLI uses it so a mistyped `--fhir-packages` never looks like a clean
 /// run against the core alone.
 pub fn scan_installed_from(root: &Path) -> Result<InstalledScan, String> {
+    use crate::utils::bounded_read::{read_regular_file, ReadRefusal};
     let entries = fs::read_dir(root).map_err(|e| format!("{}: {}", root.display(), e))?;
 
     let mut packages = Vec::new();
     let mut skipped = Vec::new();
+    let mut over_limits = Vec::new();
     for entry in entries.flatten() {
         let path = entry.path();
         // Folders, and hidden files such as .DS_Store, are not packages
@@ -479,23 +691,57 @@ pub fn scan_installed_from(root: &Path) -> Result<InstalledScan, String> {
                 continue;
             }
         }
-        match fs::read_to_string(&path) {
-            Ok(text) => match serde_json::from_str::<ProfilePackage>(&text) {
-                Ok(pkg) => packages.push(pkg),
-                Err(e) => skipped.push((path, format!("not a distilled FHIR package: {}", e))),
-            },
-            Err(e) => skipped.push((path, e.to_string())),
-        }
+        // One over the limits is not read at all: written before they
+        // were enforced, or by hand, it would be held in memory whole, at
+        // every start.
+        let bytes = match read_regular_file(&path, MAX_INDEX_BYTES) {
+            Ok(bytes) => bytes,
+            Err(ReadRefusal::TooLarge { size }) => {
+                skipped.push((
+                    path.clone(),
+                    format!(
+                        "{}, more than the {} MB a distilled package may take; install the package again, or delete the file",
+                        size_in_words(size),
+                        MAX_INDEX_BYTES >> 20
+                    ),
+                ));
+                over_limits.push((path, OverLimit::Bytes));
+                continue;
+            }
+            Err(ReadRefusal::NotRegular) => {
+                skipped.push((path, "not a regular file (a device or a named pipe)".into()));
+                continue;
+            }
+            Err(ReadRefusal::Io(e)) => {
+                skipped.push((path, e.to_string()));
+                continue;
+            }
+        };
+        // Its definitions and items are counted as they are read: one with
+        // too many is read no further than the first past the limit.
+        let over = match ProfilePackage::from_json_within(&bytes, MAX_INDEX_DEFINITIONS, MAX_INDEX_ITEMS) {
+            Ok(mut pkg) => {
+                pkg.cut_shown_texts();
+                match over_limits_but_size(&pkg) {
+                    None => {
+                        packages.push(pkg);
+                        continue;
+                    }
+                    Some(over) => over,
+                }
+            }
+            Err(NotRead::TooManyDefinitions) => OverLimit::Definitions,
+            Err(NotRead::TooManyItems) => OverLimit::Items,
+            Err(NotRead::Json(e)) => {
+                skipped.push((path, format!("not a distilled FHIR package: {}", e)));
+                continue;
+            }
+        };
+        skipped.push((path.clone(), format!("{}; install the package again, or delete the file", over.describe())));
+        over_limits.push((path, over));
     }
     packages.sort_by(|a, b| a.name.cmp(&b.name).then(a.version.cmp(&b.version)));
-    Ok(InstalledScan { packages, skipped })
-}
-
-fn string_at(v: &Value, key: &str) -> String {
-    v.get(key)
-        .and_then(|x| x.as_str())
-        .unwrap_or_default()
-        .to_string()
+    Ok(InstalledScan { packages, skipped, over_limits })
 }
 
 #[cfg(test)]
@@ -665,7 +911,9 @@ mod tests {
         let mut fixed = sd("http://acme.org/StructureDefinition/F", "Patient");
         fixed["snapshot"]["element"][1]["patternString"] = json!("x".repeat(MAX_FIXED_BYTES + 1));
         let tgz = make_tgz(&tmp, &[meta, ("StructureDefinition-F.json", fixed)]);
-        assert!(read_package(&tgz).unwrap_err().contains("KB"));
+        let err = read_package(&tgz).unwrap_err();
+        assert!(err.starts_with("FHIR_PACKAGE_LIMIT:fixed:64:element.pattern: The package was not installed:"), "{err}");
+        assert!(err.contains("(element.pattern) is 65539 bytes, and none over 64 KB is kept"), "{err}");
         fs::remove_dir_all(&tmp).ok();
     }
 
@@ -689,6 +937,362 @@ mod tests {
         std::fs::remove_dir_all(&root).ok();
     }
 
+    /// A 1 MB archive of definitions with 64 MB URLs used to install, and
+    /// wrote a distilled index of 1 GB that every start read whole: 2.1 GB
+    /// of memory for as long as the package stayed installed. A text over
+    /// the limit now refuses the package, whichever field it is in; a short
+    /// description, only ever shown in messages, is cut instead.
+    #[test]
+    fn a_definition_with_a_text_over_the_limit_is_refused() {
+        let tmp = std::env::temp_dir().join(format!("bl-pkg-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&tmp).unwrap();
+        let meta = ("package.json", json!({"name": "long.texts", "version": "1.0", "fhirVersions": ["4.0.1"]}));
+        let long = "a".repeat(MAX_TEXT_BYTES + 1);
+
+        // A URL of 1 MB, a few of them in a small archive.
+        let huge_url = |i: usize| sd(&format!("http://acme.org/{i}/{}", "u".repeat(1 << 20)), "Patient");
+        let tgz = make_tgz(&tmp, &[meta.clone(), ("A.json", huge_url(0)), ("B.json", huge_url(1)), ("C.json", huge_url(2))]);
+        assert!(fs::metadata(&tgz).unwrap().len() < 64 * 1024, "the archive is small");
+        let err = read_package(&tgz).unwrap_err();
+        assert!(err.starts_with("FHIR_PACKAGE_LIMIT:text:4:url: The package was not installed:"), "{err}");
+        assert!(err.contains("one of its texts (url) is 1 MB") && err.contains("package/A.json"), "{err}");
+
+        // Each other text kept, one at a time.
+        let base = sd("http://acme.org/StructureDefinition/P", "Patient");
+        let cases: Vec<(&str, Box<dyn Fn(&mut Value)>)> = vec![
+            ("name", Box::new(|v: &mut Value| v["name"] = json!(long))),
+            ("version", Box::new(|v: &mut Value| v["version"] = json!(long))),
+            ("type", Box::new(|v: &mut Value| v["type"] = json!(long))),
+            ("baseDefinition", Box::new(|v: &mut Value| v["baseDefinition"] = json!(long))),
+            ("fhirVersion", Box::new(|v: &mut Value| v["fhirVersion"] = json!(long))),
+            ("element.path", Box::new(|v: &mut Value| v["snapshot"]["element"][1]["path"] = json!(long))),
+            ("element.sliceName", Box::new(|v: &mut Value| v["snapshot"]["element"][1]["sliceName"] = json!(long))),
+            ("element.base.max", Box::new(|v: &mut Value| v["snapshot"]["element"][1]["base"] = json!({"max": long}))),
+            ("element.type.code", Box::new(|v: &mut Value| v["snapshot"]["element"][1]["type"] = json!([{"code": long}]))),
+            (
+                "element.type.targetProfile",
+                Box::new(|v: &mut Value| {
+                    v["snapshot"]["element"][1]["type"] = json!([{"code": "Reference", "targetProfile": [long]}])
+                }),
+            ),
+            (
+                "element.binding.valueSet",
+                Box::new(|v: &mut Value| {
+                    v["snapshot"]["element"][1]["binding"] = json!({"strength": "required", "valueSet": long})
+                }),
+            ),
+        ];
+        for (field, set) in cases {
+            let mut definition = base.clone();
+            set(&mut definition);
+            let tgz = make_tgz(&tmp, &[meta.clone(), ("P.json", definition)]);
+            let err = read_package(&tgz).unwrap_err();
+            assert!(err.starts_with(&format!("FHIR_PACKAGE_LIMIT:text:4:{field}: ")), "{field}: {err}");
+        }
+        for (key, field) in [("name", "package.json name"), ("version", "package.json version")] {
+            let mut meta = meta.1.clone();
+            meta[key] = json!(long);
+            let tgz = make_tgz(&tmp, &[("package.json", meta), ("P.json", base.clone())]);
+            let err = read_package(&tgz).unwrap_err();
+            assert!(err.starts_with(&format!("FHIR_PACKAGE_LIMIT:text:4:{field}: ")), "{field}: {err}");
+        }
+
+        // At the limit a text is kept whole; a longer short description or
+        // package title is cut, and the package installs.
+        let mut definition = base.clone();
+        definition["url"] = json!("u".repeat(MAX_TEXT_BYTES));
+        definition["snapshot"]["element"][1]["short"] = json!("é".repeat(MAX_TEXT_BYTES));
+        let mut titled = meta.1.clone();
+        titled["title"] = json!("t".repeat(3 * MAX_TEXT_BYTES));
+        let pkg = read_package(&make_tgz(&tmp, &[("package.json", titled), ("P.json", definition)])).unwrap();
+        assert_eq!(pkg.profiles[0].url.len(), MAX_TEXT_BYTES);
+        let short = &pkg.profiles[0].elements[1].short;
+        assert!(short.len() <= MAX_TEXT_BYTES && short.len() > MAX_TEXT_BYTES - 8, "{}", short.len());
+        assert!(short.starts_with("éé") && short.ends_with('…'));
+        assert!(pkg.title.len() <= MAX_TEXT_BYTES && pkg.title.ends_with('…'));
+        fs::remove_dir_all(&tmp).ok();
+    }
+
+    /// Texts within the limit can still add up: definitions whose index
+    /// would come to more than 32 MB, or hold more than 500 000 items,
+    /// refuse the package as well.
+    #[test]
+    fn a_package_whose_index_would_be_too_large_is_refused() {
+        let tmp = std::env::temp_dir().join(format!("bl-pkg-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&tmp).unwrap();
+        let meta = ("package.json", json!({"name": "big.index", "version": "1.0", "fhirVersions": ["4.0.1"]}));
+
+        // Nine definitions of 1000 elements, each with a short description
+        // as long as is kept: 37 MB of index from an archive of a few KB.
+        let short = "s".repeat(MAX_TEXT_BYTES);
+        let wide = |i: usize| {
+            let mut definition = sd(&format!("http://acme.org/StructureDefinition/W{i}"), "Patient");
+            let elements: Vec<Value> = (0..1000)
+                .map(|n| json!({"path": format!("Patient.e{n}"), "short": short}))
+                .collect();
+            definition["snapshot"]["element"] = Value::Array(elements);
+            (format!("W{i}.json"), definition)
+        };
+        let files: Vec<(String, Value)> = (0..9).map(wide).collect();
+        let mut entries: Vec<(&str, Value)> = vec![meta.clone()];
+        entries.extend(files.iter().map(|(n, v)| (n.as_str(), v.clone())));
+        let err = read_package(&make_tgz(&tmp, &entries)).unwrap_err();
+        assert!(err.starts_with("FHIR_PACKAGE_LIMIT:bytes:32: The package was not installed:"), "{err}");
+        assert!(err.contains("more than 32 MB"), "{err}");
+
+        // Two definitions with 260 000 one-letter type codes each: 7 MB of
+        // index, but over 500 000 items, each tens of bytes in memory.
+        let typed = |i: usize| {
+            let mut definition = sd(&format!("http://acme.org/StructureDefinition/T{i}"), "Patient");
+            definition["snapshot"]["element"][1]["type"] = Value::Array(vec![json!({"code": "a"}); 260_000]);
+            (format!("T{i}.json"), definition)
+        };
+        let files: Vec<(String, Value)> = (0..2).map(typed).collect();
+        let mut entries: Vec<(&str, Value)> = vec![meta];
+        entries.extend(files.iter().map(|(n, v)| (n.as_str(), v.clone())));
+        let err = read_package(&make_tgz(&tmp, &entries)).unwrap_err();
+        assert!(err.starts_with("FHIR_PACKAGE_LIMIT:items:500000: The package was not installed:"), "{err}");
+
+        // More definitions than 50 000, each as small as one can be.
+        let mut entries: Vec<(String, Value)> = vec![(
+            "package.json".into(),
+            json!({"name": "many.definitions", "version": "1.0", "fhirVersions": ["4.0.1"]}),
+        )];
+        entries.extend((0..=MAX_INDEX_DEFINITIONS).map(|i| {
+            let definition = json!({"resourceType": "StructureDefinition", "url": format!("u{i}"),
+                "snapshot": {"element": [{"path": "P"}]}});
+            (format!("D{i}.json"), definition)
+        }));
+        let entries: Vec<(&str, Value)> = entries.iter().map(|(n, v)| (n.as_str(), v.clone())).collect();
+        let err = read_package(&make_tgz(&tmp, &entries)).unwrap_err();
+        assert!(err.starts_with("FHIR_PACKAGE_LIMIT:definitions:50000: The package was not installed:"), "{err}");
+        fs::remove_dir_all(&tmp).ok();
+    }
+
+    /// A distilled package over the limits, installed before they were
+    /// enforced or put in the folder by hand, is not loaded: a large one is
+    /// not even read. The others load, and the registry names what it left
+    /// out.
+    #[test]
+    fn a_distilled_package_over_the_limits_is_not_loaded() {
+        let tmp = std::env::temp_dir().join(format!("bl-pkg-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&tmp).unwrap();
+        // Written the way an earlier version, or a hand, could write it.
+        let distilled = |name: &str, url: &str, elements: usize, short: &str| {
+            let mut definition = sd("http://acme.org/StructureDefinition/X", "Patient");
+            definition["snapshot"]["element"] = Value::Array(
+                (0..elements).map(|n| json!({"path": format!("Patient.e{n}"), "short": short})).collect(),
+            );
+            let mut profile = from_structure_definition(&definition).unwrap().unwrap();
+            profile.url = url.into();
+            serde_json::to_vec(&ProfilePackage {
+                name: name.into(),
+                version: "1.0".into(),
+                title: String::new(),
+                fhir_version: "4.0.1".into(),
+                profiles: vec![profile],
+            })
+            .unwrap()
+        };
+        // 34 MB, every text within the limit.
+        let big = distilled("big", "http://acme.org/StructureDefinition/Big", 8800, &"s".repeat(4000));
+        assert!(big.len() as u64 > MAX_INDEX_BYTES);
+        fs::write(tmp.join("big#1.0.json"), big).unwrap();
+        // Small, with a URL over the limit.
+        let long_url = format!("http://acme.org/{}", "u".repeat(MAX_TEXT_BYTES));
+        fs::write(tmp.join("long#1.0.json"), distilled("long", &long_url, 2, "")).unwrap();
+        fs::write(tmp.join("fine#1.0.json"), distilled("fine", "http://acme.org/StructureDefinition/Fine", 2, "")).unwrap();
+
+        let scan = scan_installed_from(&tmp).unwrap();
+        let names: Vec<&str> = scan.packages.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["fine"]);
+        let mut over: Vec<(String, OverLimit)> = scan
+            .over_limits
+            .iter()
+            .map(|(p, o)| (p.file_name().unwrap().to_string_lossy().into_owned(), o.clone()))
+            .collect();
+        over.sort_by(|a, b| a.0.cmp(&b.0));
+        assert_eq!(over[0], ("big#1.0.json".into(), OverLimit::Bytes));
+        assert_eq!(over[1].0, "long#1.0.json");
+        assert_eq!(over[1].1.field(), Some("url"));
+        let reasons: Vec<&str> = scan.skipped.iter().map(|(_, why)| why.as_str()).collect();
+        assert!(reasons.iter().any(|r| r.starts_with("34 MB, more than the 32 MB a distilled package may take")), "{reasons:?}");
+        assert!(reasons.iter().any(|r| r.starts_with("one of its texts (url) is 4112 bytes")), "{reasons:?}");
+
+        // The registry loads the rest and says what it left out.
+        let registry = super::super::ProfileRegistry::new();
+        registry.reload_from(Some(&tmp)).unwrap();
+        let loaded: Vec<String> = registry.packages().iter().filter(|p| !p.builtin).map(|p| p.name.clone()).collect();
+        assert_eq!(loaded, ["fine"]);
+        let mut left_out: Vec<(String, &str, u64, Option<&str>)> =
+            registry.not_loaded().into_iter().map(|n| (n.file, n.kind, n.limit, n.field)).collect();
+        left_out.sort();
+        assert_eq!(
+            left_out,
+            [("big#1.0.json".to_string(), "bytes", 32, None), ("long#1.0.json".to_string(), "text", 4, Some("url"))]
+        );
+        fs::remove_dir_all(&tmp).ok();
+    }
+
+    /// A distilled file is held to the definition and item limits as it is
+    /// read, not once all of it is in memory: 32 MB of one-letter type
+    /// codes, of `{"path":"a"}` elements or of `[]` in a fixed value took
+    /// 400 to 750 MB before it was refused, and 32 MB of definitions
+    /// without elements loaded at 600 MB. Each is now read no further than
+    /// the first one past a limit: what comes after it, here text that is
+    /// no JSON at all, is never reached.
+    #[test]
+    fn a_distilled_file_past_the_definition_or_item_limit_is_read_no_further() {
+        let tmp = std::env::temp_dir().join(format!("bl-pkg-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&tmp).unwrap();
+        let head = r#"{"name":"many","version":"1.0","profiles":[{"url":"http://acme.org/M","name":"M","kind":"resource","type":"Patient","elements":["#;
+        let repeated = |prefix: &str, item: &str, n: usize| {
+            let mut text = format!("{head}{prefix}");
+            text.push_str(&vec![item; n].join(","));
+            // Not JSON: a reader that got this far would call the file corrupt.
+            text.push_str(",\u{1}garbage");
+            text
+        };
+        let n = MAX_INDEX_ITEMS + 1;
+        // Type codes of one element (which counts as an item too, once read).
+        fs::write(tmp.join("types#1.0.json"), repeated(r#"{"path":"Patient","types":["#, r#""a""#, n)).unwrap();
+        // Elements.
+        fs::write(tmp.join("elements#1.0.json"), repeated("", r#"{"path":"a"}"#, n)).unwrap();
+        // The parts of a fixed value, and of a pattern holding numbers.
+        fs::write(tmp.join("fixed#1.0.json"), repeated(r#"{"path":"Patient","fixed":["#, "[]", n)).unwrap();
+        fs::write(tmp.join("pattern#1.0.json"), repeated(r#"{"path":"Patient","pattern":{"a":["#, "1.5", n)).unwrap();
+        // Definitions, without elements.
+        let mut definitions = r#"{"name":"many","version":"1.0","profiles":["#.to_string();
+        definitions.push_str(
+            &(0..=MAX_INDEX_DEFINITIONS)
+                .map(|i| format!(r#"{{"url":"http://acme.org/{i}","name":"","kind":"","type":"","elements":[]}}"#))
+                .collect::<Vec<_>>()
+                .join(","),
+        );
+        definitions.push_str(",\u{1}garbage");
+        fs::write(tmp.join("definitions#1.0.json"), definitions).unwrap();
+
+        let scan = scan_installed_from(&tmp).unwrap();
+        assert!(scan.packages.is_empty());
+        let mut over: Vec<(String, OverLimit)> = scan
+            .over_limits
+            .iter()
+            .map(|(p, o)| (p.file_name().unwrap().to_string_lossy().into_owned(), o.clone()))
+            .collect();
+        over.sort_by(|a, b| a.0.cmp(&b.0));
+        let files: Vec<&str> = over.iter().map(|(f, _)| f.as_str()).collect();
+        assert_eq!(
+            files,
+            ["definitions#1.0.json", "elements#1.0.json", "fixed#1.0.json", "pattern#1.0.json", "types#1.0.json"]
+        );
+        assert_eq!(over[0].1, OverLimit::Definitions);
+        assert!(over[1..].iter().all(|(_, o)| *o == OverLimit::Items), "{over:?}");
+        for (path, why) in &scan.skipped {
+            if path.ends_with("definitions#1.0.json") {
+                assert!(why.starts_with("it holds more than 50000 StructureDefinitions"), "{why}");
+            } else {
+                assert!(why.contains("more than 500000 elements, element types"), "{why}");
+            }
+        }
+
+        // At the limit, the same files load.
+        fs::remove_dir_all(&tmp).ok();
+        fs::create_dir_all(&tmp).unwrap();
+        let whole = |prefix: &str, item: &str, n: usize, end: &str| {
+            format!("{head}{prefix}{}{end}", vec![item; n].join(","))
+        };
+        // The element counts too: one element and MAX_INDEX_ITEMS - 1 codes.
+        let at_limit = whole(r#"{"path":"Patient","types":["#, r#""a""#, MAX_INDEX_ITEMS - 1, "]}]}]}");
+        fs::write(tmp.join("types#1.0.json"), at_limit).unwrap();
+        let scan = scan_installed_from(&tmp).unwrap();
+        assert!(scan.skipped.is_empty(), "{:?}", scan.skipped);
+        assert_eq!(scan.packages[0].profiles[0].item_count(), MAX_INDEX_ITEMS);
+        fs::remove_dir_all(&tmp).ok();
+    }
+
+    /// Counted as it is read, a distilled package holds what serde_json
+    /// would have built, and as many items as [`Profile::item_count`]
+    /// counts: a package that installs loads, whatever its fixed values
+    /// hold (decimals, large numbers, nested objects, nulls).
+    #[test]
+    fn reading_within_the_item_limit_builds_the_same_package() {
+        let mut definition = sd("http://acme.org/StructureDefinition/V", "Observation");
+        definition["snapshot"]["element"][1]["fixedQuantity"] =
+            json!({"value": 1.50, "big": 123456789012345678901234567890u128, "neg": -3, "unit": "mg", "nothing": null});
+        definition["snapshot"]["element"][1]["patternCodeableConcept"] =
+            json!({"coding": [{"system": "http://loinc.org", "code": "1234-5"}, {}], "text": "", "flags": [true, false, 0.0]});
+        definition["snapshot"]["element"][1]["type"] =
+            json!([{"code": "Reference", "targetProfile": ["http://a/1", "http://a/2"]}, {"code": "string"}]);
+        let profile = from_structure_definition(&definition).unwrap().unwrap();
+        let package = ProfilePackage {
+            name: "values".into(),
+            version: "1.0".into(),
+            title: String::new(),
+            fhir_version: "4.0.1".into(),
+            profiles: vec![profile],
+        };
+        let json = serde_json::to_vec(&package).unwrap();
+        let items = package.profiles[0].item_count();
+        let read = ProfilePackage::from_json_within(&json, MAX_INDEX_DEFINITIONS, items).expect("exactly at its count");
+        assert_eq!(serde_json::to_string(&read).unwrap(), String::from_utf8(json.clone()).unwrap());
+        assert_eq!(read.profiles[0].elements[1].fixed, package.profiles[0].elements[1].fixed);
+        assert!(matches!(ProfilePackage::from_json_within(&json, MAX_INDEX_DEFINITIONS, items - 1), Err(NotRead::TooManyItems)));
+        // Not JSON is said to be so.
+        assert!(matches!(ProfilePackage::from_json_within(b"{\"name\":", MAX_INDEX_DEFINITIONS, items), Err(NotRead::Json(_))));
+    }
+
+    /// A short description or a package title over 4 KB is cut when a
+    /// package is installed; a distilled file holding a longer one (from an
+    /// earlier version, or written by hand) loads with it cut, as an
+    /// install would have, rather than not at all. A fixed value over
+    /// 64 KB refuses an install, and leaves such a file out of the load.
+    #[test]
+    fn a_distilled_package_loads_with_long_descriptions_cut_and_not_with_a_large_fixed_value() {
+        let tmp = std::env::temp_dir().join(format!("bl-pkg-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&tmp).unwrap();
+        let write = |file: &str, change: &dyn Fn(&mut ProfilePackage)| {
+            let profile = from_structure_definition(&sd("http://acme.org/StructureDefinition/X", "Patient"))
+                .unwrap()
+                .unwrap();
+            let mut package = ProfilePackage {
+                name: file.into(),
+                version: "1.0".into(),
+                title: String::new(),
+                fhir_version: "4.0.1".into(),
+                profiles: vec![profile],
+            };
+            change(&mut package);
+            fs::write(tmp.join(format!("{file}#1.0.json")), serde_json::to_vec(&package).unwrap()).unwrap();
+        };
+        write("short", &|p| p.profiles[0].elements[1].short = "s".repeat(5000));
+        write("title", &|p| p.title = "t".repeat(5000));
+        write("fixed", &|p| p.profiles[0].elements[1].fixed = Some(json!("f".repeat(MAX_FIXED_BYTES))));
+
+        let scan = scan_installed_from(&tmp).unwrap();
+        let names: Vec<&str> = scan.packages.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["short", "title"]);
+        let short = &scan.packages[0].profiles[0].elements[1].short;
+        assert!(short.len() <= MAX_TEXT_BYTES && short.ends_with('…'), "{}", short.len());
+        let title = &scan.packages[1].title;
+        assert!(title.len() <= MAX_TEXT_BYTES && title.ends_with('…'), "{}", title.len());
+        assert_eq!(scan.over_limits.len(), 1);
+        assert_eq!(scan.over_limits[0].0.file_name().unwrap(), "fixed#1.0.json");
+        assert_eq!(scan.over_limits[0].1.kind(), "fixed");
+        assert_eq!(scan.over_limits[0].1.field(), Some("element.fixed"));
+        assert!(
+            scan.skipped[0].1.starts_with("one of its fixed values or patterns (element.fixed) is 65538 bytes"),
+            "{}",
+            scan.skipped[0].1
+        );
+
+        let registry = super::super::ProfileRegistry::new();
+        registry.reload_from(Some(&tmp)).unwrap();
+        let left_out: Vec<(String, &str, u64, Option<&str>)> =
+            registry.not_loaded().into_iter().map(|n| (n.file, n.kind, n.limit, n.field)).collect();
+        assert_eq!(left_out, [("fixed#1.0.json".to_string(), "fixed", 64, Some("element.fixed"))]);
+        fs::remove_dir_all(&tmp).ok();
+    }
+
     #[test]
     fn the_built_in_core_decodes_and_carries_the_base_definitions() {
         let core = builtin().expect("embedded core decodes");
@@ -696,6 +1300,23 @@ mod tests {
         assert_eq!(core.version, "4.0.1");
         assert_eq!(core.fhir_version, "4.0.1");
         assert!(core.profiles.len() > 500, "{} profiles", core.profiles.len());
+        // Far within the limits on what is kept from a package.
+        assert_eq!(over_limits(&core), None);
+        assert!(json_len(&core) < MAX_INDEX_BYTES / 8, "{} bytes", json_len(&core));
+        let items: usize = core.profiles.iter().map(Profile::item_count).sum();
+        assert!(items < MAX_INDEX_ITEMS / 8, "{items} items");
+        // Read as a distilled file is, it holds the same, counted the same.
+        let mut json = Vec::new();
+        flate2::read::GzDecoder::new(BUILTIN_CORE).read_to_end(&mut json).unwrap();
+        let definitions = core.profiles.len();
+        assert!(definitions < MAX_INDEX_DEFINITIONS / 8, "{definitions} definitions");
+        let read = ProfilePackage::from_json_within(&json, definitions, items).expect("within its own counts");
+        assert_eq!(serde_json::to_string(&read).unwrap(), serde_json::to_string(&core).unwrap());
+        assert!(matches!(ProfilePackage::from_json_within(&json, definitions, items - 1), Err(NotRead::TooManyItems)));
+        assert!(matches!(
+            ProfilePackage::from_json_within(&json, definitions - 1, items),
+            Err(NotRead::TooManyDefinitions)
+        ));
         let mut index = super::super::model::ProfileIndex::default();
         index.add_builtin(core);
         for t in ["Patient", "Observation", "Bundle", "MessageHeader", "Quantity", "Reference"] {

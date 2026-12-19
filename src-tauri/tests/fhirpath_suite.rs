@@ -29,23 +29,71 @@ use serde_json::Value;
 /// Pass rate the engine is known to reach over the runnable cases. Raise it
 /// whenever conformance improves; never lower it to make a change pass.
 ///
-/// The shortfall is concentrated in a few places, all of them known:
+/// It is measured on the suite at the commit `scripts/fetch-fhirpath-suite.sh`
+/// pins: 1,327 of 1,521 runnable cases pass. The 194 that fail, by cause:
 ///
-/// - Cases that expect an *unknown element* to be rejected (`name.given1`,
-///   `Observation.valueQuantity`), the semantic checks of `is`/`as` and the
-///   `type()` of a FHIR primitive need the StructureDefinitions loaded.
-/// - Compound units (`2 'cm' * 2 'm'`) need a full UCUM engine.
-/// - The declared type of an ordinary primitive (`Patient.gender.is(id)`,
-///   `ofType(string)` on a `code`), `conformsTo()` and strict-mode
-///   rejections (`children().skip(1)`) need the definitions as well; choice
-///   elements are typed from their key.
-///
-/// `lowBoundary()` / `highBoundary()` pass, on literals and on the decimals
-/// of `parameters-example-decimals.xml` alike (`9.5e2`: the precision is in
-/// the mantissa). Two cases expect `@2014-01-01T08.highBoundary(17)` to
-/// be `08:00:59.999`; the engine follows the specification's own example
-/// for that expression, `08:59:59.999`.
-const BASELINE_PASS_RATE: f64 = 0.93;
+/// - FHIR types and System types (55). The suite keeps them apart: content
+///   read from the resource has a FHIR type (`Patient.active is boolean`,
+///   its `type().namespace` is `FHIR`), and a literal or the result of an
+///   operator has a System type (`'abc' is string` and `(1 + 2) is integer`
+///   are false). The engine types a value by its JSON shape, so either name
+///   matches either kind of value.
+/// - Type names (7) are case sensitive, and an unknown one (`FHIR.String`,
+///   `string1`) is an error; the engine accepts either case and gives empty
+///   for an unknown name.
+/// - Cases evaluated from a node inside the resource (30): the harness
+///   evaluates every expression from the resource root and ignores a test's
+///   `context`. 29 of them are the `isSemanticChecks` group, which also
+///   checks type guards against a declared `contextType` before evaluation;
+///   the engine has no such static check.
+/// - The element definitions, needed at evaluation time (17): rejecting an
+///   unknown element (`name.given1`, `Observation.valueQuantity`) or a path
+///   from the wrong resource (`Encounter.name.given` on a Patient), the
+///   declared type of an ordinary primitive (`Patient.gender.is(id)`,
+///   `ofType(string)` on a `code`), strict-mode rejections
+///   (`children().skip(1)`) and `conformsTo()`. Choice elements are typed
+///   from their key.
+/// - Quantities (48):
+///   - a plain number, or a unit of `'1'`, added to or subtracted from a
+///     quantity takes its unit (`1 'mg' + 1` is `2 'mg'`), and compared with
+///     one gives empty; the engine rejects them or gives empty (18);
+///   - `+` and `-` give their result in the more granular unit
+///     (`3 'm' + 3 'cm'` is `303 'cm'`); the engine keeps the left one (13);
+///   - calendar durations (11): `year` and `month` go only with each other,
+///     a calendar year is not the UCUM `'a'`, and a result keeps the
+///     keyword (`(4 days + 1 day).unit` is `days`);
+///   - compound units (`2 'cm' * 2 'm'`) need a full UCUM engine (6).
+/// - Function arguments (6) are evaluated against the context (`$this`),
+///   not against the function's input: in
+///   `name.where(family.startsWith(family.substring(0,1)))`,
+///   `family.substring(0,1)` starts from the name, not from `family`.
+/// - Expressions written to break engines (6). The engine stops on each,
+///   but not the way the suite expects: a `distinct()` and an
+///   `isDistinct()` over a million items reach the step limit, where the
+///   suite also accepts a stop at the limit but the harness checks the
+///   answer only; `repeat()` stops after 1,000 rounds with a result rather
+///   than an error; `power()` with a huge exponent does not give empty;
+///   `lowBoundary(999999999)` gives empty rather than an error.
+/// - `toDate()` and `convertsToDate()` on a DateTime (5).
+/// - Operands that should be rejected (4): `&` on a number or a quantity,
+///   and `.code` or `.system` on a quantity literal.
+/// - The suite's `observation-example.xml` has a `patient-age` extension
+///   that the specification's JSON example, which the fetch script
+///   downloads, does not have (3).
+/// - An empty argument (3): `skip({})`, `substring(3, {})`.
+/// - A time literal with a timezone (`@T14:34:28Z`) is accepted, where it
+///   should be an error (2).
+/// - One case each (6): the 32-bit range of `convertsToInteger()`, a `\u`
+///   escape in `unescape('json')`, `join()` on an empty collection, the
+///   type of `5.5 div 2` and of `1.toDecimal()`, and `sameSubject()`, a
+///   function of the HL7 Java reference implementation, not of FHIRPath.
+/// - Two cases expect `@2014-01-01T08.highBoundary(17)` to be
+///   `08:00:59.999`; the engine follows the specification's own example
+///   for that expression, `08:59:59.999`. Otherwise, apart from the huge
+///   precision above, `lowBoundary()` / `highBoundary()` pass, on literals
+///   and on the decimals of `parameters-example-decimals.xml` alike
+///   (`9.5e2`: the precision is in the mantissa).
+const BASELINE_PASS_RATE: f64 = 0.87;
 
 #[derive(Debug, Default, Clone)]
 struct TestCase {

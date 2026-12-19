@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { analyzeFhirBundle, getFhirBundleEntry, type BundleAnalysis, type BundleEntry } from '$lib/ipc/bundle';
-	import { parseUpgradeError } from '$lib/ipc/licensing';
-	import { t } from '$lib/i18n';
+	import { analyzeFhirBundle, getFhirBundleEntry, type BundleAnalysis, type BundleEntry } from '#lib/ipc/bundle.ts';
+	import { parseUpgradeError } from '#lib/ipc/licensing.ts';
+	import { t } from '#lib/i18n/index.ts';
 
 	interface Props {
 		messageId: string;

@@ -1,0 +1,506 @@
+{
+  "resourceType": "Bundle",
+  "id": "d99d452b-0950-8a69-b1b2-57bb5bddb2c6",
+  "identifier": {
+    "value": "RGH0208"
+  },
+  "type": "message",
+  "timestamp": "2026-09-20T12:00:00+02:00",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:f3130746-4279-8c8c-83dc-b967c55d779f",
+      "resource": {
+        "resourceType": "MessageHeader",
+        "id": "f3130746-4279-8c8c-83dc-b967c55d779f",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0103",
+              "code": "P",
+              "display": "Production"
+            }
+          ]
+        },
+        "eventCoding": {
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0003",
+          "code": "A08",
+          "display": "ADT^A08^ADT_A01"
+        },
+        "destination": [
+          {
+            "name": "EHR",
+            "target": {
+              "reference": "urn:uuid:d0c8ac05-618c-8df5-9ca0-66596dc09142"
+            },
+            "_endpoint": {
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                  "valueCode": "unknown"
+                }
+              ]
+            },
+            "receiver": {
+              "reference": "urn:uuid:5d6d67dd-090e-8925-80f6-ef992d272f9b"
+            }
+          }
+        ],
+        "sender": {
+          "reference": "urn:uuid:5d6d67dd-090e-8925-80f6-ef992d272f9b"
+        },
+        "source": {
+          "name": "HIS",
+          "_endpoint": {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                "valueCode": "unknown"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:5d6d67dd-090e-8925-80f6-ef992d272f9b",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "5d6d67dd-090e-8925-80f6-ef992d272f9b",
+        "identifier": [
+          {
+            "value": "RIVERSIDE_GH"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:d0c8ac05-618c-8df5-9ca0-66596dc09142",
+      "resource": {
+        "resourceType": "Device",
+        "id": "d0c8ac05-618c-8df5-9ca0-66596dc09142",
+        "identifier": [
+          {
+            "value": "EHR"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:50c3ccbe-4b73-82a8-9d10-95cbe0b15996",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "50c3ccbe-4b73-82a8-9d10-95cbe0b15996",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "RGH0208"
+            }
+          },
+          {
+            "reference": "urn:uuid:f3130746-4279-8c8c-83dc-b967c55d779f"
+          }
+        ],
+        "occurredDateTime": "2026-09-20T12:00:00+02:00",
+        "recorded": "2026-09-20T12:00:00+02:00",
+        "activity": {
+          "coding": [
+            {
+              "display": "message - ADT^A08^ADT_A01"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "author"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:5d6d67dd-090e-8925-80f6-ef992d272f9b"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:bd918ca2-8b72-85fe-8b31-452c4d9f59c8",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "bd918ca2-8b72-85fe-8b31-452c4d9f59c8",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "RGH0208"
+            }
+          }
+        ],
+        "recorded": "2026-12-17T10:00:00+01:00",
+        "policy": [
+          "http://hl7.org/fhir/uv/v2mappings/ImplementationGuide/hl7.fhir.uv.v2mappings|1.0.0"
+        ],
+        "activity": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/uv/v2mappings/CodeSystem/provenance-activity-type-v2-to-fhir",
+              "code": "v2-fhir-transformation"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "assembler"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:12f6b314-3f07-8498-9013-c87b8bdb07fd"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:12f6b314-3f07-8498-9013-c87b8bdb07fd",
+      "resource": {
+        "resourceType": "Device",
+        "id": "12f6b314-3f07-8498-9013-c87b8bdb07fd",
+        "manufacturer": "TECHEMV SRL",
+        "deviceName": [
+          {
+            "name": "BridgeLab",
+            "type": "manufacturer-name"
+          }
+        ],
+        "version": [
+          {
+            "value": "2.2.0"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:a99fd635-427b-8e8e-9c3f-74d0e4db6f1c",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "a99fd635-427b-8e8e-9c3f-74d0e4db6f1c",
+        "target": [
+          {
+            "reference": "urn:uuid:f3130746-4279-8c8c-83dc-b967c55d779f"
+          }
+        ],
+        "recorded": "2026-09-20T12:00:00+02:00",
+        "activity": {
+          "coding": [
+            {
+              "display": "event - :ADT^A08"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "who": {
+              "reference": "urn:uuid:5d6d67dd-090e-8925-80f6-ef992d272f9b"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:7f554c57-6cce-8f08-af54-88f52bd04e9c",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "7f554c57-6cce-8f08-af54-88f52bd04e9c",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "MR",
+                  "display": "Medical record number"
+                }
+              ]
+            },
+            "value": "MRN100377",
+            "assigner": {
+              "reference": "urn:uuid:6bafec94-5020-8167-a3e2-eeb871e40c3d"
+            }
+          }
+        ],
+        "name": [
+          {
+            "family": "O'Neil&Smith",
+            "given": [
+              "Mary",
+              "Ann"
+            ]
+          }
+        ],
+        "telecom": [
+          {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-country",
+                "valueString": "39"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-area",
+                "valueString": "051"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-local",
+                "valueString": "1234567"
+              }
+            ],
+            "system": "phone",
+            "value": "+39 051 1234567",
+            "use": "home"
+          }
+        ],
+        "gender": "female",
+        "birthDate": "1991-07-08",
+        "address": [
+          {
+            "use": "home",
+            "line": [
+              "Via dell'Orso 3^int. 5",
+              "Piano | 2"
+            ],
+            "city": "Bologna",
+            "state": "BO",
+            "postalCode": "40121",
+            "country": "IT"
+          }
+        ],
+        "contact": [
+          {
+            "relationship": [
+              {
+                "coding": [
+                  {
+                    "system": "http://terminology.hl7.org/CodeSystem/v3-RoleCode",
+                    "code": "MTH",
+                    "display": "mother"
+                  }
+                ]
+              }
+            ],
+            "name": {
+              "family": "Rossì",
+              "given": [
+                "Lucia"
+              ]
+            },
+            "telecom": [
+              {
+                "extension": [
+                  {
+                    "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-country",
+                    "valueString": "39"
+                  },
+                  {
+                    "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-area",
+                    "valueString": "051"
+                  },
+                  {
+                    "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-local",
+                    "valueString": "7654321"
+                  }
+                ],
+                "system": "phone",
+                "value": "+39 051 7654321",
+                "use": "home"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:6bafec94-5020-8167-a3e2-eeb871e40c3d",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "6bafec94-5020-8167-a3e2-eeb871e40c3d",
+        "identifier": [
+          {
+            "value": "RGH"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:aa621b96-dddd-842d-9b9e-b6ce6c5fa334",
+      "resource": {
+        "resourceType": "RelatedPerson",
+        "id": "aa621b96-dddd-842d-9b9e-b6ce6c5fa334",
+        "patient": {
+          "reference": "urn:uuid:7f554c57-6cce-8f08-af54-88f52bd04e9c"
+        },
+        "relationship": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-RoleCode",
+                "code": "MTH",
+                "display": "mother"
+              }
+            ]
+          }
+        ],
+        "name": [
+          {
+            "family": "Rossì",
+            "given": [
+              "Lucia"
+            ]
+          }
+        ],
+        "telecom": [
+          {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-country",
+                "valueString": "39"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-area",
+                "valueString": "051"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-local",
+                "valueString": "7654321"
+              }
+            ],
+            "system": "phone",
+            "value": "+39 051 7654321",
+            "use": "home"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:985b646c-22f1-8cef-a22a-3fb15548490d",
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "985b646c-22f1-8cef-a22a-3fb15548490d",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "VN"
+                }
+              ],
+              "text": "visit number"
+            },
+            "value": "VIS20260920007"
+          }
+        ],
+        "status": "in-progress",
+        "class": {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "type": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v2-0007",
+                "code": "R",
+                "display": "Routine"
+              }
+            ]
+          }
+        ],
+        "serviceType": {
+          "coding": [
+            {
+              "code": "GEN"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:7f554c57-6cce-8f08-af54-88f52bd04e9c"
+        },
+        "location": [
+          {
+            "location": {
+              "reference": "urn:uuid:2641bfa2-4874-8612-8674-e4bfb4e4900d"
+            },
+            "status": "active"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:2641bfa2-4874-8612-8674-e4bfb4e4900d",
+      "resource": {
+        "resourceType": "Location",
+        "id": "2641bfa2-4874-8612-8674-e4bfb4e4900d",
+        "identifier": [
+          {
+            "value": "AMB"
+          }
+        ],
+        "mode": "instance",
+        "partOf": {
+          "reference": "urn:uuid:b370c221-a54f-8131-8767-151092593b72"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:b370c221-a54f-8131-8767-151092593b72",
+      "resource": {
+        "resourceType": "Location",
+        "id": "b370c221-a54f-8131-8767-151092593b72",
+        "identifier": [
+          {
+            "value": "RIVERSIDE_GH"
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "si"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:f49bd49f-0168-871b-962d-030a63b97052",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "f49bd49f-0168-871b-962d-030a63b97052",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "11506-3",
+              "display": "Progress note"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:7f554c57-6cce-8f08-af54-88f52bd04e9c"
+        },
+        "valueString": "Line one\nLine two\nUnknown \\Zfoo\\ escape"
+      }
+    }
+  ]
+}

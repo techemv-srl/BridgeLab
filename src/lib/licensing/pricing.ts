@@ -8,7 +8,7 @@
  * tell the trial banner from an upgrade prompt.
  */
 
-import { openExternal } from '$lib/page-guard';
+import { openExternal } from '#lib/page-guard.ts';
 
 const LANDING = 'https://techemv-srl.github.io/BridgeLab/';
 

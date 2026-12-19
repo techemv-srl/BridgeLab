@@ -37,11 +37,11 @@ jobs:
           ref: ${{ github.event.inputs.ref }}
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: ${{ matrix.platform.target }}
 
-      - uses: pnpm/action-setup@v5
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
         with:
           version: 10
 
@@ -58,7 +58,7 @@ jobs:
 
       - name: Rust tests on this platform
         working-directory: src-tauri
-        run: cargo test --all
+        run: cargo test --locked --all
 
       # Unsigned, no updater artifacts: a preview, never published.
       - name: Build installers
@@ -66,12 +66,12 @@ jobs:
         # (PowerShell) strips the inner double quotes of the JSON when it
         # passes it to pnpm, and tauri then refuses the config.
         shell: bash
-        run: pnpm tauri build --target ${{ matrix.platform.target }} --config '{"bundle":{"createUpdaterArtifacts":false}}'
+        run: pnpm tauri build --target ${{ matrix.platform.target }} --config '{"bundle":{"createUpdaterArtifacts":false}}' -- --locked
 
       - name: Build CLI
         shell: bash
         run: |
-          cargo build --release --manifest-path tools/bridgelab-cli/Cargo.toml --target ${{ matrix.platform.target }}
+          cargo build --release --locked --manifest-path tools/bridgelab-cli/Cargo.toml --target ${{ matrix.platform.target }}
           mkdir -p dist
           bin=tools/bridgelab-cli/target/${{ matrix.platform.target }}/release
           if [ "${{ runner.os }}" = "Windows" ]; then

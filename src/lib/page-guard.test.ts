@@ -101,8 +101,8 @@ describe('installPageGuards', () => {
 	});
 });
 
-const openUrl = vi.fn();
-vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: (url: string) => openUrl(url) }));
+const invoke = vi.fn();
+vi.mock('@tauri-apps/api/core', () => ({ invoke: (cmd: string, args: unknown) => invoke(cmd, args) }));
 
 describe('openExternal', () => {
 	/** A window of the app, or of a plain browser when not `inApp`. */
@@ -120,9 +120,9 @@ describe('openExternal', () => {
 		const win = stubWindow(true);
 		const failed = vi.fn();
 		setOpenFailedHandler(failed);
-		openUrl.mockReset().mockResolvedValue(undefined);
+		invoke.mockReset().mockResolvedValue(true);
 		await openExternal('https://www.techemv.it');
-		expect(openUrl).toHaveBeenCalledWith('https://www.techemv.it');
+		expect(invoke).toHaveBeenCalledWith('open_external', { url: 'https://www.techemv.it' });
 		expect(failed).not.toHaveBeenCalled();
 		expect(win.open).not.toHaveBeenCalled();
 	});
@@ -133,18 +133,32 @@ describe('openExternal', () => {
 		const win = stubWindow(true);
 		const failed = vi.fn();
 		setOpenFailedHandler(failed);
-		openUrl.mockReset().mockRejectedValue(new Error('No such file or directory (os error 2)'));
+		invoke.mockReset().mockRejectedValue('No such file or directory (os error 2)');
 		await openExternal('mailto:info@techemv.it?subject=Quote');
 		expect(failed).toHaveBeenCalledWith('mailto:info@techemv.it?subject=Quote');
 		expect(win.open).not.toHaveBeenCalled();
 		expect(win.location.href).toBe('tauri://localhost/');
 	});
 
+	it('says nothing about a link the backend does not hand on', async () => {
+		// An e-mail link asking the mail client to attach a file: the
+		// backend opens nothing and answers false; it is not a failure to
+		// report with the address.
+		const win = stubWindow(true);
+		const failed = vi.fn();
+		setOpenFailedHandler(failed);
+		invoke.mockReset().mockResolvedValue(false);
+		await openExternal('mailto:x@example.com?attach=/etc/passwd');
+		expect(invoke).toHaveBeenCalledWith('open_external', { url: 'mailto:x@example.com?attach=/etc/passwd' });
+		expect(failed).not.toHaveBeenCalled();
+		expect(win.open).not.toHaveBeenCalled();
+	});
+
 	it('opens a new tab in a plain browser (development)', async () => {
 		const win = stubWindow(false);
-		openUrl.mockReset();
+		invoke.mockReset();
 		await openExternal('https://www.techemv.it');
 		expect(win.open).toHaveBeenCalledWith('https://www.techemv.it', '_blank');
-		expect(openUrl).not.toHaveBeenCalled();
+		expect(invoke).not.toHaveBeenCalled();
 	});
 });

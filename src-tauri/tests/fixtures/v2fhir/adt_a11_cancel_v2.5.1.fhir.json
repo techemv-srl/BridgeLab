@@ -1,0 +1,462 @@
+{
+  "resourceType": "Bundle",
+  "id": "b1945e82-1e41-8453-8525-64fdc87b7887",
+  "identifier": {
+    "value": "RGH0011"
+  },
+  "type": "message",
+  "timestamp": "2026-09-15T09:00:00+01:00",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:67f48e7a-80e9-8293-b8ce-5ff2ce7c1025",
+      "resource": {
+        "resourceType": "MessageHeader",
+        "id": "67f48e7a-80e9-8293-b8ce-5ff2ce7c1025",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0103",
+              "code": "P",
+              "display": "Production"
+            }
+          ]
+        },
+        "eventCoding": {
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0003",
+          "code": "A11",
+          "display": "ADT^A11^ADT_A09"
+        },
+        "destination": [
+          {
+            "name": "LIS",
+            "target": {
+              "reference": "urn:uuid:9a92b8f6-0f56-892d-b1c7-bdcaf88f0bb9"
+            },
+            "_endpoint": {
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                  "valueCode": "unknown"
+                }
+              ]
+            },
+            "receiver": {
+              "reference": "urn:uuid:7d277986-2571-8485-95a6-cb83c9c6c306"
+            }
+          }
+        ],
+        "sender": {
+          "reference": "urn:uuid:f7daa01f-9319-8f84-86b9-b0d99508185a"
+        },
+        "source": {
+          "name": "HIS",
+          "_endpoint": {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                "valueCode": "unknown"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:f7daa01f-9319-8f84-86b9-b0d99508185a",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "f7daa01f-9319-8f84-86b9-b0d99508185a",
+        "identifier": [
+          {
+            "value": "RIVERSIDE_GH"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:9a92b8f6-0f56-892d-b1c7-bdcaf88f0bb9",
+      "resource": {
+        "resourceType": "Device",
+        "id": "9a92b8f6-0f56-892d-b1c7-bdcaf88f0bb9",
+        "identifier": [
+          {
+            "value": "LIS"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:7d277986-2571-8485-95a6-cb83c9c6c306",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "7d277986-2571-8485-95a6-cb83c9c6c306",
+        "identifier": [
+          {
+            "value": "RIVERSIDE_LAB"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:e905370e-7129-8f24-80ff-752f3989a650",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "e905370e-7129-8f24-80ff-752f3989a650",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "RGH0011"
+            }
+          },
+          {
+            "reference": "urn:uuid:67f48e7a-80e9-8293-b8ce-5ff2ce7c1025"
+          }
+        ],
+        "occurredDateTime": "2026-09-15T09:00:00+01:00",
+        "recorded": "2026-09-15T09:00:00+01:00",
+        "activity": {
+          "coding": [
+            {
+              "display": "message - ADT^A11^ADT_A09"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "author"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:f7daa01f-9319-8f84-86b9-b0d99508185a"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:cc1d7e41-e271-84e2-82b3-81c4e4aad26b",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "cc1d7e41-e271-84e2-82b3-81c4e4aad26b",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "RGH0011"
+            }
+          }
+        ],
+        "recorded": "2026-12-17T10:00:00+01:00",
+        "policy": [
+          "http://hl7.org/fhir/uv/v2mappings/ImplementationGuide/hl7.fhir.uv.v2mappings|1.0.0"
+        ],
+        "activity": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/uv/v2mappings/CodeSystem/provenance-activity-type-v2-to-fhir",
+              "code": "v2-fhir-transformation"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "assembler"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:ca3cc152-5542-886a-86df-86bec7247035"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:ca3cc152-5542-886a-86df-86bec7247035",
+      "resource": {
+        "resourceType": "Device",
+        "id": "ca3cc152-5542-886a-86df-86bec7247035",
+        "manufacturer": "TECHEMV SRL",
+        "deviceName": [
+          {
+            "name": "BridgeLab",
+            "type": "manufacturer-name"
+          }
+        ],
+        "version": [
+          {
+            "value": "2.2.0"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:db4e8201-5883-8983-b727-29d015aedbe8",
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "db4e8201-5883-8983-b727-29d015aedbe8",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "VN"
+                }
+              ],
+              "text": "visit number"
+            },
+            "value": "VIS20260915001"
+          }
+        ],
+        "status": "cancelled",
+        "class": {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+          "code": "IMP",
+          "display": "inpatient encounter"
+        },
+        "type": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v2-0007",
+                "code": "E",
+                "display": "Emergency"
+              }
+            ]
+          }
+        ],
+        "serviceType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0069",
+              "code": "CAR",
+              "display": "Cardiac Service"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:0538b0b7-7457-89cb-98d7-0ee2e7f399c0"
+        },
+        "participant": [
+          {
+            "type": [
+              {
+                "coding": [
+                  {
+                    "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationType",
+                    "code": "ATND",
+                    "display": "attender"
+                  }
+                ]
+              }
+            ],
+            "individual": {
+              "reference": "urn:uuid:50828da3-daa5-823e-8b14-d738b1b5f8c8"
+            }
+          }
+        ],
+        "location": [
+          {
+            "location": {
+              "reference": "urn:uuid:2cad4be7-1982-8e7f-ba2e-04743195d1e0"
+            },
+            "status": "active"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:c62c72d2-7eef-85a3-ac83-e8743f9b834d",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "c62c72d2-7eef-85a3-ac83-e8743f9b834d",
+        "target": [
+          {
+            "reference": "urn:uuid:67f48e7a-80e9-8293-b8ce-5ff2ce7c1025"
+          }
+        ],
+        "recorded": "2026-09-15T09:00:00+01:00",
+        "activity": {
+          "coding": [
+            {
+              "display": "event - :ADT^A11"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "who": {
+              "reference": "urn:uuid:f7daa01f-9319-8f84-86b9-b0d99508185a"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:0538b0b7-7457-89cb-98d7-0ee2e7f399c0",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "0538b0b7-7457-89cb-98d7-0ee2e7f399c0",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "MR",
+                  "display": "Medical record number"
+                }
+              ]
+            },
+            "value": "MRN100245",
+            "assigner": {
+              "reference": "urn:uuid:9fc06a64-d7f5-8b95-8fcd-88c339b1e9c2"
+            }
+          }
+        ],
+        "name": [
+          {
+            "family": "Bianchi",
+            "given": [
+              "Laura",
+              "Maria"
+            ]
+          }
+        ],
+        "gender": "female",
+        "birthDate": "1974-03-22"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:9fc06a64-d7f5-8b95-8fcd-88c339b1e9c2",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "9fc06a64-d7f5-8b95-8fcd-88c339b1e9c2",
+        "identifier": [
+          {
+            "value": "RGH"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:ebde098a-7985-86f1-850b-3dbf5344019a",
+      "resource": {
+        "resourceType": "Location",
+        "id": "ebde098a-7985-86f1-850b-3dbf5344019a",
+        "identifier": [
+          {
+            "value": "CARD"
+          }
+        ],
+        "mode": "instance",
+        "partOf": {
+          "reference": "urn:uuid:97cbb392-70a0-862b-a451-e4b743c6b6a0"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:97cbb392-70a0-862b-a451-e4b743c6b6a0",
+      "resource": {
+        "resourceType": "Location",
+        "id": "97cbb392-70a0-862b-a451-e4b743c6b6a0",
+        "identifier": [
+          {
+            "value": "RIVERSIDE_GH"
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "si"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:b49c355e-da44-85f0-b9b1-edd27e457a28",
+      "resource": {
+        "resourceType": "Location",
+        "id": "b49c355e-da44-85f0-b9b1-edd27e457a28",
+        "identifier": [
+          {
+            "value": "204"
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "ro"
+            }
+          ]
+        },
+        "partOf": {
+          "reference": "urn:uuid:ebde098a-7985-86f1-850b-3dbf5344019a"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:2cad4be7-1982-8e7f-ba2e-04743195d1e0",
+      "resource": {
+        "resourceType": "Location",
+        "id": "2cad4be7-1982-8e7f-ba2e-04743195d1e0",
+        "identifier": [
+          {
+            "value": "B"
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "bd"
+            }
+          ]
+        },
+        "partOf": {
+          "reference": "urn:uuid:b49c355e-da44-85f0-b9b1-edd27e457a28"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:50828da3-daa5-823e-8b14-d738b1b5f8c8",
+      "resource": {
+        "resourceType": "Practitioner",
+        "id": "50828da3-daa5-823e-8b14-d738b1b5f8c8",
+        "identifier": [
+          {
+            "value": "DOC4410"
+          }
+        ],
+        "name": [
+          {
+            "family": "Verdi",
+            "given": [
+              "Marco"
+            ],
+            "prefix": [
+              "Dr."
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

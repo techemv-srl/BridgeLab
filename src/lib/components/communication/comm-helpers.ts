@@ -1,11 +1,15 @@
 /** Pure helpers of the Communication panel, kept apart to be tested. */
 
-import type { ReplyProblem } from '$lib/ipc/communication';
+import type { ConnectionProfile, HistoryEntry, ReplyProblem } from '#lib/ipc/communication.ts';
+import type { AckFilter } from '#lib/stores/listener.svelte.ts';
 
 /** The outcome family of an ACK code: the commit-mode codes (CA, CE, CR)
- *  count with the application ones (AA, AE, AR) they correspond to. */
+ *  count with the application ones (AA, AE, AR) they correspond to. Only
+ *  the codes of HL7 table 0008 as the standard writes them have one: a
+ *  lower-case `aa`, or Cyrillic letters that look like AA, accept nothing
+ *  (as the backend and `bridgelab-cli send` read them). */
 export function ackFamily(code: string | null | undefined): 'AA' | 'AE' | 'AR' | null {
-	switch ((code ?? '').trim().toUpperCase()) {
+	switch (code ?? '') {
 		case 'AA': case 'CA': return 'AA';
 		case 'AE': case 'CE': return 'AE';
 		case 'AR': case 'CR': return 'AR';
@@ -13,10 +17,28 @@ export function ackFamily(code: string | null | undefined): 'AA' | 'AE' | 'AR' |
 	}
 }
 
+/** Whether a History row is listed under filter `f`: `fail` is a request
+ *  that never got a reply, `noack` an MLLP send that got one without an
+ *  acknowledgement code in MSA-1, or with the ACK of another message (the
+ *  backend files it without a code; a row kept from an earlier version may
+ *  still hold a code such as `aa` or a lookalike `АА`, no code of table
+ *  0008 either). HTTP and SOAP have no ACK code and only ever match `all`
+ *  and `fail`. The commit-mode codes CA, CE and CR count under AA, AE and
+ *  AR. Every MLLP row that got a reply is under one of AA, AE, AR and No
+ *  ACK. */
+export function historyMatches(e: HistoryEntry, f: AckFilter): boolean {
+	switch (f) {
+		case 'all': return true;
+		case 'fail': return e.status === 'FAILED';
+		case 'noack': return e.profile_type === 'mllp' && e.status !== 'FAILED' && !ackFamily(e.ack_code);
+		default: return ackFamily(e.ack_code) === f;
+	}
+}
+
 /** What an MLLP reply says, from its MSA-1 (read by the backend with the
  *  reply's own separators). */
 export function ackLabel(code: string | null | undefined): string {
-	switch ((code ?? '').trim().toUpperCase()) {
+	switch (code ?? '') {
 		case 'AA': return 'ACK (Accept)';
 		case 'AE': return 'NACK (Application Error)';
 		case 'AR': return 'NACK (Application Reject)';
@@ -50,6 +72,8 @@ export function replyProblemText(
 			return translate('comm.replyOtherMessage', { acknowledged: problem.acknowledged, sent: problem.sent });
 		case 'unmatched':
 			return translate('comm.replyUnmatched', { sent: problem.sent });
+		case 'not_an_ack_code':
+			return translate('comm.replyNotAckCode', { code: problem.code });
 		default:
 			return translate('comm.replyNotAck');
 	}
@@ -80,6 +104,76 @@ export function unfollowedRedirectText(
 ): string | null {
 	if (status < 300 || status >= 400 || !location) return null;
 	return translate(followed ? 'comm.redirectNotFollowed' : 'comm.redirectFollowOff', { url: location });
+}
+
+/** Whether two URLs name the same server: the same scheme, host and
+ *  port. Not when either cannot be read as a URL. */
+export function sameServer(a: string, b: string): boolean {
+	try {
+		const origin = new URL(a.trim()).origin;
+		return origin !== 'null' && origin === new URL(b.trim()).origin;
+	} catch {
+		return false;
+	}
+}
+
+/** What the HTTP form holds that choosing a connection profile sets: what
+ *  the profile saves, and the credentials under Authentication, which no
+ *  profile saves. */
+export interface HttpProfileForm {
+	url: string;
+	headers: string;
+	timeoutSecs: number;
+	/** The Basic user name, or the Bearer token. */
+	authUser: string;
+	authPass: string;
+}
+
+/** The HTTP form once a saved profile is chosen: its URL, its Headers box
+ *  and its timeout, each replaced, an empty one included. A profile saved
+ *  with no headers clears the box: the headers of the profile chosen
+ *  before (an Authorization token) must not go to this profile's server.
+ *  The user, password and token under Authentication were typed for the
+ *  server in the URL box: they are kept for a profile of that server and
+ *  emptied for any other. */
+export function httpFormWithProfile(form: HttpProfileForm, p: ConnectionProfile): HttpProfileForm {
+	const url = p.url ?? '';
+	const keep = sameServer(form.url, url);
+	return {
+		url,
+		headers: p.headers ?? '',
+		timeoutSecs: p.timeout_secs,
+		authUser: keep ? form.authUser : '',
+		authPass: keep ? form.authPass : '',
+	};
+}
+
+/** What the SOAP form holds that choosing a connection profile sets: what
+ *  the profile saves, and the WS-Security user and password, which no
+ *  profile saves. */
+export interface SoapProfileForm {
+	endpoint: string;
+	action: string;
+	timeoutSecs: number;
+	wsUser: string;
+	wsPass: string;
+}
+
+/** The SOAP form once a saved profile is chosen: its endpoint, its
+ *  SOAPAction (kept in the profile's `headers`) and its timeout, each
+ *  replaced, an empty one included. The WS-Security user and password are
+ *  kept for a profile of the same server and emptied for any other, as in
+ *  `httpFormWithProfile`. */
+export function soapFormWithProfile(form: SoapProfileForm, p: ConnectionProfile): SoapProfileForm {
+	const endpoint = p.url ?? '';
+	const keep = sameServer(form.endpoint, endpoint);
+	return {
+		endpoint,
+		action: p.headers ?? '',
+		timeoutSecs: p.timeout_secs,
+		wsUser: keep ? form.wsUser : '',
+		wsPass: keep ? form.wsPass : '',
+	};
 }
 
 /** Why the listener cannot start with this port and read timeout, as the
@@ -149,6 +243,19 @@ export function wireSize(message: string): number {
 		? head.split(/[\r\n]/).filter((s) => !/^\p{White_Space}*$/u.test(s)).map((s) => s + '\r').join('')
 		: message;
 	return new TextEncoder().encode(text).length;
+}
+
+/** The line naming the proxies a request went through (each hop of an HTTP
+ *  request can take its own, a redirect from http to https the https
+ *  one), or null when it went direct. */
+export function proxyText(
+	proxies: readonly string[] | null | undefined,
+	translate: (key: string, params?: Record<string, string | number>) => string,
+): string | null {
+	if (!proxies?.length) return null;
+	return proxies.length === 1
+		? translate('comm.viaProxy', { proxy: proxies[0] })
+		: translate('comm.viaProxies', { proxies: proxies.join(', ') });
 }
 
 /** The text for a request that got no answer: why, in the user's language,

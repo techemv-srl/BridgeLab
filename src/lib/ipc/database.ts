@@ -120,3 +120,10 @@ export interface DatabaseFallback {
 export async function takeDatabaseFallback(): Promise<DatabaseFallback | null> {
 	return invoke('take_database_fallback');
 }
+
+/** Whether this run's database is in memory (its file could not be
+ *  opened, or this is a second window): nothing, the open tabs included,
+ *  is kept after BridgeLab closes. Answers every time. */
+export async function databaseInMemory(): Promise<boolean> {
+	return invoke('database_in_memory');
+}

@@ -1037,7 +1037,11 @@ fn quantities_convert_within_a_dimension() {
     assert_eq!(one("5.5 'mmol/L' > 5000 'umol/L'", &p), json!(true));
     assert_eq!(one("100 'mg/dL' = 1 'g/L'", &p), json!(true));
     assert_eq!(one("1 'm' > 99 'cm'", &p), json!(true));
-    assert_eq!(one("1 'kg' + 500 'g'", &p), json!({"value": 1.5, "unit": "kg"}));
+    // 500 'g' is 0.500 'kg', as `500 * 0.001` is 0.500: converted exactly,
+    // it keeps the precision it was measured to.
+    assert_eq!(one("1 'kg' + 500 'g'", &p).to_string(), r#"{"unit":"kg","value":1.500}"#);
+    assert_eq!(one("(1 'kg' + 500 'g').toString()", &p), json!("1.500 'kg'"));
+    assert_eq!(one("1 'min' + 1 'h'", &p), json!({"value": 61, "unit": "min"}));
     assert_eq!(one("(2 'mg' * 3)", &p), json!({"value": 6, "unit": "mg"}));
     // Equivalence compares at the coarser precision.
     assert_eq!(one("4 'g' ~ 4040 'mg'", &p), json!(true));
@@ -1195,16 +1199,21 @@ fn numbers_beyond_a_double_are_read_without_a_crash() {
         let at = |f: &str| format!("Parameters.parameter.where(name = '{}').value{}", name, f);
         empty(&at(".lowBoundary()"), &r);
         empty(&at(".highBoundary(2)"), &r);
-        // A double holds 1.5e-400 as 0; it has no value at all for 1e2147483647.
-        if name == "huge" {
-            empty(&at(" > 1"), &r);
-        } else {
-            assert_eq!(one(&at(" > 1"), &r), json!(false));
-        }
+        // Placed by its digits: a double holds 1.5e-400 as 0, and has no
+        // value at all for 1e2147483647.
+        assert_eq!(one(&at(" > 1"), &r), json!(name == "huge"));
+        assert_eq!(one(&at(" < 0.0000000001"), &r), json!(name == "tiny"));
         assert_eq!(one(&at(" = 1"), &r), json!(false));
         assert_eq!(one(&at(" = %resource.parameter.where(name = '{n}').value").replace("{n}", name), &r), json!(true));
         assert_eq!(one(&at(".precision()"), &r).as_i64().map(|p| p >= 0), Some(true));
-        assert!(one(&at(".toString()"), &r).as_str().unwrap().contains('e'));
+        // The digits as written: in plain notation, or with the exponent
+        // when that would take billions of zeros.
+        let shown = one(&at(".toString()"), &r);
+        if name == "huge" {
+            assert!(shown.as_str().unwrap().contains('e'));
+        } else {
+            assert_eq!(shown, json!(format!("0.{}15", "0".repeat(399))));
+        }
         let _ = evaluate(&at(" + 1"), &r);
         let _ = evaluate(&at(".round(2)"), &r);
         let _ = evaluate(&at(" ~ 1.0"), &r);
@@ -1221,6 +1230,36 @@ fn numbers_beyond_a_double_are_read_without_a_crash() {
     for e in [" > 1 'mg'", " + 1 'mg'", " = 1 'mg'", " ~ 1 'mg'", " * 2"] {
         let _ = evaluate(&format!("Observation.value{}", e), &q);
     }
+}
+
+#[test]
+fn an_exponent_past_any_integer_still_moves_the_point() {
+    // Each of these exponents used to read as none at all, so the value
+    // was taken for 1.5: precision() 1, lowBoundary() 1.45000000.
+    let r = crate::parser::fhir::parse_fhir_json(
+        r#"{"resourceType": "Parameters", "parameter": [
+            {"name": "tiny", "valueDecimal": 1.5e-2147483649},
+            {"name": "tinier", "valueDecimal": 1.5e-99999999999999999999},
+            {"name": "huge", "valueDecimal": 1.5e2147483649},
+            {"name": "huger", "valueDecimal": 1.5E+99999999999999999999},
+            {"name": "near", "valueDecimal": 1.5e-2147483646}]}"#,
+    )
+    .unwrap()
+    .json_value
+    .unwrap();
+    let at = |name: &str, f: &str| format!("Parameters.parameter.where(name = '{}').value.{}", name, f);
+    for name in ["tiny", "tinier", "huge", "huger"] {
+        empty(&at(name, "lowBoundary()"), &r);
+        empty(&at(name, "highBoundary(2)"), &r);
+    }
+    // More digits after the point than an Integer counts: no precision.
+    empty(&at("tiny", "precision()"), &r);
+    empty(&at("tinier", "precision()"), &r);
+    // None after the point, however far left the last digit sits.
+    assert_eq!(one(&at("huge", "precision()"), &r), json!(0));
+    assert_eq!(one(&at("huger", "precision()"), &r), json!(0));
+    // Just inside the range, the count is exact.
+    assert_eq!(one(&at("near", "precision()"), &r), json!(2147483647));
 }
 
 #[test]
@@ -1263,6 +1302,268 @@ fn decimal_arithmetic_does_not_leak_binary_float_error() {
     assert_eq!(one("1.8 - 1.2 = 0.6", &p), json!(true));
     assert_eq!(one("2.2 mod 1.8 = 0.4", &p), json!(true));
     assert_eq!(one("0.1 + 0.2 = 0.3", &p), json!(true));
+}
+
+#[test]
+fn decimal_arithmetic_keeps_the_digits_written() {
+    let p = patient();
+    // These came back through a double: 7.3, 12.6, 3.0, 1.3.
+    let text = |e: &str| one(e, &p).to_string();
+    assert_eq!(text("6.30 + 1.00"), "7.30");
+    assert_eq!(text("6.30 - 1.00"), "5.30");
+    assert_eq!(text("2 + 0.50"), "2.50");
+    assert_eq!(text("6.30 * 2"), "12.60");
+    assert_eq!(text("1.5 * 2.0"), "3.00");
+    assert_eq!(text("7.30 mod 2"), "1.30");
+    assert_eq!(text("-7.30 mod 2"), "-1.30");
+    assert_eq!(text("1.00 - 1.00"), "0.00");
+    assert_eq!(text("(-6.30).abs()"), "6.30");
+    assert_eq!(one("(6.30 + 1.00).toString()", &p), json!("7.30"));
+    assert_eq!(one("(6.30 + 1.00).precision()", &p), json!(2));
+    assert_eq!(one("(6.30 + 1.00).lowBoundary()", &p).to_string(), "7.29500000");
+    // More digits than a double holds, still exact.
+    assert_eq!(text("12345678901234567890.5 + 0.25"), "12345678901234567890.75");
+    // Still a decimal, and the same number as before.
+    assert_eq!(one("(6.30 + 1.00) is Decimal", &p), json!(true));
+    assert_eq!(one("6.30 + 1.00 = 7.3", &p), json!(true));
+    empty("6.30 mod 0.0", &p);
+    // '/' stays a double's quotient.
+    assert_eq!(one("1.0 / 3 > 0.333", &p), json!(true));
+
+    // Quantities: one unit, or scaled by a number.
+    let o: Value = serde_json::from_str(
+        r#"{"resourceType": "Observation", "valueQuantity": {"value": 6.30, "unit": "mmol/L", "code": "mmol/L"}}"#,
+    )
+    .unwrap();
+    assert_eq!(one("(Observation.value + 1.00 'mmol/L').toString()", &o), json!("7.30 'mmol/L'"));
+    assert_eq!(one("(Observation.value - 1.00 'mmol/L').toString()", &o), json!("5.30 'mmol/L'"));
+    assert_eq!(one("(Observation.value * 2).toString()", &o), json!("12.60 'mmol/L'"));
+    assert_eq!(one("(2 * Observation.value).toString()", &o), json!("12.60 'mmol/L'"));
+    assert_eq!(one("(-Observation.value).toString()", &o), json!("-6.30 'mmol/L'"));
+    assert_eq!(one("(-Observation.value).abs().toString()", &o), json!("6.30 'mmol/L'"));
+    assert_eq!(one("(4 'mg' + 1 'mg').toString()", &p), json!("5 'mg'"));
+    // Across units the value is converted, as before.
+    assert_eq!(one("(1 'g' + 500 'mg') = 1.5 'g'", &p), json!(true));
+}
+
+#[test]
+fn decimal_arithmetic_past_38_digits_stays_exact() {
+    let p = patient();
+    let text = |e: &str| one(e, &p).to_string();
+    let big = "1000000000000000000000000000000000000000";
+    // These went through a double and came back as if exact: 0.0,
+    // 1.5241578753238833e+38, 9.999999999999997e+75.
+    assert_eq!(text(&format!("{big}.5 - {big}.0")), "0.5");
+    assert_eq!(text(&format!("{big}.5 + 0.25")), format!("{big}.75"));
+    assert_eq!(text("12345678901234567890.5 * 12345678901234567890.5"), "152415787532388367514250878776253619990.25");
+    let nines = "9".repeat(38);
+    assert_eq!(text(&format!("{nines}.0 * {nines}.0")), format!("{}8{}1.00", "9".repeat(37), "0".repeat(37)));
+    assert_eq!(text("1.00000000000000000001 * 1.00000000000000000001"), "1.0000000000000000000200000000000000000001");
+    assert_eq!(text(&format!("{big}.5 mod 7")), "6.5");
+    assert_eq!(text(&format!("-{big}.5 mod 7")), "-6.5");
+    assert_eq!(text(&format!("{big}.5 div 7")), "142857142857142857142857142857142857142.0");
+    assert_eq!(text("7.5 div 2"), "3.0");
+    empty(&format!("{big}.5 mod 0.0"), &p);
+    empty(&format!("{big}.5 div 0"), &p);
+    // In one unit a quantity is exact the same way.
+    assert_eq!(one(&format!("({big}.5 'mg' - {big}.0 'mg').toString()"), &p), json!("0.5 'mg'"));
+    assert_eq!(one(&format!("({big}.5 'mg' * 2).toString()"), &p), json!(format!("2{}1.0 'mg'", "0".repeat(38))));
+
+    // Compared digit by digit too: a double holds both sides as 1.0, or
+    // the two integers as one number.
+    assert_eq!(one("1.00000000000000000001 * 1.00000000000000000001 = 1.0", &p), json!(false));
+    assert_eq!(one("1.00000000000000000001 * 1.00000000000000000001 > 1.0", &p), json!(true));
+    assert_eq!(one("1.00000000000000000001 = 1.0", &p), json!(false));
+    assert_eq!(one("1.0 = 1.00", &p), json!(true));
+    assert_eq!(one("12345678901234567890.0 = 12345678901234567891.0", &p), json!(false));
+    assert_eq!(one("12345678901234567891.0 > 12345678901234567890.0", &p), json!(true));
+    assert_eq!(one("-12345678901234567891.0 < -12345678901234567890.0", &p), json!(true));
+    assert_eq!(one("1.00000000000000000001 ~ 1.00000000000000000002", &p), json!(false));
+    assert_eq!(one("1.00000000000000000001 ~ 1.0", &p), json!(true));
+
+    // A result that cannot be written exactly is empty, as an integer that
+    // overflows is: more than a thousand digits after the point, or past
+    // what a double holds.
+    let fine = format!("0.{}1", "0".repeat(599));
+    empty(&format!("{fine} * {fine}"), &p);
+    let huge = format!("1{}.0", "0".repeat(308));
+    empty(&format!("{huge} * 10"), &p);
+    empty(&format!("{huge} + {huge}"), &p);
+    assert_eq!(text(&format!("{huge} - {huge}")), "0.0");
+
+    // round(), floor(), ceiling() and truncate() too: through a double they
+    // gave 1.2345678901234568e+40, 1e+39, and 1 for the floor of 0.99…
+    let long = "12345678901234567890123456789012345678901";
+    assert_eq!(text(&format!("{long}.5.round()")), "12345678901234567890123456789012345678902.0");
+    assert_eq!(text(&format!("{long}.5.round(-3)")), "12345678901234567890123456789012345679000.0");
+    assert_eq!(text(&format!("{big}.555.round(2)")), format!("{big}.56"));
+    assert_eq!(text(&format!("{big}.5.round(0)")), "1000000000000000000000000000000000000001.0");
+    assert_eq!(text(&format!("{big}.5.round(3)")), format!("{big}.500"));
+    assert_eq!(text(&format!("(-{big}.5).round()")), "-1000000000000000000000000000000000000001.0");
+    let nines = format!("0.{}", "9".repeat(41));
+    assert_eq!(text(&format!("{nines}.round(40)")), format!("1.{}", "0".repeat(40)));
+    assert_eq!(one(&format!("{nines}.round()"), &p), json!(1));
+    assert_eq!(one(&format!("{nines}.floor()"), &p), json!(0));
+    assert_eq!(one(&format!("{nines}.truncate()"), &p), json!(0));
+    assert_eq!(one(&format!("{nines}.ceiling()"), &p), json!(1));
+    assert_eq!(one(&format!("(-{nines}).floor()"), &p), json!(-1));
+    assert_eq!(one(&format!("(-{nines}).ceiling()"), &p), json!(0));
+    assert_eq!(one(&format!("(-{nines}).truncate()"), &p), json!(0));
+    let top = format!("9223372036854775807.{}1", "0".repeat(22));
+    assert_eq!(one(&format!("{top}.floor()"), &p), json!(9223372036854775807i64));
+    assert_eq!(one(&format!("{top}.truncate()"), &p), json!(9223372036854775807i64));
+    // A result an Integer cannot hold is empty, as an integer that
+    // overflows is.
+    empty(&format!("{top}.ceiling()"), &p);
+    empty(&format!("{big}.5.floor()"), &p);
+    empty(&format!("{big}.5.truncate()"), &p);
+}
+
+/// `=`, `~`, `<` and `>` on two quantities compare their magnitudes digit
+/// for digit, as on numbers: through a double, `1.00000000000000000001
+/// 'mg' = 1.0 'mg'` was true while their difference was 1e-20 'mg'.
+#[test]
+fn quantities_compare_digit_by_digit() {
+    let p = patient();
+    let t = |e: &str| one(e, &p);
+    assert_eq!(t("1.00000000000000000001 'mg' = 1.0 'mg'"), json!(false));
+    assert_eq!(t("1.00000000000000000001 'mg' * 1.00000000000000000001 = 1.0 'mg'"), json!(false));
+    assert_eq!(t("(1.00000000000000000001 'mg' - 1.0 'mg').toString()"), json!("0.00000000000000000001 'mg'"));
+    assert_eq!(t("1.0 'mg' = 1.00 'mg'"), json!(true));
+    assert_eq!(t("12345678901234567891.0 'mg' > 12345678901234567890.0 'mg'"), json!(true));
+    assert_eq!(t("12345678901234567891.0 'mg' <= 12345678901234567890.0 'mg'"), json!(false));
+    assert_eq!(t("-12345678901234567891.0 'mg' < -12345678901234567890.0 'mg'"), json!(true));
+    // `~` rounds to the lesser precision as numbers do: 1.005 is 1.01 to
+    // two places, which a double holds as 1.00499…
+    assert_eq!(t("1.005 ~ 1.01"), json!(true));
+    assert_eq!(t("1.005 'mg' ~ 1.01 'mg'"), json!(true));
+    assert_eq!(t("1.00000000000000000001 'mg' ~ 1.00000000000000000002 'mg'"), json!(false));
+    assert_eq!(t("1.00000000000000000001 'mg' ~ 1.0 'mg'"), json!(true));
+
+    // Across units as well, with no double in between.
+    assert_eq!(t("4 'g' = 4000 'mg'"), json!(true));
+    assert_eq!(t("1 week = 7 days"), json!(true));
+    assert_eq!(t("1 '[lb_av]' = 453.59237 'g'"), json!(true));
+    assert_eq!(t("1000000000000000000000.001 'g' = 1000000000000000000000000.0 'mg'"), json!(false));
+    assert_eq!(t("1000000000000000000000.001 'g' = 1000000000000000000000001.0 'mg'"), json!(true));
+    assert_eq!(t("1000000000000000000000.001 'g' > 1000000000000000000000000.0 'mg'"), json!(true));
+    // A conversion with no end is compared as floating point compares it:
+    // the sum is 1.142857… weeks, rounded.
+    assert_eq!(t("(1 week + 1 day) = 8 days"), json!(true));
+    assert_eq!(t("8 days = (1 week + 1 day)"), json!(true));
+    // Minutes into hours has no end: the two are compared in minutes, as
+    // floating point compares them, whichever comes first, so the answer
+    // does not depend on the order.
+    assert_eq!(t("1 'min' = 0.0166666666666666667 'h'"), json!(true));
+    assert_eq!(t("0.0166666666666666667 'h' = 1 'min'"), json!(true));
+    assert_eq!(t("1 'min' < 0.0166666666666666667 'h'"), json!(false));
+    assert_eq!(t("0.0166666666666666667 'h' > 1 'min'"), json!(false));
+    assert_eq!(t("1 'min' < 0.0167 'h'"), json!(true));
+    assert_eq!(t("0.0167 'h' > 1 'min'"), json!(true));
+    assert_eq!(t("1 'min' > 0.0166 'h'"), json!(true));
+    assert_eq!(t("0.0166 'h' < 1 'min'"), json!(true));
+    assert_eq!(t("1.005 'kg' ~ 1010.00 'g'"), json!(true));
+    assert_eq!(t("0.02 'h' ~ 1 'min'"), json!(true));
+    assert_eq!(t("1 'min' ~ 0.02 'h'"), json!(true));
+    assert_eq!(t("1 'min' ~ 0.03 'h'"), json!(false));
+    // Units outside the conversion table stay unknowable.
+    empty("1 'mg' = 1 'mL'", &p);
+    empty("1 'mg' < 1 '10*3/uL'", &p);
+    assert_eq!(t("1 'mg' ~ 1 'mL'"), json!(false));
+}
+
+/// `/` gives every digit of a quotient that ends, as `+`, `-` and `*` do,
+/// where a double gave 2.9999999999999996 for `0.3 / 0.1` and 1e+39 for a
+/// decimal of 40 digits divided by 1. A quotient that never ends is
+/// rounded as floating point rounds it, while a double holds the operands.
+#[test]
+fn division_is_exact_when_the_quotient_ends() {
+    let p = patient();
+    let text = |e: &str| one(e, &p).to_string();
+    let big = "1000000000000000000000000000000000000000";
+    assert_eq!(text("0.3 / 0.1"), "3.0");
+    assert_eq!(text("6.30 / 2"), "3.15");
+    assert_eq!(text("6.30 / 1"), "6.30");
+    assert_eq!(one("(6.30 / 1).precision()", &p), json!(2));
+    assert_eq!(text("12.600 / 2.0"), "6.30");
+    assert_eq!(text("4.0 / 2.0"), "2.0");
+    assert_eq!(text("1 / 8"), "0.125");
+    assert_eq!(text("-1 / 8"), "-0.125");
+    assert_eq!(text("7 / 2"), "3.5");
+    assert_eq!(text("0.0 / 5"), "0.0");
+    assert_eq!(text("1 / 1152921504606846976"), "0.000000000000000000867361737988403547205962240695953369140625");
+    assert_eq!(text("12345678901234567890.5 / 1"), "12345678901234567890.5");
+    assert_eq!(text(&format!("{big}.5 / 1")), format!("{big}.5"));
+    assert_eq!(text(&format!("{big}.5 / 2")), "500000000000000000000000000000000000000.25");
+    assert_eq!(text(&format!("{big}.5 / 0.5")), "2000000000000000000000000000000000000001.0");
+    // A quotient with no end: rounded as before while a double holds both
+    // operands, empty past that, as a result too large for one is.
+    assert_eq!(text("1 / 3"), "0.3333333333333333");
+    assert_eq!(text("(1.2 / 1.8).round(2)"), "0.67");
+    empty("12345678901234567890.5 / 3", &p);
+    empty(&format!("{big}.5 / 7"), &p);
+    assert_eq!(text(&format!("{big}.5 / 3")), "333333333333333333333333333333333333333.5");
+    empty("1 / 0", &p);
+    empty("1.5 / 0.0", &p);
+
+    // A quantity divided by a number, and `+` and `-` across units, the
+    // same way.
+    let shown = |e: &str| one(&format!("({}).toString()", e), &p);
+    assert_eq!(shown("6.30 'mg' / 2"), json!("3.15 'mg'"));
+    assert_eq!(shown("6 'mg' / 2"), json!("3 'mg'"));
+    assert_eq!(shown(&format!("{big}.5 'g' / 1")), json!(format!("{big}.5 'g'")));
+    assert_eq!(shown("1 'mg' / 3"), json!("0.3333333333333333 'mg'"));
+    empty(&format!("{big}.5 'g' / 7"), &p);
+    assert_eq!(shown("1.1 'g' + 1 'mg'"), json!("1.101 'g'"));
+    assert_eq!(shown("3 'm' + 3 'cm'"), json!("3.03 'm'"));
+    assert_eq!(shown("1 'g' + 1 '[lb_av]'"), json!("454.59237 'g'"));
+    assert_eq!(shown(&format!("{big}.5 'g' + 1 'mg'")), json!(format!("{big}.501 'g'")));
+    assert_eq!(shown("1 'h' + 30 'min'"), json!("1.5 'h'"));
+    assert_eq!(shown("1 'h' + 1 'min'"), json!("1.0166666666666666 'h'"));
+    empty(&format!("{big}.5 'h' + 1 'min'"), &p);
+}
+
+#[test]
+fn to_decimal_keeps_the_digits_of_the_string() {
+    let p = patient();
+    // Read through a double, '6.30' came back as 6.3: precision 1.
+    let text = |e: &str| one(e, &p).to_string();
+    assert_eq!(text("'6.30'.toDecimal()"), "6.30");
+    assert_eq!(one("'6.30'.toDecimal().precision()", &p), json!(2));
+    assert_eq!(one("'6.30'.toDecimal().toString()", &p), json!("6.30"));
+    assert_eq!(text("'-0.50'.toDecimal()"), "-0.50");
+    assert_eq!(text("'+007.50'.toDecimal()"), "7.50");
+    assert_eq!(text("'12345678901234567890.5'.toDecimal()"), "12345678901234567890.5");
+    assert_eq!(text("'6'.toDecimal()"), "6.0");
+    assert_eq!(one("'6.30'.toDecimal() = 6.3", &p), json!(true));
+    // Only the form the specification gives converts: no exponent, no
+    // special values (`NaN` used to come back as a JSON null).
+    for s in ["1e5", "NaN", "inf", "-infinity", "1.", ".5", "1.5e2", "0x10", "1_000"] {
+        empty(&format!("'{}'.toDecimal()", s), &p);
+        assert_eq!(one(&format!("'{}'.convertsToDecimal()", s), &p), json!(false), "{}", s);
+    }
+    // A value too large for any number does not convert.
+    empty(&format!("'{}'.toDecimal()", "9".repeat(400)), &p);
+
+    // toQuantity() reads its number the same way.
+    assert_eq!(one("'6.30 \\'mmol/L\\''.toQuantity().toString()", &p), json!("6.30 'mmol/L'"));
+    assert_eq!(one("'4 \\'mg\\''.toQuantity().toString()", &p), json!("4 'mg'"));
+    assert_eq!(one("'6.30'.toQuantity().toString()", &p), json!("6.30 '1'"));
+    assert_eq!(one("6.30.toQuantity().toString()", &p), json!("6.30 '1'"));
+    assert_eq!(one("'2.50 days'.toQuantity() = 2.5 days", &p), json!(true));
+    empty("'1e5 \\'mg\\''.toQuantity()", &p);
+}
+
+#[test]
+fn a_decimal_result_no_double_holds_is_empty() {
+    // A result beyond what a double holds was a JSON null in the results.
+    let r: Value = serde_json::from_str(
+        r#"{"resourceType": "Parameters", "parameter": [{"name": "big", "valueDecimal": 1.5e308}]}"#,
+    )
+    .unwrap();
+    for op in [" * 10", " + %resource.parameter.value", " / 0.1"] {
+        empty(&format!("Parameters.parameter.value{}", op), &r);
+    }
 }
 
 #[test]
@@ -1782,4 +2083,226 @@ fn evaluations_can_share_one_budget() {
     let validation = Budget::for_validation();
     assert_eq!(validation.steps_left(), MAX_EVAL_STEPS * u64::from(VALIDATION_EVALS));
     assert_eq!(validation.for_one_evaluation().steps_left(), MAX_EVAL_STEPS);
+}
+
+#[test]
+fn the_panel_gets_each_value_as_the_engine_writes_it() {
+    // The page reads a JSON number as a double: 7.30 showed as 7.3, and a
+    // value past 17 digits lost the rest. Each value comes as text.
+    let p = patient();
+    let r = ShownResult::from(evaluate("6.30 + 1.00 | 12345678901234567890.5 | 'a \"b\"' | true", &p));
+    assert_eq!(r.shown, vec!["7.30", "12345678901234567890.5", "\"a \\\"b\\\"\"", "true"]);
+    assert_eq!(r.count, 4);
+    let q: Value = serde_json::from_str(
+        r#"{"resourceType": "Observation", "valueQuantity": {"value": 6.30, "unit": "mmol/L"}}"#,
+    )
+    .unwrap();
+    let r = ShownResult::from(evaluate("Observation.value.trace('q')", &q));
+    assert_eq!(r.shown, vec![r#"{"unit":"mmol/L","value":6.30}"#]);
+    assert_eq!(r.trace.len(), 1);
+    assert_eq!((r.trace[0].name.as_str(), r.trace[0].count), ("q", 1));
+    assert_eq!(r.trace[0].shown, r#"[{"unit":"mmol/L","value":6.30}]"#);
+    let failed = ShownResult::from(evaluate("Observation.nosuchfn()", &q));
+    assert!(failed.error.is_some() && failed.shown.is_empty());
+}
+
+#[test]
+fn the_panel_gets_each_value_once() {
+    // Values and their text both went to the page, the text indented: two
+    // to three times the bytes of the values alone for a large result.
+    let entries: Vec<Value> = (0..200)
+        .map(|i| {
+            json!({"resource": {"resourceType": "Observation", "id": format!("o{}", i), "status": "final",
+                "code": {"coding": [{"system": "http://loinc.org", "code": "2345-7", "display": "Glucose"}]},
+                "subject": {"reference": "Patient/p1"},
+                "component": [{"code": {"text": "a"}, "valueQuantity": {"value": 6.30, "unit": "mmol/L"}}]}})
+        })
+        .collect();
+    let b = json!({"resourceType": "Bundle", "type": "collection", "entry": entries});
+    for expr in ["%resource", "Bundle.entry.resource", "Bundle.entry.resource.trace('all').count()"] {
+        let result = evaluate(expr, &b);
+        assert!(result.error.is_none(), "{}", expr);
+        let values = serde_json::to_string(&result).unwrap().len();
+        let sent = serde_json::to_string(&ShownResult::from(result)).unwrap().len();
+        assert!(sent * 10 < values * 13, "{}: {} bytes sent for {} bytes of values", expr, sent, values);
+    }
+}
+
+#[test]
+fn abs_takes_a_quantity_not_any_value_with_an_amount() {
+    // A Money (an amount and a currency) came back as a quantity with no
+    // unit and lost its currency.
+    let c: Value = serde_json::from_str(
+        r#"{"resourceType": "Claim", "total": {"value": -10.50, "currency": "EUR"},
+            "item": [{"sequence": 1, "net": {"value": 10.50, "currency": "EUR"}}]}"#,
+    )
+    .unwrap();
+    assert!(err("Claim.total.abs()", &c).contains("Expected a number"));
+    assert!(err("Claim.item.net.abs()", &c).contains("Expected a number"));
+    assert_eq!(one("Claim.total.value.abs()", &c).to_string(), "10.50");
+    // Unary minus likewise.
+    assert!(err("-Claim.total", &c).contains("Cannot negate"));
+    assert_eq!(one("-Claim.total.value", &c).to_string(), "10.50");
+    let o: Value = serde_json::from_str(
+        r#"{"resourceType": "Observation", "valueQuantity": {"value": -2.50, "code": "mg"}}"#,
+    )
+    .unwrap();
+    assert_eq!(one("Observation.value.abs().toString()", &o), json!("2.50 'mg'"));
+    assert_eq!(one("(-Observation.value).toString()", &o), json!("2.50 'mg'"));
+}
+
+#[test]
+fn a_huge_exponent_times_a_number_does_not_overflow() {
+    // The count of digits after the point of such a value, added for the
+    // product, went past 32 bits: a panic in a debug build. The product
+    // has billions of digits after the point: empty, not a double's 0.0.
+    let o: Value = serde_json::from_str(
+        r#"{"resourceType": "Observation", "valueQuantity": {"value": 1.5e-4294967296, "code": "mg"}}"#,
+    )
+    .unwrap();
+    empty("Observation.value.value * 2.5", &o);
+    empty("Observation.value.value * Observation.value.value", &o);
+    empty("2.5 * Observation.value.value", &o);
+    empty("Observation.value * 2.5", &o);
+}
+
+#[test]
+fn to_string_writes_an_exponent_form_decimal_plainly() {
+    // A resource may write a decimal with an exponent. toString() wrote it
+    // as `9.5e+2`, which toDecimal() and toQuantity() do not read: the
+    // round trip through a string broke.
+    let o: Value = serde_json::from_str(
+        r#"{"resourceType": "Observation",
+            "valueQuantity": {"value": 9.5e2, "unit": "mg", "code": "mg"},
+            "component": [
+              {"code": {"text": "a"}, "valueQuantity": {"value": 1.5e-3, "code": "g"}},
+              {"code": {"text": "b"}, "valueQuantity": {"value": -1.50E+1, "code": "g"}},
+              {"code": {"text": "c"}, "valueQuantity": {"value": 0.15e1, "code": "g"}},
+              {"code": {"text": "d"}, "valueQuantity": {"value": 1e-1002, "code": "g"}}]}"#,
+    )
+    .unwrap();
+    let c = |i: usize, f: &str| format!("Observation.component[{}].value.value{}", i, f);
+    assert_eq!(one("Observation.value.value.toString()", &o), json!("950"));
+    assert_eq!(one("Observation.value.toString()", &o), json!("950 'mg'"));
+    assert_eq!(one(&c(0, ".toString()"), &o), json!("0.0015"));
+    assert_eq!(one(&c(1, ".toString()"), &o), json!("-15.0"));
+    assert_eq!(one(&c(2, ".toString()"), &o), json!("1.5"));
+    assert_eq!(one(&c(0, " & ''"), &o), json!("0.0015"));
+    // Back again, digits and all.
+    assert_eq!(one("Observation.value.value.toString().toDecimal()", &o).to_string(), "950.0");
+    assert_eq!(one("Observation.value.value.toString().convertsToDecimal()", &o), json!(true));
+    assert_eq!(one(&c(0, ".toString().toDecimal()"), &o).to_string(), "0.0015");
+    assert_eq!(one(&c(1, ".toString().toDecimal().precision()"), &o), json!(1));
+    assert_eq!(one("Observation.value.toString().toQuantity() = Observation.value", &o), json!(true));
+    assert_eq!(one("Observation.value.value.toQuantity().toString()", &o), json!("950 '1'"));
+    assert_eq!(one("Observation.value.value.toQuantity().toString().toQuantity().value", &o).to_string(), "950");
+    // Past a thousand zeros the text stays as it was.
+    assert_eq!(one(&c(3, ".toString()"), &o), json!("1e-1002"));
+
+    // The same from XML, which keeps the text of the value.
+    let x = crate::parser::fhir::parse_fhir_xml(
+        r#"<Observation xmlns="http://hl7.org/fhir"><status value="final"/><code><text value="x"/></code>
+           <valueQuantity><value value="1.5E2"/><unit value="mg"/><code value="mg"/></valueQuantity></Observation>"#,
+    )
+    .unwrap()
+    .json_value
+    .unwrap();
+    assert_eq!(one("Observation.value.value.toString()", &x), json!("150"));
+    assert_eq!(one("Observation.value.value.toString().toDecimal()", &x).to_string(), "150.0");
+    assert_eq!(one("Observation.value.toString().toQuantity() = Observation.value", &x), json!(true));
+}
+
+#[test]
+fn precision_of_an_exponent_form_decimal_counts_the_digits_written_out() {
+    // A resource may write a decimal with an exponent; a FHIRPath literal
+    // cannot, and the specification does not say what precision() gives
+    // for one. It counts the digits after the point of the value written
+    // out, as toString() writes it: 9.5e2 is 950, with none after the
+    // point, and 1.5E-3 is 0.0015, with four.
+    let values = [
+        ("9.5e2", "950", 0),
+        ("1.5E-3", "0.0015", 4),
+        ("-1.50E+1", "-15.0", 1),
+        ("0.15e1", "1.5", 1),
+        ("1.5E2", "150", 0),
+    ];
+    for (written, shown, digits) in values {
+        let from_json = crate::parser::fhir::parse_fhir_json(&format!(
+            r#"{{"resourceType": "Parameters", "parameter": [{{"name": "x", "valueDecimal": {written}}}]}}"#
+        ))
+        .unwrap()
+        .json_value
+        .unwrap();
+        let from_xml = crate::parser::fhir::parse_fhir_xml(&format!(
+            r#"<Parameters xmlns="http://hl7.org/fhir"><parameter><name value="x"/><valueDecimal value="{written}"/></parameter></Parameters>"#
+        ))
+        .unwrap()
+        .json_value
+        .unwrap();
+        for r in [&from_json, &from_xml] {
+            assert_eq!(one("Parameters.parameter.value.precision()", r), json!(digits), "{written}");
+            assert_eq!(one("Parameters.parameter.value.toString()", r), json!(shown), "{written}");
+        }
+    }
+}
+
+#[test]
+fn round_keeps_the_digits_and_rounds_the_decimal_written() {
+    let p = patient();
+    let text = |e: &str| one(e, &p).to_string();
+    // Through a double: 1.0, 6.3 and 7.3.
+    assert_eq!(text("1.005.round(2)"), "1.01");
+    assert_eq!(text("6.30.round(2)"), "6.30");
+    assert_eq!(text("(6.30 + 1.00).round(2)"), "7.30");
+    assert_eq!(text("7.3.round(2)"), "7.30");
+    assert_eq!(text("2.675.round(2)"), "2.68");
+    assert_eq!(text("(-1.005).round(2)"), "-1.01");
+    assert_eq!(text("3.14159.round(3)"), "3.142");
+    assert_eq!(text("12345678901234567890.55.round(1)"), "12345678901234567890.6");
+    assert_eq!(one("1.005.round(2).precision()", &p), json!(2));
+    // With no places, an integer as before, half away from zero.
+    assert_eq!(one("2.5.round()", &p), json!(3));
+    assert_eq!(one("(-1.5).round()", &p), json!(-2));
+    assert_eq!(one("0.4.round()", &p), json!(0));
+    assert_eq!(text("99999999999999999999.5.round()"), "100000000000000000000.0");
+    // More places than the value has: zeros are written, however many
+    // digits that makes.
+    assert_eq!(text("1.5.round(40)"), format!("1.5{}", "0".repeat(39)));
+    assert_eq!(text("12345678901234567890.55.round(20)"), format!("12345678901234567890.55{}", "0".repeat(18)));
+    assert_eq!(text("5.round(2)"), "5.00");
+    assert_eq!(text("0.004.round(2)"), "0.00");
+    // More places than a decimal is written with: empty, not a null.
+    empty("1.5.round(999999999)", &p);
+    empty("1.5.round(4294967296)", &p);
+}
+
+#[test]
+fn floor_ceiling_and_truncate_past_an_integer_are_empty() {
+    let p = patient();
+    // These stopped at 9223372036854775807.
+    for f in ["floor", "ceiling", "truncate"] {
+        empty(&format!("99999999999999999999.5.{}()", f), &p);
+        empty(&format!("(-99999999999999999999.5).{}()", f), &p);
+    }
+    assert_eq!(one("9223372036854775807.5.floor()", &p), json!(9223372036854775807i64));
+    empty("9223372036854775807.5.ceiling()", &p);
+    // Exact where a double is not: 2^53 + 1.5.
+    assert_eq!(one("9007199254740993.5.floor()", &p), json!(9007199254740993i64));
+    assert_eq!(one("(-7.30).floor()", &p), json!(-8));
+    assert_eq!(one("(-7.30).ceiling()", &p), json!(-7));
+    assert_eq!(one("(-7.30).truncate()", &p), json!(-7));
+    assert_eq!(one("7.0.ceiling()", &p), json!(7));
+}
+
+#[test]
+fn a_duration_counts_the_units_written() {
+    let p = patient();
+    // A double read 2^53 + 1 hours as 2^53: 18:00 instead of empty.
+    empty("@T10:00 + 9007199254740993 hours", &p);
+    empty("@T10:00 - 9007199254740993 hours", &p);
+    assert_eq!(one("@T10:00 + 9007199254740992 hours", &p), json!("18:00"));
+    assert_eq!(one("@T10:00 + 9007199254740991 hours", &p), json!("17:00"));
+    // 2^52 + 0.7: a double makes it 2^52 + 1, one hour too many.
+    assert_eq!(one("@T10:00 + 4503599627370496.7 hours", &p), json!("02:00"));
+    assert_eq!(one("@2024-01-01 + 7.7 days", &p), json!("2024-01-08"));
 }

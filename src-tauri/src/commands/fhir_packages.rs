@@ -6,12 +6,19 @@ use tauri::State;
 
 use super::validation::Registries;
 use crate::licensing::feature_gate;
-use crate::parser::fhir::profile::{package, PackageInfo, ProfileRegistry};
+use crate::parser::fhir::profile::{package, NotLoaded, PackageInfo, ProfileRegistry};
 
 /// Packages currently loaded.
 #[tauri::command]
 pub fn fhir_packages_list(registry: State<'_, ProfileRegistry>) -> Vec<PackageInfo> {
     registry.packages()
+}
+
+/// Distilled packages in the folder that were left out for going past a
+/// limit on what is kept from a package, so the dialog can say so.
+#[tauri::command]
+pub fn fhir_packages_not_loaded(registry: State<'_, ProfileRegistry>) -> Vec<NotLoaded> {
+    registry.not_loaded()
 }
 
 /// Re-read the installed packages from disk.

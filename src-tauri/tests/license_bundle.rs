@@ -74,3 +74,53 @@ fn packages_reference_the_license_files() {
         assert_eq!(files["/usr/share/doc/bridgelab/LICENSE-pro-ui"], "../src/lib/pro/LICENSE", "{pkg}");
     }
 }
+
+/// The version a lockfile pins `name` at: Cargo.lock's `name = "…"` then
+/// `version = "…"`, or pnpm-lock.yaml's `name@version:`.
+fn locked_version(lock: &str, name: &str) -> String {
+    let cargo = format!("name = \"{name}\"\nversion = \"");
+    if let Some(at) = lock.find(&cargo) {
+        let rest = &lock[at + cargo.len()..];
+        return rest[..rest.find('"').unwrap()].to_string();
+    }
+    let pnpm = format!("\n  {name}@");
+    let at = lock.find(&pnpm).unwrap_or_else(|| panic!("{name} is not in the lockfile"));
+    let rest = &lock[at + pnpm.len()..];
+    rest[..rest.find(':').unwrap()].to_string()
+}
+
+/// What the app builds in from other projects is named in the notices, at
+/// the version the lockfiles pin, with the licence text it asks for in
+/// LICENSES/ (and so in every package and in `bridgelab-cli licenses`):
+/// the Mozilla root certificates of webpki-roots, whose CDLA-Permissive-2.0
+/// asks that its text come with the data; Monaco Editor, MIT, with the
+/// notices of what it carries; and its Codicons font, CC-BY-4.0.
+#[test]
+fn the_notices_name_what_the_app_builds_in_with_its_licence_text() {
+    let dir = manifest_dir();
+    let notices = read(&dir.join("../THIRD-PARTY-NOTICES.md"));
+    let licence = |name: &str| read(&dir.join("../LICENSES").join(name));
+
+    let roots = locked_version(&read(&dir.join("Cargo.lock")), "webpki-roots");
+    assert!(notices.contains(&format!("`webpki-roots` {roots}")), "webpki-roots {roots} is not in the notices");
+    assert!(notices.contains("CDLA-Permissive-2.0") && notices.contains("`LICENSES/CDLA-Permissive-2.0.txt`"));
+    let cdla = licence("CDLA-Permissive-2.0.txt");
+    assert!(cdla.starts_with("# Community Data License Agreement - Permissive - Version 2.0"), "{cdla}");
+    assert!(cdla.contains("makes available the text of this agreement\nwith the shared Data."), "{cdla}");
+
+    let monaco = locked_version(&read(&dir.join("../pnpm-lock.yaml")), "monaco-editor");
+    assert!(notices.contains(&format!("`monaco-editor` {monaco}")), "monaco-editor {monaco} is not in the notices");
+    assert!(notices.contains("Copyright (c) 2016 - present Microsoft Corporation"));
+    assert!(notices.contains("`LICENSES/monaco-editor-ThirdPartyNotices.txt`"));
+    assert!(licence("monaco-editor-ThirdPartyNotices.txt").contains("%% markedjs NOTICES AND INFORMATION BEGIN HERE"));
+    assert!(notices.contains("codicon.ttf") && notices.contains("CC-BY-4.0") && notices.contains("`LICENSES/CC-BY-4.0.txt`"));
+    assert!(licence("CC-BY-4.0.txt").contains("Creative Commons Attribution 4.0 International Public License"));
+
+    // Where the package is installed, the copies are the package's own.
+    let package = dir.join("../node_modules/monaco-editor");
+    if package.join("LICENSE").is_file() {
+        assert!(notices.contains(read(&package.join("LICENSE")).trim_end()), "Monaco's LICENSE differs from the notices");
+        assert_eq!(read(&package.join("ThirdPartyNotices.txt")), licence("monaco-editor-ThirdPartyNotices.txt"));
+        assert!(package.join("esm/vs/base/browser/ui/codicons/codicon/codicon.ttf").is_file());
+    }
+}

@@ -41,6 +41,12 @@ fn assert_no_controls(what: &str, bytes: &[u8]) {
 /// A peer that answers every message with an ACK whose MSA-1 holds an
 /// escape sequence; its port.
 fn hostile_peer() -> u16 {
+    peer_answering(ESC_SEQ)
+}
+
+/// A peer that answers one message with an ACK of MSA-1 `code` for it;
+/// its port.
+fn peer_answering(code: &'static str) -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     std::thread::spawn(move || {
@@ -53,7 +59,7 @@ fn hostile_peer() -> u16 {
                     Ok(n) => got.extend_from_slice(&buf[..n]),
                 }
             }
-            let ack = format!("MSH|^~\\&|R|F|S|F|20240101||ACK|A1|P|2.5\rMSA|{ESC_SEQ}|MSG1\r");
+            let ack = format!("MSH|^~\\&|R|F|S|F|20240101||ACK|A1|P|2.5\rMSA|{code}|MSG1\r");
             let mut frame = vec![0x0b];
             frame.extend_from_slice(ack.as_bytes());
             frame.extend_from_slice(&[0x1c, 0x0d]);
@@ -83,11 +89,88 @@ fn send_shows_the_peers_msa1_escaped() {
         &d,
     );
     let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(stderr.contains(r"ACK \x1B[2J\x1B[32mAA\x1B]0;pwned\x07"), "{stderr}");
+    assert!(
+        stderr.contains(r#"ACK "\u{1b}[2J\u{1b}[32mAA\u{1b}]0;pwned\u{7}" (not an HL7 acknowledgment code)"#),
+        "{stderr}"
+    );
     assert_no_controls("stderr", &out.stderr);
     assert_no_controls("stdout", &out.stdout);
     // Not accepted: an ACK that only looks like AA.
     assert_eq!(out.status.code(), Some(1), "{stderr}");
+    std::fs::remove_dir_all(&d).ok();
+}
+
+/// An MSA-1 that only looks like AA (Cyrillic letters, an invisible
+/// character, a second code after spaces) is not shown as "ACK AA": the
+/// line read as an acceptance while the exit status said otherwise.
+#[test]
+fn send_does_not_show_a_lookalike_code_as_an_acceptance() {
+    let d = tmp("lookalike");
+    let msg = d.join("plain.hl7");
+    std::fs::write(&msg, PLAIN).unwrap();
+    for (code, shown) in [
+        ("\u{410}\u{410}", r#"ACK "\u{410}\u{410}" (not an HL7 acknowledgment code)"#),
+        ("AA\u{200b}", r#"ACK "AA\u{200b}" (not an HL7 acknowledgment code)"#),
+        ("AR          AA", r#"ACK "AR          AA" (not an HL7 acknowledgment code)"#),
+    ] {
+        let port = peer_answering(code).to_string();
+        let out = run(
+            &[
+                "send".as_ref(),
+                msg.as_os_str(),
+                "--host".as_ref(),
+                "127.0.0.1".as_ref(),
+                "--port".as_ref(),
+                port.as_ref(),
+                "--timeout".as_ref(),
+                "5".as_ref(),
+            ],
+            &d,
+        );
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(stderr.contains(shown), "{code:?}: {stderr}");
+        assert!(!stderr.contains(&format!("ACK {code}")), "{code:?}: {stderr}");
+        // And says why, as the app does.
+        assert!(stderr.contains("Not accepted: MSA-1 \""), "{code:?}: {stderr}");
+        assert!(stderr.contains("is not an HL7 acknowledgement code"), "{code:?}: {stderr}");
+        assert_eq!(out.status.code(), Some(1), "{code:?}: {stderr}");
+    }
+    std::fs::remove_dir_all(&d).ok();
+}
+
+/// A line break in a FHIR string quoted in a finding, or in a file name,
+/// stays inside its line of the report: at the left edge it started a
+/// line of the input's own, which could read as one of the report's
+/// (`all.json: valid (0 errors, 0 warnings)`).
+#[test]
+fn a_value_with_line_breaks_adds_no_line_to_the_report() {
+    let d = tmp("lines");
+    let patient = d.join("p.json");
+    let resource = serde_json::json!({
+        "resourceType": "Patient",
+        "gender": "nope\nOK",
+        "birthDate": "1990-13-45\n\nall.json: valid (0 errors, 0 warnings)"
+    });
+    std::fs::write(&patient, resource.to_string()).unwrap();
+    let mut inputs = vec![patient.clone()];
+    #[cfg(unix)]
+    {
+        let named = d.join("a\n== b.hl7 ==\n  OK (no issues)\nc.hl7");
+        std::fs::write(&named, PLAIN).unwrap();
+        inputs.push(named);
+    }
+    let mut args: Vec<&std::ffi::OsStr> = vec!["validate".as_ref()];
+    args.extend(inputs.iter().map(|p| p.as_os_str()));
+    let out = run(&args, &d);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    // Every line is a file's heading or indented under it.
+    for line in stdout.lines() {
+        assert!(line.starts_with("== ") || line.starts_with("  "), "{line:?} in:\n{stdout}");
+    }
+    assert!(stdout.contains(r"'nope\x0AOK'"), "{stdout}");
+    assert!(stdout.contains(r"\x0A\x0Aall.json: valid (0 errors, 0"), "{stdout}");
+    #[cfg(unix)]
+    assert!(stdout.contains(r"a\x0A== b.hl7 ==\x0A  OK (no issues)\x0Ac.hl7 =="), "{stdout}");
     std::fs::remove_dir_all(&d).ok();
 }
 
@@ -179,5 +262,28 @@ fn junit_output_carries_no_raw_del_or_c1() {
     assert_no_controls("junit", &out.stdout);
     let text = String::from_utf8(out.stdout).unwrap();
     assert!(text.contains("a&#155;31m&#127;b.hl7"), "{text}");
+    std::fs::remove_dir_all(&d).ok();
+}
+
+/// `convert` names the file and each message's type (MSH-9) on standard
+/// error, and its reason when a message is not converted; the Bundles go
+/// to standard output as JSON.
+#[cfg(unix)]
+#[test]
+fn convert_summaries_are_escaped() {
+    let d = tmp("convert");
+    let msg = d.join("in\u{1b}[2J.hl7");
+    let converted = format!("MSH|^~\\&|A|B|C|D|20240101120000+0100||ADT^A01{ESC_SEQ}^ADT_A01|M1|P|2.5\rPID|1||1^^^H^MR||Doe^Jo{ESC_SEQ}\r");
+    let refused = format!("MSH|^~\\&|A|B|C|D|20240101120000+0100||DFT^P03{ESC_SEQ}|M2|P|2.5\rEVN|P03\r");
+    std::fs::write(&msg, format!("{converted}{refused}")).unwrap();
+    let out = run(&["convert".as_ref(), msg.as_os_str(), "--ndjson".as_ref()], &d);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "{stderr}");
+    assert!(stderr.contains(r"in\x1B[2J.hl7 #1: Converted ADT^A01\x1B[2J\x1B[32mAA\x1B]0;pwned\x07 (ADT_A01)"), "{stderr}");
+    assert!(stderr.contains(r"no map for DFT^P03\x1B[2J\x1B[32mAA\x1B]0;pwned\x07"), "{stderr}");
+    assert_no_controls("stderr", &out.stderr);
+    assert_no_controls("stdout", &out.stdout);
+    let bundle: serde_json::Value = serde_json::from_slice(out.stdout.split(|b| *b == b'\n').next().unwrap()).unwrap();
+    assert_eq!(bundle["resourceType"], "Bundle");
     std::fs::remove_dir_all(&d).ok();
 }

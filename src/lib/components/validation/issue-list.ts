@@ -1,7 +1,7 @@
 // The Validation panel's list: which issues it shows, in which order, and
 // the key that ties each row to its issue across re-validations.
 
-import type { ValidationIssue } from '$lib/ipc/validation';
+import type { ValidationIssue } from '#lib/ipc/validation.ts';
 
 /**
  * Rows drawn at a time. A report of thousands of issues drawn as one

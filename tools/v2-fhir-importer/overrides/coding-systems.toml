@@ -1,0 +1,26 @@
+# HL7 coding system names (table 0396, as sent in CWE.3, CWE.6, CWE.12) to
+# FHIR system URIs.
+#
+# The guide has no such table: its CWE maps say the URI comes "from the
+# vocabulary table" but none lists them. This one is BridgeLab's own, and
+# lists only systems with a URI FHIR itself defines. ISO3166, which
+# senders often write for ISO3166_1, is read the same way. `HL7nnnn` (an HL7
+# table) and local `99zzz` names are rules of the converter, not entries.
+
+[coding_systems]
+ATC = "http://www.whocc.no/atc"
+C4 = "http://www.ama-assn.org/go/cpt"
+CVX = "http://hl7.org/fhir/sid/cvx"
+I10 = "http://hl7.org/fhir/sid/icd-10"
+I10C = "http://hl7.org/fhir/sid/icd-10-cm"
+I10P = "http://www.cms.gov/Medicare/Coding/ICD10"
+I9C = "http://hl7.org/fhir/sid/icd-9-cm"
+ISO3166 = "urn:iso:std:iso:3166"
+ISO3166_1 = "urn:iso:std:iso:3166"
+ISO4217 = "urn:iso:std:iso:4217"
+LN = "http://loinc.org"
+NDC = "http://hl7.org/fhir/sid/ndc"
+NUCC = "http://nucc.org/provider-taxonomy"
+RXNORM = "http://www.nlm.nih.gov/research/umls/rxnorm"
+SCT = "http://snomed.info/sct"
+UCUM = "http://unitsofmeasure.org"

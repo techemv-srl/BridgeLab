@@ -22,6 +22,8 @@ describe('isNewerVersion', () => {
 		expect(isNewerVersion('2.1.0', '2.0.0')).toBe(true);
 		expect(isNewerVersion('2.0.0', '2.1.0')).toBe(false);
 		expect(isNewerVersion('2.10.0', '2.9.0')).toBe(true);
+		expect(isNewerVersion('2.2.0', '2.1.0')).toBe(true);
+		expect(isNewerVersion('2.1.0', '2.2.0')).toBe(false);
 	});
 	it('does not compare as strings', () => {
 		expect(isNewerVersion('1.10.0', '1.9.0')).toBe(true);
@@ -140,7 +142,7 @@ describe('policyProblemKey', () => {
 
 describe('policyProblemDetail', () => {
 	it('words a reason BridgeLab knows in the user\'s language', async () => {
-		const { setLocale, t } = await import('$lib/i18n');
+		const { setLocale, t } = await import('#lib/i18n/index.ts');
 		setLocale('it');
 		const detail = policyProblemDetail(
 			{ path: 'C:\\ProgramData\\BridgeLab\\policy.json', kind: 'untrusted_permissions', detail: 'PC\\alice can change …', detail_key: 'writableFile', detail_args: { who: 'PC\\alice', path: 'C:\\ProgramData\\BridgeLab\\policy.json' } },

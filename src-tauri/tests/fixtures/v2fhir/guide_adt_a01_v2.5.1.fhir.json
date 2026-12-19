@@ -1,0 +1,1494 @@
+{
+  "resourceType": "Bundle",
+  "id": "72ae92ce-c29b-8898-bff8-37397f0e6f6f",
+  "identifier": {
+    "value": "4637382"
+  },
+  "type": "message",
+  "timestamp": "2015-06-01T13:58:23+01:00",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:94658b54-7628-8469-911b-c21c4b5b3c94",
+      "resource": {
+        "resourceType": "MessageHeader",
+        "id": "94658b54-7628-8469-911b-c21c4b5b3c94",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0103",
+              "code": "P",
+              "display": "Production"
+            }
+          ]
+        },
+        "eventCoding": {
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0003",
+          "code": "A01",
+          "display": "ADT^A01^ADT_A01"
+        },
+        "destination": [
+          {
+            "name": "1.2.3.4.6.2",
+            "target": {
+              "reference": "urn:uuid:0d80308f-e9d1-8621-8ff9-7327757d5dd3"
+            },
+            "endpoint": "ftp://www.goodlab.org/somearea/someapp",
+            "receiver": {
+              "reference": "urn:uuid:f9e0892b-5046-8118-b8c7-ea8238df2448"
+            }
+          }
+        ],
+        "sender": {
+          "reference": "urn:uuid:3bab25d0-4da5-814d-bee3-bcccb4811c31"
+        },
+        "source": {
+          "name": "SndApp",
+          "software": "1.2.3.4.5.2",
+          "endpoint": "ftp://www.goodhealth.org/somearea/someapp"
+        },
+        "responsible": {
+          "reference": "urn:uuid:d126b815-5456-8626-92e8-bbf047ed2099"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:3bab25d0-4da5-814d-bee3-bcccb4811c31",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "3bab25d0-4da5-814d-bee3-bcccb4811c31",
+        "identifier": [
+          {
+            "value": "SndFac"
+          },
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0301",
+                  "code": "ISO",
+                  "display": "ISO Object Identifier"
+                }
+              ]
+            },
+            "system": "urn:ietf:rfc:3986",
+            "value": "1.2.3.4.5.1"
+          }
+        ],
+        "address": [
+          {
+            "country": "USA"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:0d80308f-e9d1-8621-8ff9-7327757d5dd3",
+      "resource": {
+        "resourceType": "Device",
+        "id": "0d80308f-e9d1-8621-8ff9-7327757d5dd3",
+        "identifier": [
+          {
+            "value": "RcvApp"
+          },
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0301",
+                  "code": "ISO",
+                  "display": "ISO Object Identifier"
+                }
+              ]
+            },
+            "system": "urn:ietf:rfc:3986",
+            "value": "1.2.3.4.6.2"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:d126b815-5456-8626-92e8-bbf047ed2099",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "d126b815-5456-8626-92e8-bbf047ed2099",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "XX",
+                  "display": "Organization identifier"
+                }
+              ]
+            },
+            "value": "67890"
+          }
+        ],
+        "name": "SndOrg"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:f9e0892b-5046-8118-b8c7-ea8238df2448",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "f9e0892b-5046-8118-b8c7-ea8238df2448",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "XX",
+                  "display": "Organization identifier"
+                }
+              ]
+            },
+            "value": "45678"
+          }
+        ],
+        "name": "RecOrg"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:5d1c1967-ea42-8f59-b446-d884ebf83d3d",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "5d1c1967-ea42-8f59-b446-d884ebf83d3d",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "4637382"
+            }
+          },
+          {
+            "reference": "urn:uuid:94658b54-7628-8469-911b-c21c4b5b3c94"
+          }
+        ],
+        "occurredDateTime": "2015-06-01T13:58:23+01:00",
+        "recorded": "2015-06-01T13:58:23+01:00",
+        "activity": {
+          "coding": [
+            {
+              "display": "message - ADT^A01^ADT_A01"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "author"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:d126b815-5456-8626-92e8-bbf047ed2099"
+            }
+          }
+        ],
+        "entity": [
+          {
+            "role": "source",
+            "what": {
+              "reference": "urn:uuid:635892a8-3261-8633-9937-38bcd62ab1b4"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:635892a8-3261-8633-9937-38bcd62ab1b4",
+      "resource": {
+        "resourceType": "Device",
+        "id": "635892a8-3261-8633-9937-38bcd62ab1b4",
+        "identifier": [
+          {
+            "value": "SndApp"
+          },
+          {
+            "type": {
+              "coding": [
+                {
+                  "code": "ISO"
+                }
+              ]
+            },
+            "value": "1.2.3.4.5.2"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:2ec58e27-7019-838f-baec-1d28208571f2",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "2ec58e27-7019-838f-baec-1d28208571f2",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "4637382"
+            }
+          }
+        ],
+        "recorded": "2026-12-17T10:00:00+01:00",
+        "policy": [
+          "http://hl7.org/fhir/uv/v2mappings/ImplementationGuide/hl7.fhir.uv.v2mappings|1.0.0"
+        ],
+        "activity": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/uv/v2mappings/CodeSystem/provenance-activity-type-v2-to-fhir",
+              "code": "v2-fhir-transformation"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "assembler"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:0170e0cc-deaa-8a36-b3a1-5ed22fd62b58"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:0170e0cc-deaa-8a36-b3a1-5ed22fd62b58",
+      "resource": {
+        "resourceType": "Device",
+        "id": "0170e0cc-deaa-8a36-b3a1-5ed22fd62b58",
+        "manufacturer": "TECHEMV SRL",
+        "deviceName": [
+          {
+            "name": "BridgeLab",
+            "type": "manufacturer-name"
+          }
+        ],
+        "version": [
+          {
+            "value": "2.2.0"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:79f297fd-342a-8903-830b-b3869af668ef",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "79f297fd-342a-8903-830b-b3869af668ef",
+        "target": [
+          {
+            "reference": "urn:uuid:94658b54-7628-8469-911b-c21c4b5b3c94"
+          }
+        ],
+        "occurredDateTime": "2015-06-01T13:58:22+01:00",
+        "recorded": "2015-06-01T13:58:23+01:00",
+        "location": {
+          "reference": "urn:uuid:68075adb-2ecb-8008-9cb2-48f713cd4948"
+        },
+        "reason": [
+          {
+            "coding": [
+              {
+                "code": "ADT_EVENT"
+              }
+            ]
+          }
+        ],
+        "activity": {
+          "coding": [
+            {
+              "display": "event - :ADT^A01"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "who": {
+              "reference": "urn:uuid:2c245901-6f8e-8ae6-8e9e-580e25d3363f"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:2c245901-6f8e-8ae6-8e9e-580e25d3363f",
+      "resource": {
+        "resourceType": "Practitioner",
+        "id": "2c245901-6f8e-8ae6-8e9e-580e25d3363f",
+        "identifier": [
+          {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/identifier-checkDigit",
+                "valueString": "1000"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/namingsystem-checkDigit",
+                "valueString": "DN"
+              }
+            ],
+            "value": "23432",
+            "assigner": {
+              "reference": "urn:uuid:f6588334-4b6c-8c63-9d1d-623b9934e9f8"
+            }
+          }
+        ],
+        "name": [
+          {
+            "family": "Smith",
+            "given": [
+              "Gordon",
+              "Denny"
+            ],
+            "prefix": [
+              "MD"
+            ],
+            "suffix": [
+              "Jr"
+            ],
+            "period": {
+              "start": "2033-01-01T00:00:00+01:00"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:f6588334-4b6c-8c63-9d1d-623b9934e9f8",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "f6588334-4b6c-8c63-9d1d-623b9934e9f8",
+        "identifier": [
+          {
+            "value": "L"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:68075adb-2ecb-8008-9cb2-48f713cd4948",
+      "resource": {
+        "resourceType": "Location",
+        "id": "68075adb-2ecb-8008-9cb2-48f713cd4948",
+        "identifier": [
+          {
+            "value": "1.2.3.4.5.4"
+          }
+        ],
+        "name": "EventFac",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "si"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:08fb7508-d583-89e2-8b73-e3b4958c6a93",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "08fb7508-d583-89e2-8b73-e3b4958c6a93",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/patient-mothersMaidenName",
+            "valueString": "Madewell"
+          },
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/patient-religion",
+            "valueCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0006",
+                  "code": "C",
+                  "display": "Catholic"
+                }
+              ]
+            }
+          },
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/patient-birthPlace",
+            "valueAddress": {
+              "text": "Indianapolis Indiana"
+            }
+          },
+          {
+            "extension": [
+              {
+                "url": "code",
+                "valueCodeableConcept": {
+                  "coding": [
+                    {
+                      "system": "http://terminology.hl7.org/CodeSystem/v2-0399",
+                      "code": "USA",
+                      "display": "United States"
+                    }
+                  ]
+                }
+              }
+            ],
+            "url": "http://hl7.org/fhir/StructureDefinition/patient-citizenship"
+          },
+          {
+            "extension": [
+              {
+                "url": "code",
+                "valueCodeableConcept": {
+                  "coding": [
+                    {
+                      "system": "https://terminology.hl7.org/3.1.0/CodeSystem-v3-TribalEntityUS.html",
+                      "code": "364",
+                      "display": "Birch Creek Tribe"
+                    }
+                  ]
+                }
+              }
+            ],
+            "url": "http://hl7.org/fhir/StructureDefinition/patient-citizenship"
+          },
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/patient-disability",
+            "valueCodeableConcept": {
+              "coding": [
+                {
+                  "code": "W"
+                }
+              ]
+            }
+          },
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/patient-congregation",
+            "valueString": "Pleasant Valley Church"
+          }
+        ],
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "MR",
+                  "display": "Medical record number"
+                }
+              ]
+            },
+            "system": "urn:oid:1.2.3.4.5",
+            "value": "1032702",
+            "period": {
+              "start": "2019-01-01",
+              "end": "2029-01-01"
+            }
+          },
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "DL",
+                  "display": "Driver’s license number"
+                }
+              ]
+            },
+            "system": "urn:oid:1.3.4.7",
+            "value": "N09204074",
+            "period": {
+              "start": "2018-06-01",
+              "end": "2028-05-31"
+            }
+          },
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "SS"
+                }
+              ]
+            },
+            "system": "http://hl7.org/fhir/sid/us-ssn",
+            "value": "000-00-0000"
+          },
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "DL"
+                }
+              ]
+            },
+            "value": "J342342"
+          }
+        ],
+        "name": [
+          {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/humanname-assembly-order",
+                "valueCode": "G"
+              }
+            ],
+            "use": "official",
+            "family": "Everywoman",
+            "given": [
+              "Eve",
+              "L"
+            ],
+            "prefix": [
+              "Dr"
+            ],
+            "suffix": [
+              "Jr",
+              "PhD"
+            ],
+            "period": {
+              "start": "2000-09-09",
+              "end": "2030-12-31"
+            }
+          },
+          {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/humanname-assembly-order",
+                "valueCode": "G"
+              }
+            ],
+            "use": "maiden",
+            "family": "Original",
+            "given": [
+              "Eve",
+              "L"
+            ],
+            "suffix": [
+              "Jr"
+            ],
+            "period": {
+              "start": "1970-06-01",
+              "end": "2000-09-08"
+            }
+          }
+        ],
+        "telecom": [
+          {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-country",
+                "valueString": "1"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-area",
+                "valueString": "555"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-local",
+                "valueString": "555-8473"
+              }
+            ],
+            "system": "phone",
+            "value": "+1 555 555-8473",
+            "use": "home"
+          },
+          {
+            "system": "email",
+            "value": "eve@test.test"
+          },
+          {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-country",
+                "valueString": "1"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-area",
+                "valueString": "555"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-local",
+                "valueString": "555-1126"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/contactpoint-extension",
+                "valueString": "12"
+              }
+            ],
+            "system": "phone",
+            "value": "+1 555 555-1126 X12",
+            "use": "work"
+          }
+        ],
+        "gender": "female",
+        "birthDate": "1970-06-01",
+        "_birthDate": {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/patient-birthTime",
+              "valueDateTime": "1970-06-01T09:12:00+01:00"
+            }
+          ]
+        },
+        "deceasedBoolean": false,
+        "address": [
+          {
+            "use": "home",
+            "line": [
+              "1000 House Lane",
+              "Appt 123"
+            ],
+            "city": "Ann Arbor",
+            "state": "MI",
+            "postalCode": "99999",
+            "country": "USA"
+          },
+          {
+            "line": [
+              "212 Resort Drive"
+            ],
+            "city": "Miami",
+            "state": "FL",
+            "postalCode": "99999",
+            "country": "USA",
+            "period": {
+              "start": "2021-09-01",
+              "end": "2021-11-15"
+            }
+          }
+        ],
+        "maritalStatus": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-MaritalStatus",
+              "code": "M",
+              "display": "Married"
+            }
+          ]
+        },
+        "multipleBirthInteger": 2,
+        "contact": [
+          {
+            "relationship": [
+              {
+                "coding": [
+                  {
+                    "code": "123 High Street"
+                  },
+                  {
+                    "code": "CA",
+                    "display": "99995"
+                  }
+                ]
+              }
+            ],
+            "name": {
+              "family": "Everyone",
+              "given": [
+                "Elliot",
+                "BRO"
+              ],
+              "prefix": [
+                "HL70396"
+              ],
+              "suffix": [
+                "Brother"
+              ]
+            }
+          }
+        ],
+        "communication": [
+          {
+            "language": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0296",
+                  "code": "en",
+                  "display": "English"
+                }
+              ]
+            }
+          }
+        ],
+        "generalPractitioner": [
+          {
+            "reference": "urn:uuid:27ad2e86-46b3-840d-9c82-f0219c983cf0"
+          },
+          {
+            "reference": "urn:uuid:2c245901-6f8e-8ae6-8e9e-580e25d3363f"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:466fdd97-d8c2-89d2-b84d-09e669dce459",
+      "resource": {
+        "resourceType": "Account",
+        "id": "466fdd97-d8c2-89d2-b84d-09e669dce459",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "AN",
+                  "display": "Account number"
+                }
+              ]
+            },
+            "system": "urn:oid:1.2.3.4.5",
+            "value": "12345"
+          }
+        ],
+        "status": "active",
+        "subject": [
+          {
+            "reference": "urn:uuid:08fb7508-d583-89e2-8b73-e3b4958c6a93"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:e81cf906-88fa-83f7-8766-9e8432c86e38",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "e81cf906-88fa-83f7-8766-9e8432c86e38",
+        "target": [
+          {
+            "reference": "urn:uuid:08fb7508-d583-89e2-8b73-e3b4958c6a93"
+          }
+        ],
+        "occurredDateTime": "2015-06-01T13:57:12+01:00",
+        "recorded": "2026-12-17T10:00:00+01:00",
+        "activity": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-DataOperation",
+              "code": "UPDATE"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "performer"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:0b1df01b-ab79-8e35-8d4e-a80115bd1835"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:0b1df01b-ab79-8e35-8d4e-a80115bd1835",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "0b1df01b-ab79-8e35-8d4e-a80115bd1835",
+        "identifier": [
+          {
+            "value": "SndApp"
+          },
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0301",
+                  "code": "ISO",
+                  "display": "ISO Object Identifier"
+                }
+              ]
+            },
+            "system": "urn:ietf:rfc:3986",
+            "value": "1.2.3.4.5.2"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:27ad2e86-46b3-840d-9c82-f0219c983cf0",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "27ad2e86-46b3-840d-9c82-f0219c983cf0",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "XX",
+                  "display": "Organization identifier"
+                }
+              ]
+            },
+            "value": "4324B"
+          }
+        ],
+        "name": "East Hospital"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:28c5a43d-8114-880b-95f3-d1b2734b25f2",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "28c5a43d-8114-880b-95f3-d1b2734b25f2",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "75320-2"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:08fb7508-d583-89e2-8b73-e3b4958c6a93"
+        },
+        "valueCodeableConcept": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0315",
+              "code": "U",
+              "display": "Unknown"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:a55ce014-d660-8b21-b501-b10f54d34e72",
+      "resource": {
+        "resourceType": "RelatedPerson",
+        "id": "a55ce014-d660-8b21-b501-b10f54d34e72",
+        "patient": {
+          "reference": "urn:uuid:08fb7508-d583-89e2-8b73-e3b4958c6a93"
+        },
+        "relationship": [
+          {
+            "coding": [
+              {
+                "code": "123 High Street"
+              },
+              {
+                "code": "CA",
+                "display": "99995"
+              }
+            ]
+          }
+        ],
+        "name": [
+          {
+            "family": "Everyone",
+            "given": [
+              "Elliot",
+              "BRO"
+            ],
+            "prefix": [
+              "HL70396"
+            ],
+            "suffix": [
+              "Brother"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:4eca69f4-30e8-81be-b1b0-8f34cbbb23d3",
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "4eca69f4-30e8-81be-b1b0-8f34cbbb23d3",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/5.0/StructureDefinition/extension-Encounter.plannedEndDate",
+            "valueDateTime": "2015-06-06"
+          },
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/encounter-modeOfArrival",
+            "valueCoding": {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0430",
+              "code": "A",
+              "display": "Ambulance"
+            }
+          }
+        ],
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "VN",
+                  "display": "Visit number"
+                }
+              ],
+              "text": "visit number"
+            },
+            "system": "urn:oid:1.2.3.4.5.6",
+            "value": "81456267"
+          }
+        ],
+        "status": "in-progress",
+        "class": {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+          "code": "EMER",
+          "display": "emergency"
+        },
+        "type": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v2-0007",
+                "code": "E",
+                "display": "Emergency"
+              }
+            ]
+          }
+        ],
+        "serviceType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0069",
+              "code": "EMR",
+              "display": "Emergency"
+            }
+          ]
+        },
+        "priority": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-2017",
+              "code": "2",
+              "display": "Urgent"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:08fb7508-d583-89e2-8b73-e3b4958c6a93"
+        },
+        "participant": [
+          {
+            "type": [
+              {
+                "coding": [
+                  {
+                    "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationType",
+                    "code": "ATND",
+                    "display": "attender"
+                  }
+                ]
+              }
+            ],
+            "individual": {
+              "reference": "urn:uuid:79a9d007-63ce-86e2-8130-2482ae500b96"
+            }
+          },
+          {
+            "type": [
+              {
+                "coding": [
+                  {
+                    "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationType",
+                    "code": "ADM"
+                  }
+                ],
+                "text": "admitter"
+              }
+            ],
+            "individual": {
+              "reference": "urn:uuid:5a0d3452-b0f8-86df-b1ac-f1c3f68c795e"
+            }
+          },
+          {
+            "type": [
+              {
+                "coding": [
+                  {
+                    "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationType",
+                    "code": "REF"
+                  }
+                ],
+                "text": "referrer"
+              }
+            ],
+            "individual": {
+              "reference": "urn:uuid:79a9d007-63ce-86e2-8130-2482ae500b96"
+            }
+          }
+        ],
+        "period": {
+          "start": "2015-06-01T13:58:00+01:00"
+        },
+        "reasonCode": [
+          {
+            "coding": [
+              {
+                "code": "165002",
+                "display": "Accident-prone"
+              }
+            ]
+          }
+        ],
+        "hospitalization": {
+          "specialCourtesy": [
+            {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0099",
+                  "code": "VIP",
+                  "display": "very important person"
+                }
+              ]
+            }
+          ]
+        },
+        "location": [
+          {
+            "location": {
+              "reference": "urn:uuid:3fe3a1f7-ba3e-83be-a2ba-1ae610226468"
+            },
+            "status": "active"
+          },
+          {
+            "location": {
+              "reference": "urn:uuid:f3bb58f9-ac99-855e-a503-892e58d3ed0f"
+            },
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:c9123e8d-40df-86e7-b123-57eb873814c7",
+      "resource": {
+        "resourceType": "Location",
+        "id": "c9123e8d-40df-86e7-b123-57eb873814c7",
+        "identifier": [
+          {
+            "value": "EMERG",
+            "assigner": {
+              "reference": "urn:uuid:6e1ef486-14bf-87e8-af16-2b151d31465c"
+            }
+          }
+        ],
+        "mode": "instance"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:2c9c9f48-6615-8dd9-8c26-01db18fd22a2",
+      "resource": {
+        "resourceType": "Location",
+        "id": "2c9c9f48-6615-8dd9-8c26-01db18fd22a2",
+        "identifier": [
+          {
+            "value": "101",
+            "assigner": {
+              "reference": "urn:uuid:6e1ef486-14bf-87e8-af16-2b151d31465c"
+            }
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "ro"
+            }
+          ]
+        },
+        "partOf": {
+          "reference": "urn:uuid:c9123e8d-40df-86e7-b123-57eb873814c7"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:3fe3a1f7-ba3e-83be-a2ba-1ae610226468",
+      "resource": {
+        "resourceType": "Location",
+        "id": "3fe3a1f7-ba3e-83be-a2ba-1ae610226468",
+        "identifier": [
+          {
+            "value": "01",
+            "assigner": {
+              "reference": "urn:uuid:6e1ef486-14bf-87e8-af16-2b151d31465c"
+            }
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "bd"
+            }
+          ]
+        },
+        "partOf": {
+          "reference": "urn:uuid:2c9c9f48-6615-8dd9-8c26-01db18fd22a2"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:6e1ef486-14bf-87e8-af16-2b151d31465c",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "6e1ef486-14bf-87e8-af16-2b151d31465c",
+        "identifier": [
+          {
+            "value": "DEPID"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:1845a2db-7250-86e6-bc49-c64aad3ce86e",
+      "resource": {
+        "resourceType": "Location",
+        "id": "1845a2db-7250-86e6-bc49-c64aad3ce86e",
+        "identifier": [
+          {
+            "value": "103",
+            "assigner": {
+              "reference": "urn:uuid:6e1ef486-14bf-87e8-af16-2b151d31465c"
+            }
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "ro"
+            }
+          ]
+        },
+        "partOf": {
+          "reference": "urn:uuid:c9123e8d-40df-86e7-b123-57eb873814c7"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:f3bb58f9-ac99-855e-a503-892e58d3ed0f",
+      "resource": {
+        "resourceType": "Location",
+        "id": "f3bb58f9-ac99-855e-a503-892e58d3ed0f",
+        "identifier": [
+          {
+            "value": "02",
+            "assigner": {
+              "reference": "urn:uuid:6e1ef486-14bf-87e8-af16-2b151d31465c"
+            }
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "bd"
+            }
+          ]
+        },
+        "partOf": {
+          "reference": "urn:uuid:1845a2db-7250-86e6-bc49-c64aad3ce86e"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:79a9d007-63ce-86e2-8130-2482ae500b96",
+      "resource": {
+        "resourceType": "Practitioner",
+        "id": "79a9d007-63ce-86e2-8130-2482ae500b96",
+        "identifier": [
+          {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/identifier-checkDigit",
+                "valueString": "1"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/namingsystem-checkDigit",
+                "valueString": "M10"
+              }
+            ],
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "NPI",
+                  "display": "National provider identifier"
+                }
+              ]
+            },
+            "system": "urn:oid:1.2.3.4.5.6",
+            "value": "214425290"
+          }
+        ],
+        "name": [
+          {
+            "use": "official",
+            "family": "Doctor",
+            "given": [
+              "Emory",
+              "E"
+            ],
+            "prefix": [
+              "Dr"
+            ],
+            "suffix": [
+              "Sr"
+            ]
+          }
+        ],
+        "qualification": [
+          {
+            "code": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0360",
+                  "code": "MD",
+                  "display": "Doctor of Medicine"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:5a0d3452-b0f8-86df-b1ac-f1c3f68c795e",
+      "resource": {
+        "resourceType": "Practitioner",
+        "id": "5a0d3452-b0f8-86df-b1ac-f1c3f68c795e",
+        "identifier": [
+          {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/identifier-checkDigit",
+                "valueString": "1"
+              },
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/namingsystem-checkDigit",
+                "valueString": "M10"
+              }
+            ],
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "NPI",
+                  "display": "National provider identifier"
+                }
+              ]
+            },
+            "system": "urn:oid:1.2.3.4.5.6",
+            "value": "2144252903"
+          }
+        ],
+        "name": [
+          {
+            "use": "official",
+            "family": "Doctor",
+            "given": [
+              "Emory",
+              "E"
+            ],
+            "prefix": [
+              "Dr"
+            ],
+            "suffix": [
+              "Sr"
+            ]
+          }
+        ],
+        "qualification": [
+          {
+            "code": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0360",
+                  "code": "MD",
+                  "display": "Doctor of Medicine"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:04214f94-0419-8625-a427-35bb21dceae3",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "04214f94-0419-8625-a427-35bb21dceae3",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "8302-2",
+              "display": "Body Height"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:08fb7508-d583-89e2-8b73-e3b4958c6a93"
+        },
+        "valueQuantity": {
+          "value": 190,
+          "unit": "centimeter",
+          "system": "http://unitsofmeasure.org",
+          "code": "cm"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:55116777-4102-88f4-b2fc-522f7358f818",
+      "resource": {
+        "resourceType": "AllergyIntolerance",
+        "id": "55116777-4102-88f4-b2fc-522f7358f818",
+        "clinicalStatus": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical",
+              "code": "active"
+            }
+          ]
+        },
+        "type": "allergy",
+        "category": [
+          "environment"
+        ],
+        "_category": [
+          {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/alternate-codes",
+                "valueCodeableConcept": {
+                  "coding": [
+                    {
+                      "system": "http://terminology.hl7.org/CodeSystem/v2-0127",
+                      "code": "LA",
+                      "display": "Pollen allergy"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "display": "Timothy Grass"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "urn:uuid:08fb7508-d583-89e2-8b73-e3b4958c6a93"
+        },
+        "reaction": [
+          {
+            "manifestation": [
+              {
+                "text": "Sneeze"
+              }
+            ],
+            "severity": "moderate"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:2f9e60ef-c928-8f7d-83c4-be9267c5c466",
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "2f9e60ef-c928-8f7d-83c4-be9267c5c466",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/5.0/StructureDefinition/extension-subscriberId",
+            "valueIdentifier": {
+              "type": {
+                "coding": [
+                  {
+                    "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                    "code": "SN",
+                    "display": "Subscriber Number"
+                  }
+                ]
+              },
+              "system": "urn:oid:1.2.3.7.4.2",
+              "value": "125189"
+            }
+          }
+        ],
+        "status": "active",
+        "type": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0086",
+              "code": "HMO",
+              "display": "Health Maintenance Organization"
+            }
+          ]
+        },
+        "policyHolder": {
+          "reference": "urn:uuid:fd87117b-e5a2-892a-bb0a-d6ee1fe146f7"
+        },
+        "beneficiary": {
+          "reference": "urn:uuid:08fb7508-d583-89e2-8b73-e3b4958c6a93"
+        },
+        "relationship": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0396",
+              "code": "SEL",
+              "display": "Self"
+            }
+          ]
+        },
+        "period": {
+          "start": "2015-01-01",
+          "end": "2015-12-31"
+        },
+        "payor": [
+          {
+            "reference": "urn:uuid:267404e4-631c-88b9-9e56-9be44db90d29"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:267404e4-631c-88b9-9e56-9be44db90d29",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "267404e4-631c-88b9-9e56-9be44db90d29",
+        "name": "MyInsurancePlan"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:fd87117b-e5a2-892a-bb0a-d6ee1fe146f7",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "fd87117b-e5a2-892a-bb0a-d6ee1fe146f7",
+        "name": "Acme"
+      }
+    }
+  ]
+}

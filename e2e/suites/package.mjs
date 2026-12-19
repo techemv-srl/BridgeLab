@@ -5,7 +5,7 @@
 //   node e2e/suites/package.mjs <path-to-.deb>
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { Report } from '../lib.mjs';
 
 const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8' });
@@ -75,6 +75,33 @@ export async function packageSuite(debPath) {
 		return 'present';
 	});
 
+	// The licence and the third-party notices go with the app: beside the
+	// binary's resources, where About's "See THIRD-PARTY-NOTICES.md" points,
+	// and as package documentation. The notices must be the repository's
+	// current file, not a stale copy.
+	// Every licence text of the repository's LICENSES/, one by one: the
+	// Mozilla root certificates' CDLA-Permissive-2.0 asks for its text to
+	// come with the data.
+	const licences = readdirSync(new URL('../../LICENSES/', import.meta.url)).sort();
+	await r.check('licence and third-party notices shipped', () => {
+		for (const path of [
+			'usr/lib/bridgelab/LICENSE.txt',
+			'usr/lib/bridgelab/THIRD-PARTY-NOTICES.md',
+			...licences.map((name) => `usr/lib/bridgelab/LICENSES/${name}`),
+			'usr/share/doc/bridgelab/copyright',
+			'usr/share/doc/bridgelab/THIRD-PARTY-NOTICES.md',
+			...licences.map((name) => `usr/share/doc/bridgelab/LICENSES/${name}`),
+		]) {
+			if (!new RegExp(`\\s(\\./)?${path.replace(/[.]/g, '\\.')}$`, 'm').test(contents)) {
+				throw new Error(`missing ${path}`);
+			}
+		}
+		const shipped = execFileSync('sh', ['-c', 'dpkg-deb --fsys-tarfile "$1" | tar -xOf - --wildcards \'*usr/share/doc/bridgelab/THIRD-PARTY-NOTICES.md\'', 'sh', debPath], { encoding: 'utf8' });
+		const current = readFileSync(new URL('../../THIRD-PARTY-NOTICES.md', import.meta.url), 'utf8');
+		if (shipped !== current) throw new Error('THIRD-PARTY-NOTICES.md in the .deb differs from the repository\'s');
+		return `LICENSE.txt, THIRD-PARTY-NOTICES.md and LICENSES/ (${licences.join(', ')}) in /usr/lib/bridgelab and /usr/share/doc/bridgelab`;
+	});
+
 	// The desktop entry claiming a MIME type is not enough on its own: without
 	// a shared-mime-info definition nothing maps *.hl7 to that type, and
 	// double-clicking a message never reaches the app.
@@ -97,6 +124,18 @@ export async function packageSuite(debPath) {
 		if (!/^MimeType=.*application\/hl7-v2/m.test(d)) throw new Error('MimeType missing');
 		if (!/^Exec=bridgelab/m.test(d)) throw new Error('Exec is not bridgelab');
 		return 'application/hl7-v2';
+	});
+
+	await r.check('third-party notices installed', () => {
+		for (const path of [
+			'/usr/lib/bridgelab/THIRD-PARTY-NOTICES.md',
+			...licences.map((name) => `/usr/lib/bridgelab/LICENSES/${name}`),
+			'/usr/share/doc/bridgelab/THIRD-PARTY-NOTICES.md',
+			...licences.map((name) => `/usr/share/doc/bridgelab/LICENSES/${name}`),
+		]) {
+			if (!existsSync(path)) throw new Error(`missing ${path}`);
+		}
+		return '/usr/lib/bridgelab and /usr/share/doc/bridgelab';
 	});
 
 	await r.check('*.hl7 resolves to application/hl7-v2', () => {

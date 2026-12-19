@@ -10,9 +10,6 @@ export default defineConfig({
 		// SvelteKit 3 takes its configuration here (svelte.config.js is no
 		// longer read). A static SPA: the Tauri shell serves index.html.
 		sveltekit({
-			// SvelteKit 3 no longer defines `$lib`; keep it rather than rewrite
-			// every import to `#lib/….ts` (deprecated, still supported in 3.x).
-			alias: { $lib: 'src/lib' },
 			preprocess: vitePreprocess(),
 			adapter: adapter({
 				fallback: 'index.html'

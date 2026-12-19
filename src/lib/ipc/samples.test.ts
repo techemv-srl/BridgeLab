@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
-import { setLocale, type Locale } from '$lib/i18n';
-import en from '$lib/i18n/en.json';
-import itJson from '$lib/i18n/it.json';
-import fr from '$lib/i18n/fr.json';
-import es from '$lib/i18n/es.json';
-import de from '$lib/i18n/de.json';
+import { setLocale, type Locale } from '#lib/i18n/index.ts';
+import en from '#lib/i18n/en.json';
+import itJson from '#lib/i18n/it.json';
+import fr from '#lib/i18n/fr.json';
+import es from '#lib/i18n/es.json';
+import de from '#lib/i18n/de.json';
 import { SAMPLE_CATEGORY_KEYS, sampleCategory, sampleDescription, sampleName } from './samples';
 
 // The catalogue as the backend declares it: parsed from the Rust source so a

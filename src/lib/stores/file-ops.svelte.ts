@@ -1,13 +1,14 @@
 import { messageStore, type FileStamp, type MessageTab } from './messages.svelte';
 import { dialogStore } from './dialog.svelte';
-import { openFile, fileStat, canonicalPath } from '$lib/ipc/parser';
-import { getRecentFiles, addRecentFile, removeRecentFile, clearRecentFiles, type RecentFile } from '$lib/ipc/database';
-import { t, getLocale } from '$lib/i18n';
-import type { ParseResult } from '$lib/types/hl7';
-import { unparsedMessage } from '$lib/unparsed';
-import { baseName, normalizePath, samePath } from '$lib/paths';
-import { hasExtension, saveAsDialog } from '$lib/save-format';
-import { saveTarget } from '$lib/save-target';
+import { messageListStore } from './message-list.svelte';
+import { openFile, fileStat, canonicalPath } from '#lib/ipc/parser.ts';
+import { getRecentFiles, addRecentFile, removeRecentFile, clearRecentFiles, type RecentFile } from '#lib/ipc/database.ts';
+import { t, getLocale } from '#lib/i18n/index.ts';
+import type { ParseResult } from '#lib/types/hl7.ts';
+import { unparsedMessage } from '#lib/unparsed.ts';
+import { baseName, normalizePath, samePath } from '#lib/paths.ts';
+import { hasExtension, saveAsDialog } from '#lib/save-format.ts';
+import { saveTarget } from '#lib/save-target.ts';
 
 /** Same file version: modification time and size both unchanged. */
 export function sameStamp(a: FileStamp | null | undefined, b: FileStamp | null | undefined): boolean {
@@ -150,7 +151,11 @@ class FileOpsStore {
 			const text = result.full_text ?? result.truncated_text;
 			const id = messageStore.openMessage(result, path, text, real);
 			messageStore.setDiskStamp(id, (await stampOf(path)) ?? undefined);
-			if (result.parse_error) {
+			if (result.list) messageListStore.fileOpened();
+			// A text read one message at a time (a log) is parsed message by
+			// message: one whose header cannot be read is marked in the list,
+			// and the file is no text to fix.
+			if (result.parse_error && result.list?.mode !== 'current') {
 				// Open anyway, as text to fix: say why there is no tree.
 				await dialogStore.warning(
 					unparsedMessage(baseName(path), text, result.parse_error, result.parse_error_kind),
@@ -379,6 +384,9 @@ class FileOpsStore {
 	 *  still being read is waited for. Null (after saying why) when the
 	 *  text could not be read, so the empty placeholder is never saved. */
 	private async loadedActiveTab(): Promise<MessageTab | null> {
+		// The latest keys of a large text, which the editor hands over
+		// after a pause in typing: Ctrl+S right after typing saves them.
+		messageStore.flushEdits();
 		const tab = messageStore.activeTab;
 		if (!tab) return null;
 		if (!tab.contentPending) return tab;
@@ -403,13 +411,13 @@ class FileOpsStore {
 		const path = activeTab.filePath;
 		if (!(await this.confirmOverwrite(activeTab, path))) return;
 		try {
-			const { saveFile } = await import('$lib/ipc/parser');
-			await saveFile({
-				path,
-				content: activeTab.content, // save current editor text, not the parsed store
-				charset: activeTab.charset,
-			});
-			messageStore.markSaved(activeTab.id);
+			const { saveFile } = await import('#lib/ipc/parser.ts');
+			// Keys typed while the question above waited are saved too.
+			messageStore.flushEdits();
+			const content = activeTab.content; // save current editor text, not the parsed store
+			await saveFile({ path, content, charset: activeTab.charset });
+			// Typed into while it was written: still modified.
+			messageStore.markSaved(activeTab.id, undefined, content);
 			messageStore.setDiskStamp(activeTab.id, (await stampOf(path)) ?? undefined);
 		} catch (e) {
 			console.error('Save failed:', e);
@@ -443,9 +451,11 @@ class FileOpsStore {
 				? picked
 				: await saveTarget(picked, format.ext, { backendWrites: true });
 			if (path) {
-				const { saveFile } = await import('$lib/ipc/parser');
-				await saveFile({ path, content: activeTab.content, charset: activeTab.charset });
-				messageStore.markSaved(activeTab.id, path);
+				const { saveFile } = await import('#lib/ipc/parser.ts');
+				messageStore.flushEdits();
+				const content = activeTab.content;
+				await saveFile({ path, content, charset: activeTab.charset });
+				messageStore.markSaved(activeTab.id, path, content);
 				activeTab.realPath = await realPathOf(path);
 				messageStore.setDiskStamp(activeTab.id, (await stampOf(path)) ?? undefined);
 			}

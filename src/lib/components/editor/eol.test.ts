@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyLineEdits, defaultEol, firstEol, joinLines, LineEndings, mixedEols, withEol, type Eol } from './eol';
+import { applyLineEdits, defaultEol, firstEol, joinLines, LineEndings, mixedEols, touchedLines, withEol, type Eol } from './eol';
 
 /** The text Monaco holds for `text`: every line ending its own (LF here). */
 const model = (text: string) => text.replace(/\r\n|\r/g, '\n');
@@ -98,5 +98,36 @@ describe('line endings', () => {
 		expect(withEol('a\r\nb', '\n', '\r\n')).toBe('a\nb');
 		expect(withEol('a\nb', '\r\n', '\n')).toBe('a\r\nb');
 		expect(withEol('a\nb', '\n', '\n')).toBe('a\nb');
+	});
+});
+
+describe('touchedLines', () => {
+	const change = (startLineNumber: number, startColumn: number, endLineNumber: number, text: string) =>
+		({ range: { startLineNumber, startColumn, endLineNumber }, text });
+
+	it('a key typed touches its line', () => {
+		expect(touchedLines([change(7, 3, 7, 'x')])).toEqual([{ from: 7, to: 7 }]);
+	});
+
+	it('a line break or a pasted block reaches the lines it adds; a deletion only its line', () => {
+		expect(touchedLines([change(7, 3, 7, '\n')])).toEqual([{ from: 7, to: 8 }]);
+		expect(touchedLines([change(7, 3, 7, 'a\r\nb\rc\nd')])).toEqual([{ from: 7, to: 10 }]);
+		expect(touchedLines([change(7, 3, 12, '')])).toEqual([{ from: 7, to: 7 }]);
+	});
+
+	it('cursors far apart touch their lines only, moved by the lines added or removed above them', () => {
+		// As Monaco lists them: from the end of the document to its start.
+		const spans = touchedLines([change(600000, 1, 600000, 'x'), change(40, 1, 45, 'y'), change(1, 1, 1, 'a\nb')]);
+		expect(spans).toEqual([{ from: 1, to: 2 }, { from: 41, to: 41 }, { from: 599996, to: 599996 }]);
+	});
+
+	it('changes on one line, or on lines that meet, make one span', () => {
+		// A break typed at column 2 moves the change at column 10 down a line.
+		expect(touchedLines([change(5, 10, 5, 'x'), change(5, 2, 5, '\n')])).toEqual([{ from: 5, to: 6 }]);
+		expect(touchedLines([change(6, 1, 6, 'x'), change(5, 1, 5, 'y')])).toEqual([{ from: 5, to: 6 }]);
+	});
+
+	it('nothing changed, nothing touched', () => {
+		expect(touchedLines([])).toEqual([]);
 	});
 });

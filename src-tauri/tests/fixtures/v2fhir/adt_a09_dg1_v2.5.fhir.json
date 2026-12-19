@@ -1,0 +1,374 @@
+{
+  "resourceType": "Bundle",
+  "id": "e63fd4c7-8bc4-841c-aa51-cb592bb0c17b",
+  "identifier": {
+    "value": "R0906"
+  },
+  "type": "message",
+  "timestamp": "2026-10-06T08:30:00+02:00",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:393e64ea-c028-84fe-9275-a6b17b2b7566",
+      "resource": {
+        "resourceType": "MessageHeader",
+        "id": "393e64ea-c028-84fe-9275-a6b17b2b7566",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0103",
+              "code": "P",
+              "display": "Production"
+            }
+          ]
+        },
+        "eventCoding": {
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0003",
+          "code": "A09",
+          "display": "ADT^A09^ADT_A09"
+        },
+        "destination": [
+          {
+            "name": "EHR",
+            "target": {
+              "reference": "urn:uuid:fc78d74f-a1a9-80f9-a514-48ae2e954939"
+            },
+            "_endpoint": {
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                  "valueCode": "unknown"
+                }
+              ]
+            },
+            "receiver": {
+              "reference": "urn:uuid:11ae35c7-dbff-8644-81b9-095f6f2c88f0"
+            }
+          }
+        ],
+        "sender": {
+          "reference": "urn:uuid:11ae35c7-dbff-8644-81b9-095f6f2c88f0"
+        },
+        "source": {
+          "name": "HIS",
+          "_endpoint": {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                "valueCode": "unknown"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:11ae35c7-dbff-8644-81b9-095f6f2c88f0",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "11ae35c7-dbff-8644-81b9-095f6f2c88f0",
+        "identifier": [
+          {
+            "value": "RGH"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:fc78d74f-a1a9-80f9-a514-48ae2e954939",
+      "resource": {
+        "resourceType": "Device",
+        "id": "fc78d74f-a1a9-80f9-a514-48ae2e954939",
+        "identifier": [
+          {
+            "value": "EHR"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:8345d59c-fe1c-85aa-a0a9-0756bbe9b25e",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "8345d59c-fe1c-85aa-a0a9-0756bbe9b25e",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "R0906"
+            }
+          },
+          {
+            "reference": "urn:uuid:393e64ea-c028-84fe-9275-a6b17b2b7566"
+          }
+        ],
+        "occurredDateTime": "2026-10-06T08:30:00+02:00",
+        "recorded": "2026-10-06T08:30:00+02:00",
+        "activity": {
+          "coding": [
+            {
+              "display": "message - ADT^A09^ADT_A09"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "author"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:11ae35c7-dbff-8644-81b9-095f6f2c88f0"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:7ffd63d5-cbac-8ab5-a8fe-68d0e0a12603",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "7ffd63d5-cbac-8ab5-a8fe-68d0e0a12603",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "R0906"
+            }
+          }
+        ],
+        "recorded": "2026-12-17T10:00:00+01:00",
+        "policy": [
+          "http://hl7.org/fhir/uv/v2mappings/ImplementationGuide/hl7.fhir.uv.v2mappings|1.0.0"
+        ],
+        "activity": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/uv/v2mappings/CodeSystem/provenance-activity-type-v2-to-fhir",
+              "code": "v2-fhir-transformation"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "assembler"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:f94dadd4-e34d-8d25-a408-5ace717e7803"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:f94dadd4-e34d-8d25-a408-5ace717e7803",
+      "resource": {
+        "resourceType": "Device",
+        "id": "f94dadd4-e34d-8d25-a408-5ace717e7803",
+        "manufacturer": "TECHEMV SRL",
+        "deviceName": [
+          {
+            "name": "BridgeLab",
+            "type": "manufacturer-name"
+          }
+        ],
+        "version": [
+          {
+            "value": "2.2.0"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:22d26738-d201-8a64-b99b-f53c63b316da",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "22d26738-d201-8a64-b99b-f53c63b316da",
+        "target": [
+          {
+            "reference": "urn:uuid:393e64ea-c028-84fe-9275-a6b17b2b7566"
+          }
+        ],
+        "recorded": "2026-10-06T08:30:00+02:00",
+        "activity": {
+          "coding": [
+            {
+              "display": "event - :ADT^A09"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "who": {
+              "reference": "urn:uuid:11ae35c7-dbff-8644-81b9-095f6f2c88f0"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:cdebe793-cf58-8c45-bba9-a567b767f92f",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "cdebe793-cf58-8c45-bba9-a567b767f92f",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "MR",
+                  "display": "Medical record number"
+                }
+              ]
+            },
+            "value": "MRN600600",
+            "assigner": {
+              "reference": "urn:uuid:11ae35c7-dbff-8644-81b9-095f6f2c88f0"
+            }
+          }
+        ],
+        "name": [
+          {
+            "family": "Leone",
+            "given": [
+              "Franco"
+            ]
+          }
+        ],
+        "gender": "male",
+        "birthDate": "1952-01-30"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:8e948c99-f459-84cd-ba1d-3ddd335d5b98",
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "8e948c99-f459-84cd-ba1d-3ddd335d5b98",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "VN"
+                }
+              ],
+              "text": "visit number"
+            },
+            "value": "V6060"
+          }
+        ],
+        "status": "in-progress",
+        "class": {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "urn:uuid:cdebe793-cf58-8c45-bba9-a567b767f92f"
+        },
+        "location": [
+          {
+            "location": {
+              "reference": "urn:uuid:20caa387-7301-828e-a60a-edf0678bf61b"
+            },
+            "status": "active"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:20caa387-7301-828e-a60a-edf0678bf61b",
+      "resource": {
+        "resourceType": "Location",
+        "id": "20caa387-7301-828e-a60a-edf0678bf61b",
+        "identifier": [
+          {
+            "value": "RAD"
+          }
+        ],
+        "mode": "instance",
+        "partOf": {
+          "reference": "urn:uuid:524b5969-80b9-878c-a71d-9649e9a1e070"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:524b5969-80b9-878c-a71d-9649e9a1e070",
+      "resource": {
+        "resourceType": "Location",
+        "id": "524b5969-80b9-878c-a71d-9649e9a1e070",
+        "identifier": [
+          {
+            "value": "RGH"
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "si"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:e36115c6-843a-892b-9cf3-53303de9e903",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "e36115c6-843a-892b-9cf3-53303de9e903",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "8867-4",
+              "display": "Heart rate"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:cdebe793-cf58-8c45-bba9-a567b767f92f"
+        },
+        "valueQuantity": {
+          "value": 72,
+          "unit": "/min",
+          "system": "http://unitsofmeasure.org",
+          "code": "/min"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:228494c8-abf2-881c-bc9b-66d2bc5b7788",
+      "resource": {
+        "resourceType": "Condition",
+        "id": "228494c8-abf2-881c-bc9b-66d2bc5b7788",
+        "code": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/sid/icd-10",
+              "code": "R07.4",
+              "display": "Chest pain, unspecified"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:cdebe793-cf58-8c45-bba9-a567b767f92f"
+        },
+        "onsetDateTime": "2026-10-06"
+      }
+    }
+  ]
+}

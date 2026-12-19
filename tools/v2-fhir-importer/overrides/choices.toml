@@ -1,0 +1,45 @@
+# Keep the types of one choice element apart.
+#
+# An instance holds one type of a choice element (value[x], effective[x]…).
+# The importer refuses to ship two rows of a map that write two types of
+# one on the same instance unless their conditions cannot both hold, and
+# compiles once without this file to list in REPORT.md what the entries
+# here resolve. See messages.toml for the format.
+
+# --- OBX-5: the narrative SN fallback ------------------------------------------
+
+[[patch]]
+map = "segment:OBX[Observation]"
+match = { identifier = "OBX-5", narrative = "If line 19 through 23 all fail while OBX-2 = SN" }
+set = { condition = "IF OBX-2 EQUALS \"SN\"" }
+reason = "The computable part of the narrative condition (OBX-2 = SN), so that the reason this row does not ship is given for SN values only, not for every OBX-5 no row takes."
+
+[[patch]]
+map = "segment:OBX[Observation-Component]"
+match = { identifier = "OBX-5", narrative = "If line 19 through 23 all fail while OBX-2 = SN" }
+set = { condition = "IF OBX-2 EQUALS \"SN\"" }
+reason = "As in OBX[Observation]: the reason the row does not ship is about SN values only."
+
+[[drop]]
+map = "segment:OBX[Observation]"
+match = { identifier = "OBX-5", narrative = "If line 19 through 23 all fail while OBX-2 = SN" }
+reason = "The fallback for an SN value no other row takes, with only a narrative condition, so nothing keeps its valueString from the other types of value[x]. There is no such SN value: the rows for SN cover <> and every separator, the last of them any OBX-5.3 the others do not."
+
+[[drop]]
+map = "segment:OBX[Observation-Component]"
+match = { identifier = "OBX-5", narrative = "If line 19 through 23 all fail while OBX-2 = SN" }
+reason = "As in OBX[Observation]: the SN rows already cover every SN value, and this narrative-only valueString would sit beside the other types of component.value[x]."
+
+# --- OBX-6: units of NM only ----------------------------------------------------
+
+[[patch]]
+map = "segment:OBX[Observation]"
+match = { identifier = "OBX-6", condition = "IF OBX-2 IN (\"NA\", \"NM\")", attribute = "valueQuantity[1]" }
+set = { condition = "IF OBX-2 EQUALS \"NM\"" }
+reason = "An NA result is not converted (OBX-5's row for NA is dropped: a SampledData needs period and dimensions, which v2 NA does not carry), and its units alone in a valueQuantity would be a Quantity with no value."
+
+[[patch]]
+map = "segment:OBX[Observation-Component]"
+match = { identifier = "OBX-6", condition = "IF OBX-2 IN (\"NA\", \"NM\")", attribute = "component[each].valueQuantity" }
+set = { condition = "IF OBX-2 EQUALS \"NM\"" }
+reason = "An NA result cannot be a component (this map's own NA row says so, and ORU_R01 applies the map only when OBX-2 is not NA): its units have no valueQuantity to go to."

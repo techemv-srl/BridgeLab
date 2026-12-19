@@ -1,0 +1,36 @@
+# Constant codes written because a coded field is there.
+#
+# A segment map row that writes only a constant into a `code`, reading a
+# field of a coded type (ID, IS, CWE, CE, CNE, CF), must name the values it
+# is for: its condition compares the field's value, or tests that the
+# field is valued when any value means the same. A row that does neither
+# writes its code whatever the field holds. The importer refuses that, and
+# compiles once without this file to list in REPORT.md what the entries here
+# resolve. See messages.toml for the format.
+
+[[patch]]
+map = "segment:DG1[Condition]"
+match = { identifier = "DG1-21" }
+expect = 2
+set = { condition = "IF DG1-21 EQUALS \"D\"" }
+reason = "DG1-21 (Diagnosis Action Code, table 0206) is A (add), U (update) or D (delete); the guide's comment says A and U map to nothing. Without a condition, every diagnosis sent with A or U became entered-in-error."
+
+[[patch]]
+map = "segment:DG1[Encounter]"
+match = { identifier = "DG1-21" }
+expect = 2
+set = { condition = "IF DG1-21 EQUALS \"D\"" }
+reason = "DG1-21 (Diagnosis Action Code, table 0206) is A (add), U (update) or D (delete); the guide's comment says A and U map to nothing. Without a condition, every diagnosis sent with A or U became entered-in-error."
+
+[[patch]]
+map = "segment:DG1[EpisodeOfCare]"
+match = { identifier = "DG1-21" }
+expect = 2
+set = { condition = "IF DG1-21 EQUALS \"D\"" }
+reason = "DG1-21 (Diagnosis Action Code, table 0206) is A (add), U (update) or D (delete); the guide's comment says A and U map to nothing. Without a condition, every diagnosis sent with A or U became entered-in-error."
+
+[[patch]]
+map = "segment:ORC[ServiceRequest]"
+match = { identifier = "ORC-1", attribute = "intent" }
+set = { condition = "IF ORC-1 VALUED" }
+reason = "A ServiceRequest made from an ORC is an order whatever the order control code (ORC-1): the row reads ORC-1 only to know the ORC is there. The condition says so; it changes nothing the row writes."

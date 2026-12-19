@@ -1,0 +1,15 @@
+# Trigger events the guide has no message map for, and the map BridgeLab
+# converts them with. Events that HL7 table 0354 already assigns to a
+# structure the guide maps (A04 → ADT_A01, A07 → ADT_A06…) need no entry:
+# the converter reads the table.
+#
+# `move` places top-level nodes of the map (segment ids or group names)
+# where the event's own structure has them, each just after another: the
+# map's rows apply, in the event's segment order. The importer fails if a
+# node named is not at the map's top level exactly once.
+
+[[event]]
+event = "ADT^A03"
+map = "ADT_A01"
+note = "The guide has no map for A03 (discharge); it is converted with the ADT_A01 map's rows, in ADT_A03's segment order (OBX after the procedures). A PV1-45 discharge date sets the Encounter to finished there too."
+move = [{ node = "OBSERVATION", after = "PROCEDURE" }]

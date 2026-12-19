@@ -248,6 +248,10 @@ pub(crate) mod test_server {
             return None;
         };
         let key = rustls::pki_types::PrivatePkcs8KeyDer::from(key.clone());
+        // rustls 0.23.48 deprecates the ring provider (no post-quantum key
+        // exchange). This local test server only needs a TLS handshake, and
+        // ring is the provider already built for reqwest.
+        #[allow(deprecated)]
         let config = rustls::ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
             .with_safe_default_protocol_versions()
             .unwrap()

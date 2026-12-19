@@ -1,10 +1,10 @@
 <script lang="ts">
-	import type { TreeNode } from '$lib/types/hl7';
-	import type { FieldInfo, SegmentInfo } from '$lib/ipc/tables';
-	import { getFieldInfo, getSegmentInfo, getHl7Table, type ValueTable } from '$lib/ipc/tables';
-	import { getFieldContent, getFieldLength } from '$lib/ipc/parser';
-	import { dialogStore } from '$lib/stores/dialog.svelte';
-	import { t, subscribeLocale } from '$lib/i18n';
+	import type { TreeNode } from '#lib/types/hl7.ts';
+	import type { FieldInfo, SegmentInfo } from '#lib/ipc/tables.ts';
+	import { getFieldInfo, getSegmentInfo, getHl7Table, type ValueTable } from '#lib/ipc/tables.ts';
+	import { getFieldContent, getFieldLength } from '#lib/ipc/parser.ts';
+	import { dialogStore } from '#lib/stores/dialog.svelte.ts';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
 
 	interface Props {
 		messageId: string | null;

@@ -1,0 +1,13 @@
+# Rows translating codes into an element the concept map's codes do not
+# fit.
+#
+# A concept map whose codes are true and false (YesNoIndicator) gives
+# booleans; a row writing them into anything else writes nonsense. The
+# importer refuses that, and compiles once without this file to list in
+# REPORT.md what the entries here resolve. See messages.toml for the
+# format.
+
+[[drop]]
+map = "segment:PV2[Encounter]"
+match = { identifier = "PV2-22" }
+reason = "Visit protection (Y/N) went through the yes/no concept map into Encounter.meta.security, a Coding: the security label became \"true\" or \"false\" in the special-values system, which labels nothing. Which confidentiality code a protected visit takes (R, V…) is the receiver's policy, not the guide's data."

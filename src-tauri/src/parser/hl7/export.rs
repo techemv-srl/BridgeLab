@@ -5,6 +5,7 @@ use serde::ser::{Serialize, SerializeMap, Serializer};
 
 use super::lexer::Hl7Lexer;
 use super::message::Hl7Message;
+use super::message_list;
 
 /// The fields of one segment as a JSON object whose keys keep the order
 /// of the message (MSH-2 before MSH-10): a `serde_json::Map` sorts them as
@@ -74,65 +75,64 @@ fn document(msg: &Hl7Message) -> Root<'_> {
 /// The messages of a text that holds more than one, each parsed with its
 /// own delimiters; `None` for a single message.
 ///
-/// The text is split on its raw lines, not on the segments `msg` holds:
-/// `msg` was indexed with the first header's delimiters, so a later
-/// message that declares another field separator (`MSH*^~\&*…` after
-/// `MSH|^~\&|…`) is not even an MSH segment there, and was merged into
-/// the first message. A later header that does not parse as one stays
-/// with the message before it.
-fn split_messages(msg: &Hl7Message) -> Option<Vec<Hl7Message>> {
+/// The text is split where the message list finds messages, not on the
+/// segments `msg` holds: `msg` was indexed with the first header's
+/// delimiters, so a later message that declares another field separator
+/// (`MSH*^~\&*…` after `MSH|^~\&|…`) is not even an MSH segment there, and
+/// was merged into the first message.
+///
+/// Each part is a message's own lines, with the batch envelopes around it:
+/// those before the first message (FHS, BHS) go with it, the others with
+/// the message before them, so the trailers end the last one. Log text
+/// between messages, before the first or after the last, and a message's
+/// log line or prefix, are no segments of any message: they are left out.
+/// A later header that does not parse as one stays with the message
+/// before it, as the parser reads it.
+pub fn split_messages(msg: &Hl7Message) -> Option<Vec<Hl7Message>> {
     let raw = &msg.raw;
-    let headers = header_lines(raw);
-    if headers.len() < 2 {
+    let found = message_list::boundaries(raw);
+    if !found.entries.iter().skip(1).any(|e| !e.bad_header()) {
         return None;
     }
-    // The first message keeps whatever comes before its header; each later
-    // header opens a message if what follows it parses as one.
-    let mut bounds = vec![0];
-    for (i, &start) in headers.iter().enumerate().skip(1) {
-        let end = headers.get(i + 1).copied().unwrap_or(raw.len());
-        if Hl7Lexer::new().parse(raw[start..end].to_vec()).is_ok() {
-            bounds.push(start);
+    // The lines of a part, one segment each.
+    fn add(part: &mut Vec<u8>, lines: &[u8]) {
+        if !part.is_empty() {
+            part.push(b'\r');
+        }
+        part.extend_from_slice(lines);
+    }
+    let mut parts: Vec<Vec<u8>> = Vec::new();
+    let mut before_first = Vec::new();
+    let mut others = found.others.iter().peekable();
+    for (i, entry) in found.entries.iter().enumerate() {
+        while let Some(other) = others.next_if(|o| o.before as usize <= i) {
+            if other.is_envelope() {
+                add(parts.last_mut().unwrap_or(&mut before_first), &raw[other.range()]);
+            }
+        }
+        if i == 0 {
+            parts.push(std::mem::take(&mut before_first));
+        } else if !entry.bad_header() {
+            parts.push(Vec::new());
+        }
+        if let Some(part) = parts.last_mut() {
+            add(part, &raw[entry.range()]);
         }
     }
-    if bounds.len() < 2 {
-        return None;
+    for other in others.filter(|o| o.is_envelope()) {
+        if let Some(part) = parts.last_mut() {
+            add(part, &raw[other.range()]);
+        }
     }
-    bounds
-        .iter()
-        .enumerate()
-        .map(|(i, &start)| {
-            let end = bounds.get(i + 1).copied().unwrap_or(raw.len());
-            Hl7Lexer::new().parse(raw[start..end].to_vec())
-        })
+    parts
+        .into_iter()
+        .map(|part| Hl7Lexer::new().parse(part))
         .collect::<Result<Vec<_>, _>>()
         .ok()
 }
 
-/// Offsets of the lines that open a message: `MSH` followed by a field
-/// separator (any byte that is not a letter, a digit, a blank or a line
-/// end), after any blanks or MLLP frame bytes.
-fn header_lines(raw: &[u8]) -> Vec<usize> {
-    let mut starts = Vec::new();
-    let mut line = 0;
-    while line < raw.len() {
-        let end = memchr::memchr2(b'\r', b'\n', &raw[line..]).map_or(raw.len(), |p| line + p);
-        let text = &raw[line..end];
-        let content = text.iter().position(|&b| !matches!(b, b' ' | b'\t' | 0x0B | 0x0C | 0x1C)).map_or(&[][..], |i| &text[i..]);
-        if content.len() > 3
-            && content.starts_with(b"MSH")
-            && !content[3].is_ascii_alphanumeric()
-            && !content[3].is_ascii_whitespace()
-        {
-            starts.push(line);
-        }
-        line = end + 1;
-    }
-    starts
-}
-
-/// How many messages the text holds (one per MSH line that opens a
-/// message, at least one): more than one makes [`to_json`] an array.
+/// How many messages the text holds (at least one; a later header that
+/// does not parse is not one): more than one makes [`to_json`] an array.
 pub fn message_count(msg: &Hl7Message) -> usize {
     split_messages(msg).map_or(1, |m| m.len())
 }
@@ -169,7 +169,7 @@ pub fn csv_cell(value: &str) -> String {
 }
 
 /// A signed decimal number and nothing else: `-2.3`, `+5`, `-.5`.
-fn is_plain_number(value: &str) -> bool {
+pub(crate) fn is_plain_number(value: &str) -> bool {
     let d = value.strip_prefix(['+', '-']).unwrap_or(value);
     let (int, frac) = match d.split_once('.') {
         Some((i, f)) => (i, Some(f)),
@@ -264,5 +264,92 @@ mod tests {
         let stray = parse("MSH|^~\\&|A|B|C|D|20240101||ADT^A01|1|P|2.5\rPID|1\rMSH|");
         assert_eq!(message_count(&stray), 1);
         assert!(to_json(&stray).unwrap().starts_with('{'));
+    }
+
+    /// The documents of a text, and the segment types of each.
+    fn documents(msg: &Hl7Message) -> (String, Vec<(String, Vec<String>)>) {
+        let json = to_json(msg).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let docs = v
+            .as_array()
+            .expect("an array of documents")
+            .iter()
+            .map(|d| {
+                let types = d["segments"].as_array().unwrap().iter().map(|s| s["segment_type"].as_str().unwrap().to_string()).collect();
+                (d["message_type"].as_str().unwrap().to_string(), types)
+            })
+            .collect();
+        (json, docs)
+    }
+
+    /// The parts are those the message list finds: a message logged after
+    /// a time stamp on its MSH line is one of its own (it was a segment of
+    /// the message before), MLLP frames split as before, and `MSH|` inside
+    /// a field opens nothing.
+    #[test]
+    fn messages_are_split_where_the_message_list_finds_them() {
+        let log = parse(
+            "MSH|^~\\&|A|B|C|D|20240101||ADT^A01|1|P|2.5\nPID|1\n2026-03-02 10:15:04 INFO Received: MSH|^~\\&|A|B|C|D|20240101||ADT^A08|2|P|2.5\nPID|2\n",
+        );
+        assert_eq!(message_count(&log), 2);
+        let (json, docs) = documents(&log);
+        assert_eq!(docs[0], ("ADT^A01".to_string(), vec!["MSH".to_string(), "PID".to_string()]), "the prefix is no segment");
+        assert_eq!(docs[1], ("ADT^A08".to_string(), vec!["MSH".to_string(), "PID".to_string()]));
+        assert!(!json.contains("Received"), "{json}");
+        let framed = parse("\u{0B}MSH|^~\\&|A|B|C|D|1||ADT^A01|1|P|2.5\rPID|1\r\u{1C}\r\u{0B}MSH|^~\\&|A|B|C|D|1||ORU^R01|2|P|2.3\rOBX|1\r\u{1C}\r");
+        let types: Vec<_> = documents(&framed).1.into_iter().map(|(t, _)| t).collect();
+        assert_eq!(types, ["ADT^A01", "ORU^R01"]);
+        let inside = parse("MSH|^~\\&|A|B|C|D|1||ADT^A01|1|P|2.5\rOBX|1|TX|||MSH|^~\\&|X\rNTE|1");
+        assert_eq!(message_count(&inside), 1);
+    }
+
+    /// An engine log (Mirth's layout: the message after the log prefix,
+    /// the response on a line of its own): the log text between messages
+    /// went into the JSON as segments of the message before it. Each
+    /// document now holds its message's segments and nothing else.
+    #[test]
+    fn log_text_between_messages_is_not_exported() {
+        let text = "MSH|^~\\&|PAS|OSP|LIS|LAB|20260302101501||ADT^A01|1|P|2.5\rPID|1||1||ROSSI^MARIO\n\
+            INFO  2026-03-02 10:15:01,301 [ADT_IN Destination 1] response: AA (1)\n\
+            INFO  2026-03-02 10:15:04,010 [ADT_IN Source Connector] transformer: Received: MSH|^~\\&|PAS|OSP|LIS|LAB|20260302101504||ADT^A08|2|P|2.5\rEVN|A08\rPID|1||2||BIANCHI^ANNA\n\
+            INFO  2026-03-02 10:15:04,090 [ADT_IN Destination 1] response: AA (2)\n";
+        let (json, docs) = documents(&parse(text));
+        let types = |t: &[&str]| t.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(docs, [("ADT^A01".to_string(), types(&["MSH", "PID"])), ("ADT^A08".to_string(), types(&["MSH", "EVN", "PID"]))]);
+        assert!(!json.contains("INFO") && !json.contains("response"), "{json}");
+
+        // A whole generated log, its first message without a prefix (the
+        // parser needs the text to start with a header).
+        use crate::parser::hl7::message_list::samples::{sample, Style};
+        let s = sample(Style::Mirth, 40, 4);
+        let first = s.text.find("MSH|").unwrap();
+        let (json, docs) = documents(&parse(&s.text[first..]));
+        assert_eq!(docs.len(), 40);
+        for (i, (_, segments)) in docs.iter().enumerate() {
+            assert_eq!(segments.len() as u32, s.segments[i], "message {i}");
+        }
+        assert!(!json.contains("INFO") && !json.contains("Source Connector"));
+    }
+
+    /// Text before the first message (after the batch header) is left out
+    /// like the text between messages; the envelopes stay where they were:
+    /// the headers with the first message, the trailers with the last.
+    #[test]
+    fn text_before_the_first_message_is_not_exported() {
+        let text = "FHS|^~\\&|LAB\rBHS|^~\\&|LAB\rExported by the engine on 2026-03-02\r\
+            MSH|^~\\&|A|B|C|D|20240101||ORU^R01|1|P|2.5\rPID|1\rsome log line\r\
+            MSH|^~\\&|A|B|C|D|20240101||ORU^R01|2|P|2.5\rOBX|1\rBTS|2\rFTS|1\r";
+        let (json, docs) = documents(&parse(text));
+        let types = |t: &[&str]| t.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(docs[0].1, types(&["FHS", "BHS", "MSH", "PID"]));
+        assert_eq!(docs[1].1, types(&["MSH", "OBX", "BTS", "FTS"]));
+        assert!(!json.contains("Exported") && !json.contains("some log line"), "{json}");
+        // A later header that does not parse still stays with the message
+        // before it; the log text before it is left out all the same.
+        let bad = parse("MSH|^~\\&|A|B|C|D|1||ADT^A01|1|P|2.5\rPID|1\rlog line\rMSH|^~\rPID|x\rMSH|^~\\&|A|B|C|D|1||ADT^A08|2|P|2.5\rPID|2");
+        let (json, docs) = documents(&bad);
+        assert_eq!(docs[0].1, types(&["MSH", "PID", "MSH", "PID"]));
+        assert_eq!(docs[1].0, "ADT^A08");
+        assert!(!json.contains("log line"), "{json}");
     }
 }

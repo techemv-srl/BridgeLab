@@ -1,0 +1,32 @@
+# Links R4 requires in a resource a message row makes.
+#
+# A resource gets from the message map the elements by which it is about
+# the patient or records something (subject, patient, beneficiary, target):
+# only a row's References can give them. A row making such a resource
+# without giving the link makes a resource that can never be valid. The
+# importer refuses that, and compiles once without this file to list in
+# REPORT.md what the entries here resolve. See messages.toml for the format.
+
+[[patch]]
+map = "message:ADT_A05"
+match = { segment_map = "IN1[Coverage]" }
+set = { references = "Coverage[1].beneficiary.reference=Patient[1].id" }
+reason = "Coverage.beneficiary is required. ADT_A01's IN1 row links the patient; ADT_A05's gives no References, so its Coverage could never be valid."
+
+[[patch]]
+map = "message:ADT_A06"
+match = { segment_map = "IN1[Coverage]" }
+set = { references = "Coverage[1].beneficiary.reference=Patient[1].id" }
+reason = "Coverage.beneficiary is required. ADT_A01's IN1 row links the patient; ADT_A06's gives no References, so its Coverage could never be valid."
+
+[[patch]]
+map = "message:ORU_R01"
+match = { segment_map = "ORC[ServiceRequest]" }
+set = { references = "DiagnosticReport[1].basedOn.reference=ServiceRequest[1].id; ServiceRequest[1].subject.reference=Patient[1].id" }
+reason = "ServiceRequest.subject is required; the row only linked the report to the request. The order is for the patient of its PATIENT_RESULT group, as ORM_O01's ORC row says."
+
+[[patch]]
+map = "message:ORU_R01"
+match = { segment_map = "OBR[ServiceRequest]" }
+set = { references = "DiagnosticReport[1].basedOn.reference=ServiceRequest[1].id; ServiceRequest[1].subject.reference=Patient[1].id" }
+reason = "Without an ORC, OBR makes the ServiceRequest: it needs the same links as the ORC row gives (its patient, and the report based on it)."

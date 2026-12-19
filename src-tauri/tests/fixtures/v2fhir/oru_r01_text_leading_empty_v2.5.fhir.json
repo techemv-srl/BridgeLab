@@ -1,0 +1,377 @@
+{
+  "resourceType": "Bundle",
+  "id": "275e677d-04dc-802e-8106-834d511545f8",
+  "identifier": {
+    "value": "RAD0002"
+  },
+  "type": "message",
+  "timestamp": "2026-09-23T11:00:00+02:00",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:264ef943-499d-8b74-9048-d0d46118f0dd",
+      "resource": {
+        "resourceType": "MessageHeader",
+        "id": "264ef943-499d-8b74-9048-d0d46118f0dd",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0103",
+              "code": "P",
+              "display": "Production"
+            }
+          ]
+        },
+        "eventCoding": {
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0003",
+          "code": "R01",
+          "display": "ORU^R01^ORU_R01"
+        },
+        "destination": [
+          {
+            "name": "HIS",
+            "target": {
+              "reference": "urn:uuid:3bd418d4-746f-8516-b7b5-9e2baac1a2fb"
+            },
+            "_endpoint": {
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                  "valueCode": "unknown"
+                }
+              ]
+            },
+            "receiver": {
+              "reference": "urn:uuid:b121d884-84ea-856d-a588-da06291bb8bb"
+            }
+          }
+        ],
+        "sender": {
+          "reference": "urn:uuid:b121d884-84ea-856d-a588-da06291bb8bb"
+        },
+        "source": {
+          "name": "RIS",
+          "_endpoint": {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                "valueCode": "unknown"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:b121d884-84ea-856d-a588-da06291bb8bb",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "b121d884-84ea-856d-a588-da06291bb8bb",
+        "identifier": [
+          {
+            "value": "RIVERSIDE_GH"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:3bd418d4-746f-8516-b7b5-9e2baac1a2fb",
+      "resource": {
+        "resourceType": "Device",
+        "id": "3bd418d4-746f-8516-b7b5-9e2baac1a2fb",
+        "identifier": [
+          {
+            "value": "HIS"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:f57aff94-1fc8-8be1-abb5-6fb6bd693229",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "f57aff94-1fc8-8be1-abb5-6fb6bd693229",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "RAD0002"
+            }
+          },
+          {
+            "reference": "urn:uuid:264ef943-499d-8b74-9048-d0d46118f0dd"
+          }
+        ],
+        "occurredDateTime": "2026-09-23T11:00:00+02:00",
+        "recorded": "2026-09-23T11:00:00+02:00",
+        "activity": {
+          "coding": [
+            {
+              "display": "message - ORU^R01^ORU_R01"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "author"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:b121d884-84ea-856d-a588-da06291bb8bb"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:dd0506cd-160e-880a-93e7-f213da688a66",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "dd0506cd-160e-880a-93e7-f213da688a66",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "RAD0002"
+            }
+          }
+        ],
+        "recorded": "2026-12-17T10:00:00+01:00",
+        "policy": [
+          "http://hl7.org/fhir/uv/v2mappings/ImplementationGuide/hl7.fhir.uv.v2mappings|1.0.0"
+        ],
+        "activity": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/uv/v2mappings/CodeSystem/provenance-activity-type-v2-to-fhir",
+              "code": "v2-fhir-transformation"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "assembler"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:1cc10010-a6be-8317-a0e6-025609b848dd"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:1cc10010-a6be-8317-a0e6-025609b848dd",
+      "resource": {
+        "resourceType": "Device",
+        "id": "1cc10010-a6be-8317-a0e6-025609b848dd",
+        "manufacturer": "TECHEMV SRL",
+        "deviceName": [
+          {
+            "name": "BridgeLab",
+            "type": "manufacturer-name"
+          }
+        ],
+        "version": [
+          {
+            "value": "2.2.0"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:1e31e17b-e9d5-8576-891b-368e265ddf54",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "1e31e17b-e9d5-8576-891b-368e265ddf54",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "MR",
+                  "display": "Medical record number"
+                }
+              ]
+            },
+            "value": "MRN100245",
+            "assigner": {
+              "reference": "urn:uuid:966377a0-ee19-8934-b52c-d20da6bbee70"
+            }
+          }
+        ],
+        "name": [
+          {
+            "family": "Bianchi",
+            "given": [
+              "Laura",
+              "Maria"
+            ]
+          }
+        ],
+        "gender": "female",
+        "birthDate": "1974-03-22"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:966377a0-ee19-8934-b52c-d20da6bbee70",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "966377a0-ee19-8934-b52c-d20da6bbee70",
+        "identifier": [
+          {
+            "value": "RGH"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:61c86112-2ccf-80c8-9c59-cfad9acefd18",
+      "resource": {
+        "resourceType": "DiagnosticReport",
+        "id": "61c86112-2ccf-80c8-9c59-cfad9acefd18",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "PLAC"
+                }
+              ]
+            },
+            "value": "ORDR02"
+          },
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "FILL"
+                }
+              ]
+            },
+            "value": "FILR02"
+          }
+        ],
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "24627-2",
+              "display": "CT Chest"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:1e31e17b-e9d5-8576-891b-368e265ddf54"
+        },
+        "effectiveDateTime": "2026-09-23T10:00:00+02:00",
+        "issued": "2026-09-23T10:55:00+02:00",
+        "specimen": [
+          {
+            "reference": "urn:uuid:55fd69a3-fa01-8116-9922-49b7816e5042"
+          }
+        ],
+        "result": [
+          {
+            "reference": "urn:uuid:317bee6f-9bf3-8371-b40c-21d215385d4c"
+          },
+          {
+            "reference": "urn:uuid:8e087c5f-5a46-8abf-8ec5-360271f91126"
+          },
+          {
+            "reference": "urn:uuid:dd59a6b6-052d-826a-9b81-8e5fa85a43b5"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:55fd69a3-fa01-8116-9922-49b7816e5042",
+      "resource": {
+        "resourceType": "Specimen",
+        "id": "55fd69a3-fa01-8116-9922-49b7816e5042",
+        "subject": {
+          "reference": "urn:uuid:1e31e17b-e9d5-8576-891b-368e265ddf54"
+        },
+        "collection": {
+          "collectedDateTime": "2026-09-23T10:00:00+02:00"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:317bee6f-9bf3-8371-b40c-21d215385d4c",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "317bee6f-9bf3-8371-b40c-21d215385d4c",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "18782-3",
+              "display": "Radiology Study observation (narrative)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:1e31e17b-e9d5-8576-891b-368e265ddf54"
+        },
+        "valueString": "Clinically important finding: nodule in the right upper lobe.\nFollow-up CT advised."
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:8e087c5f-5a46-8abf-8ec5-360271f91126",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "8e087c5f-5a46-8abf-8ec5-360271f91126",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "19005-8",
+              "display": "Radiology Imaging study [Impression] (narrative)"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:1e31e17b-e9d5-8576-891b-368e265ddf54"
+        },
+        "valueString": "Impression: suspicious nodule."
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:dd59a6b6-052d-826a-9b81-8e5fa85a43b5",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "dd59a6b6-052d-826a-9b81-8e5fa85a43b5",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "8251-1",
+              "display": "Service comment"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:1e31e17b-e9d5-8576-891b-368e265ddf54"
+        },
+        "valueString": "Third repetition only"
+      }
+    }
+  ]
+}

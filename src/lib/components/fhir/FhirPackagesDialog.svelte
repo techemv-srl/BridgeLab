@@ -1,10 +1,12 @@
 <script lang="ts">
 	import {
 		listFhirPackages, installFhirPackage, removeFhirPackage, fhirPackagesDir, reloadFhirPackages,
-		type FhirPackageInfo,
-	} from '$lib/ipc/fhirPackages';
-	import { parseUpgradeError } from '$lib/ipc/licensing';
-	import { t } from '$lib/i18n';
+		fhirPackagesNotLoaded, describeInstallError, describeNotLoaded,
+		type FhirPackageInfo, type FhirPackageNotLoaded,
+	} from '#lib/ipc/fhirPackages.ts';
+	import { dialogFocus } from '#lib/dialog-focus.ts';
+	import { parseUpgradeError } from '#lib/ipc/licensing.ts';
+	import { t, getLocale } from '#lib/i18n/index.ts';
 
 	interface Props {
 		onClose: () => void;
@@ -13,6 +15,8 @@
 	let { onClose }: Props = $props();
 
 	let packages = $state<FhirPackageInfo[]>([]);
+	/** Distilled packages in the folder left out for going past a limit. */
+	let notLoaded = $state<FhirPackageNotLoaded[]>([]);
 	let dir = $state('');
 	let loading = $state(true);
 	let installing = $state(false);
@@ -31,7 +35,18 @@
 		} catch (e) {
 			error = String(e);
 		}
+		await refreshNotLoaded();
 		loading = false;
+	}
+
+	/** What the last load of the packages folder left out, after every
+	 *  load: an install or a removal reloads it too. */
+	async function refreshNotLoaded() {
+		try {
+			notLoaded = await fhirPackagesNotLoaded();
+		} catch {
+			notLoaded = [];
+		}
 	}
 
 	async function install() {
@@ -48,9 +63,9 @@
 		installing = true;
 		try {
 			packages = await installFhirPackage(picked);
+			await refreshNotLoaded();
 		} catch (e) {
-			const up = parseUpgradeError(e);
-			error = up ? t('upgrade.required', { tier: up.tier }) : String(e);
+			error = describeInstallError(e, t, parseUpgradeError, getLocale());
 		}
 		installing = false;
 	}
@@ -59,6 +74,7 @@
 		error = null;
 		try {
 			packages = await removeFhirPackage(pkg.name, pkg.version);
+			await refreshNotLoaded();
 		} catch (e) {
 			error = String(e);
 		}
@@ -74,13 +90,14 @@
 		} catch (e) {
 			error = String(e);
 		}
+		await refreshNotLoaded();
 		reloading = false;
 	}
 </script>
 
 <div class="modal-backdrop" role="presentation" onclick={onClose}>
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-	<div class="modal" onclick={(e) => e.stopPropagation()}>
+	<div class="modal" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" tabindex="-1" use:dialogFocus={{ onEscape: onClose }}>
 		<div class="modal-header">
 			<h2>{t('fhirPackages.title')}</h2>
 			<button class="close-btn" onclick={onClose} aria-label={t('modal.close')}>×</button>
@@ -92,6 +109,9 @@
 			{#if error}
 				<div class="banner error">{error}</div>
 			{/if}
+			{#each notLoaded as left (left.file)}
+				<div class="banner warning">{describeNotLoaded(left, t, getLocale())}</div>
+			{/each}
 
 			{#if loading}
 				<div class="banner">{t('fhirPackages.loading')}</div>
@@ -162,6 +182,7 @@
 	.intro { margin: 0 0 10px; color: var(--color-text-secondary); }
 	.banner { padding: 8px 10px; border-radius: 4px; background: var(--color-bg-tertiary); margin-bottom: 8px; }
 	.banner.error { background: rgba(220, 60, 60, 0.15); color: var(--color-error, #e06c6c); }
+	.banner.warning { background: color-mix(in srgb, var(--color-warning) 15%, transparent); color: var(--color-warning); overflow-wrap: anywhere; }
 	.empty { padding: 16px; text-align: center; color: var(--color-text-secondary); }
 	.hint { font-size: 11px; }
 

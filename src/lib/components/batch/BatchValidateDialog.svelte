@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { saveTarget } from '$lib/save-target';
-	import { batchValidate, type BatchFileResult } from '$lib/ipc/batch';
-	import { pluginsNotApplied } from '$lib/ipc/plugins';
-	import { parseUpgradeError } from '$lib/ipc/licensing';
-	import { t, subscribeLocale } from '$lib/i18n';
+	import { saveTarget, writeExportText } from '#lib/save-target.ts';
+	import { dialogFocus } from '#lib/dialog-focus.ts';
+	import { batchValidate, type BatchFileResult } from '#lib/ipc/batch.ts';
+	import { pluginsNotApplied } from '#lib/ipc/plugins.ts';
+	import { parseUpgradeError } from '#lib/ipc/licensing.ts';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }
 	function tr(key: string, params?: Record<string, string | number>): string { void localeVersion; return t(key, params); }
@@ -90,14 +91,13 @@
 		].join('\n');
 		try {
 			const { save } = await import('@tauri-apps/plugin-dialog');
-			const { writeTextFile } = await import('@tauri-apps/plugin-fs');
 			const path = await save({
 				defaultPath: 'batch-validation.csv',
 				filters: [{ name: 'CSV', extensions: ['csv'] }],
 			});
 			const target = path ? await saveTarget(path, 'csv') : null;
 			// The BOM tells Excel the file is UTF-8 (ü read as Ã¼ without it).
-			if (target) await writeTextFile(target, '\ufeff' + rows);
+			if (target) await writeExportText(target, '\ufeff' + rows);
 		} catch (e) { errorMsg = String(e); }
 	}
 
@@ -111,7 +111,7 @@
 <div class="modal-overlay" onclick={onClose} role="presentation">
 	<!-- svelte-ignore a11y_interactive_supports_focus -->
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
-	<div class="modal modal-large" onclick={(e) => e.stopPropagation()} role="dialog">
+	<div class="modal modal-large" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" use:dialogFocus>
 		<div class="modal-header">
 			<span>{tr('batch.title')}</span>
 			<button class="modal-close" onclick={onClose}>&times;</button>

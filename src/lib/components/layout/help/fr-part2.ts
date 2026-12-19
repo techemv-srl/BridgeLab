@@ -17,7 +17,7 @@ ${mockupValidation}
 	<li><strong>Structurelles :</strong> le premier segment doit être MSH ;
 		les codes de segment doivent comporter 3 caractères
 		alphanumériques ; un second MSH (deux messages dans un même texte)
-		est signalé (STRUCT-004). Un code de plus de trois caractères
+		est signalé (STRUCT-004 ; dans un texte lu un message à la fois, F6 valide le message courant, voir <em>La liste des messages</em>). Un code de plus de trois caractères
 		(<code>PIDX</code>) est signalé, jamais lu comme <code>PID</code> ;
 		un fichier de lot peut commencer par FHS/BHS avant le MSH.</li>
 	<li><strong>En-tête MSH :</strong> MSH-9 (type de message), MSH-10 (ID
@@ -150,9 +150,12 @@ ${mockupCommunication}
 		aller-retour. <em>Accept</em> (AA), <em>Error</em> (AE) et
 		<em>Reject</em> (AR) sont tous affichés avec le
 		<code>MSA|AA|{control-id}</code> d'origine. Une réponse qui n'est
-		pas du HL7, un ACK dont le MSA-2 désigne un autre message, ou un AA
-		ou CA au MSA-2 vide pour un message qui a un MSH-10 s'affiche en
-		ambre avec la raison : il n'accepte pas le message envoyé.</li>
+		pas du HL7, un MSA-1 qui n'est pas un code d'accusé (tout sauf AA,
+		AE, AR, CA, CE et CR écrits ainsi : un <code>aa</code> en
+		minuscules, ou des lettres qui ressemblent seulement à AA), un ACK
+		dont le MSA-2 désigne un autre message, ou un AA ou CA au MSA-2 vide
+		pour un message qui a un MSH-10 s'affiche en ambre avec la raison :
+		il n'accepte pas le message envoyé.</li>
 </ol>
 
 <h3>Générateur ACK</h3>
@@ -165,6 +168,8 @@ d'encodage, émetteur et destinataire échangés (MSH-3/4 et MSH-5/6),
 <code>ACK^&lt;trigger&gt;^ACK</code> en MSH-9, mêmes processing ID
 (MSH-11), version (MSH-12) et jeu de caractères (MSH-18), et le Message
 Control ID (MSH-10, lu avec le séparateur déclaré en MSH-1) en MSA-2.
+Quand MSH-1 et MSH-2 ne déclarent pas de délimiteurs utilisables, l'ACK
+emploie les délimiteurs standard, <code>|^~\\&amp;</code>, pour pouvoir être lu.
 Chaque ACK a son propre MSH-10. L'auto-ACK du listener est construit de
 la même façon. L'ACK s'ouvre dans un nouvel onglet — prêt à être
 renvoyé ou conservé comme fixture. Si le message courant n'a pas de
@@ -176,7 +181,18 @@ corréler.</p>
 sur le port choisi. Les messages entrants s'ouvrent dans un nouvel
 onglet (désactivable, voir plus bas) et un ACK automatique est renvoyé
 avec le code configuré (AA/AE/AR). Utilisez-le pour valider rapidement
-ce que votre système amont émet.</p>
+ce que votre système amont émet. Une trame qui n'est pas un message HL7,
+ou dont l'en-tête ne peut pas être lu (MSH-1 et MSH-2 ne déclarent pas
+les délimiteurs), reçoit un AR quel que soit le code configuré, avec la
+raison dans MSA-3, et une ligne rouge de la console dit ce qui ne va
+pas. Cet AR est écrit avec les délimiteurs standard <code>|^~\\&amp;</code>, et non
+avec ceux qu'il refuse, pour que l'expéditeur puisse le lire. Un en-tête
+qui peut être lu reçoit le code configuré même quand le message n'a pas
+de MSH-10 (et souvent pas non plus de MSH-9, MSH-11 ou MSH-12), et le
+MSA-2 de l'ACK est alors vide. Le générateur ACK refuse un tel message,
+mais le listener y répond à dessein : le code configuré est la façon dont
+répond le destinataire simulé, et vous voyez ce que l'expéditeur en
+fait.</p>
 <p>Par défaut, le listener écoute sur <code>127.0.0.1</code> : seuls les
 programmes de cet ordinateur peuvent le joindre. Pour recevoir un flux
 d'une autre machine, réglez <strong>Écouter sur</strong> sur
@@ -312,7 +328,10 @@ query string (<code>access_token</code>, <code>api_key</code>,
 <code>client_secret</code>…), ou un identifiant de session dans le
 chemin de l'URL (<code>;jsessionid=…</code>) ou dans un paramètre
 <code>PHPSESSID</code>. Les paramètres de recherche FHIR comme
-<code>code</code> ne sont pas des identifiants. Les redirections sont
+<code>code</code> ne sont pas des identifiants. Si l'URL contient
+utilisateur:mot de passe et qu'un en-tête Authorization est aussi
+défini, seul l'en-tête est envoyé, comme le fait curl : l'utilisateur et
+le mot de passe de l'URL restent hors de la requête. Les redirections sont
 suivies dans toutes les éditions, mais uniquement sur le même serveur (ou de
 http vers https sur celui-ci) : une redirection vers un autre serveur est
 affichée comme le 3xx qu'elle est et n'est jamais suivie, afin qu'un message
@@ -339,7 +358,11 @@ l'analyse XML ne les transforme pas en LF) et enveloppé dans un élément
 <code>&lt;payload&gt;</code> ; un contenu déjà XML est inséré tel quel,
 sans sa propre déclaration <code>&lt;?xml …?&gt;</code> ni son
 indicateur d'ordre des octets (BOM) : l'enveloppe a déjà sa déclaration,
-et une seconde dans le Body n'est pas du XML valide.
+et une seconde dans le Body n'est pas du XML valide. Un contenu avec une
+déclaration de type de document (<code>&lt;!DOCTYPE …&gt;</code>) n'est pas
+envoyé : un message SOAP ne doit pas en contenir, et dans le Body ce
+n'est pas non plus du XML valide ; retirez-la d'abord (et remplacez
+chaque entité qu'elle déclare par son texte).
 Les paramètres avancés ajoutent des identifiants <strong>WS-Security
 UsernameToken</strong>, des en-têtes <strong>WS-Addressing</strong>
 (To / Action / MessageID) et un <strong>modèle d'enveloppe
@@ -349,16 +372,23 @@ service cible attend un wrapper précis. Avec un modèle, les en-têtes
 WS-Security et WS-Addressing sont placés dans le SOAP Header du modèle
 (un Header est ajouté avant son Body s'il n'en a pas) ; un modèle sans
 SOAP Envelope ni Body ne peut pas les porter, et l'envoi est refusé
-plutôt que fait sans eux. L'import WSDL est prévu dans une étape
-ultérieure.</p>
+plutôt que fait sans eux. Un modèle qui commence par une déclaration de
+type de document (après sa déclaration <code>&lt;?xml …?&gt;</code>, ses
+commentaires et ses instructions de traitement) est envoyé tel qu'il est
+écrit, car c'est le vôtre et un destinataire tolérant peut l'accepter,
+mais le résultat affiche un avertissement : SOAP 1.1 et 1.2 interdisent
+une telle déclaration dans un message, et un destinataire dont
+l'analyseur la traite prend ce qu'elle déclare, entités externes
+comprises. L'import WSDL est prévu dans une étape ultérieure.</p>
 
 <h3>Proxy et certificats</h3>
 <p>Les requêtes HTTP et SOAP, l'activation en ligne, le renouvellement
 de la licence et les statistiques d'utilisation passent par le proxy
-indiqué dans la variable d'environnement <code>HTTPS_PROXY</code> ou
-<code>HTTP_PROXY</code>, avec <code>NO_PROXY</code> pour les hôtes à
+indiqué dans la variable d'environnement <code>HTTPS_PROXY</code>,
+<code>HTTP_PROXY</code> ou <code>ALL_PROXY</code> (en majuscules ou en
+minuscules), avec <code>NO_PROXY</code> pour les hôtes à
 joindre directement (<code>NO_PROXY=10.0.0.0/8,.hopital.local</code>).
-Si aucune des deux n'est définie, ils utilisent le proxy manuel du
+Si aucune n'est définie, ils utilisent le proxy manuel du
 système : sous Windows <em>Paramètres → Réseau et Internet → Proxy →
 Configuration manuelle du proxy</em>, sous macOS le <em>Proxy web
 (HTTP)</em> et le <em>Proxy web sécurisé (HTTPS)</em> des réglages proxy
@@ -366,7 +396,15 @@ du réseau. La configuration automatique du proxy n'est pas lue : ni
 script de configuration (PAC), ni détection automatique (WPAD). Sur un
 tel réseau, demandez l'adresse du proxy à votre service informatique et
 indiquez-la dans <code>HTTPS_PROXY</code> ou comme proxy manuel. MLLP ne
-passe jamais par un proxy.</p>
+passe jamais par un proxy. Les messages et les identifiants passent eux
+aussi par le proxy : le résultat d'une requête HTTP ou SOAP indique donc
+le proxy par lequel elle est passée (<em>Par le proxy
+http://proxy.hopital.local:3128</em>), et une variable définie pour un
+autre programme ne peut pas les faire passer par un proxy à votre
+insu. Une redirection suivie de http vers https peut passer par un autre
+proxy que la première requête (celui pour https, quand seul
+<code>HTTPS_PROXY</code> est défini) ; le résultat nomme alors chaque
+proxy utilisé.</p>
 <p><code>localhost</code>, <code>127.0.0.1</code> et <code>::1</code> sont
 toujours joints directement. Parmi les exceptions des paramètres proxy
 de Windows, seuls les noms d'hôte et de domaine s'appliquent
@@ -401,10 +439,11 @@ de 256 Ko est conservée tronquée. Un envoi MLLP enregistre aussi le
 <strong>code ACK</strong> renvoyé par le destinataire (MSA-1), affiché
 en badge vert ou rouge sur la ligne : un envoi arrivé au pair qui reçoit
 un <code>AE</code> est « OK » au niveau transport et un rejet au niveau
-applicatif, et le badge distingue les deux. Un ACK dont le MSA-2
-désigne un autre message, ou un AA ou CA au MSA-2 vide (il ne désigne
-aucun message), n'accuse réception de rien de ce qui a été
-envoyé : il n'a pas de badge et figure sous <em>Sans ACK</em>, comme une
+applicatif, et le badge distingue les deux. Un MSA-1 qui n'est pas un
+code d'accusé, un ACK dont le MSA-2 désigne un autre message, ou un AA
+ou CA au MSA-2 vide (il ne désigne aucun message) n'accuse réception de
+rien de ce qui a été envoyé : il n'a pas de badge et figure sous
+<em>Sans ACK</em>, comme une
 réponse qui n'est pas du HL7. Les puces de filtre
 au-dessus de la liste — <em>AA</em>, <em>AE</em>, <em>AR</em>,
 <em>Sans ACK</em>, <em>Échoués</em> — portent des compteurs et
@@ -420,7 +459,10 @@ sur <em>Enregistrer</em>. Les profils MLLP stockent hôte, port, délai
 d'expiration et ACK automatique ; les profils HTTP stockent URL,
 en-têtes et délai d'expiration ; les profils SOAP stockent endpoint,
 SOAPAction et délai d'expiration. Sélectionner un profil l'applique au
-formulaire ; enregistrer sous un nom existant l'écrase ;
+formulaire, avec chaque champ qu'il stocke, même vide (un profil
+enregistré sans en-têtes vide la zone En-têtes, pour que les en-têtes du
+profil choisi avant ne partent pas vers son serveur) ; enregistrer sous
+un nom existant l'écrase ;
 <em>Supprimer</em> retire le profil sélectionné. Les profils sont
 stockés dans la base de données locale et survivent aux redémarrages.</p>
 <p class="note">Les profils HTTP enregistrent l'URL et le champ
@@ -429,7 +471,12 @@ en-tête <code>Authorization</code> compris, dans la base de données
 locale ; les profils SOAP enregistrent leur endpoint de la même façon.
 Pour ne pas y enregistrer un mot de passe ou un jeton, saisissez-le sous
 <em>Authentification</em> dans les paramètres HTTP avancés, qui ne sont
-jamais enregistrés.</p>
+jamais enregistrés. Ce qui y est saisi vaut pour le serveur de l'URL :
+choisir un profil d'un autre serveur (autre schéma, hôte ou port) vide
+l'utilisateur, le mot de passe et le jeton, pour qu'ils ne partent pas
+vers ce serveur ; un profil du même serveur les garde. Choisir un profil
+SOAP fait de même avec l'utilisateur et le mot de passe de
+<em>WS-Security UsernameToken</em>.</p>
 `,
 };
 
@@ -481,6 +528,13 @@ résultat :</p>
 	<li><strong>Préserve la structure</strong> - l'ordre des segments, le
 		nombre de pipes et les séparateurs de composants sont inchangés,
 		donc le résultat s'analyse toujours comme du HL7 valide.</li>
+	<li><strong>Travaille message par message</strong> - dans un texte de
+		plusieurs messages (un journal, un fichier batch), chaque message
+		est lu et masqué avec les délimiteurs que déclare son propre MSH,
+		et la boîte de dialogue liste les champs de tous les messages ; le
+		texte entre les messages est copié tel quel. Dans un message dont
+		l'en-tête ne peut pas être lu, chaque champ PHI est masqué en
+		entier.</li>
 </ul>
 
 <h3>Champs PHI personnalisés via plugins</h3>
@@ -615,7 +669,11 @@ mémoire, et un avertissement indique le fichier et la raison. Tant que
 le problème n'est pas corrigé, les onglets ouverts, les fichiers récents,
 l'historique des communications, les profils de connexion, les cas de
 test et les préférences ne sont pas conservés après la fermeture de
-BridgeLab. Le fichier lui-même n'est jamais supprimé ni écrasé.</p>
+BridgeLab ; fermer la fenêtre demande donc confirmation avant de perdre
+les onglets non enregistrés, comme avec la restauration désactivée (une
+deuxième fenêtre BridgeLab sous Linux qui n'a pas pu joindre la première
+travaille elle aussi sur une base en mémoire, et demande de même). Le
+fichier lui-même n'est jamais supprimé ni écrasé.</p>
 
 <h3>Fichiers modifiés par d'autres programmes</h3>
 <p>BridgeLab remarque quand un autre programme modifie ou supprime un

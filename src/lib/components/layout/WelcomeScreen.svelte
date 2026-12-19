@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { t, subscribeLocale } from '$lib/i18n';
-	import { shortcutStore, displayKeys } from '$lib/stores/shortcuts.svelte';
-	import { fileOpsStore } from '$lib/stores/file-ops.svelte';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
+	import { shortcutStore, displayKeys } from '#lib/stores/shortcuts.svelte.ts';
+	import { fileOpsStore } from '#lib/stores/file-ops.svelte.ts';
 	// A backslash separates folders only in a Windows path: on Linux and
 	// macOS it is part of the name, which the list used to cut there.
-	import { baseName } from '$lib/paths';
+	import { baseName } from '#lib/paths.ts';
 
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }

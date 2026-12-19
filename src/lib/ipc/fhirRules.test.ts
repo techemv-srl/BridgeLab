@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { describeRuleError } from './fhirRules';
 import { parseUpgradeError } from './licensing';
-import { setLocale, t } from '$lib/i18n';
+import { setLocale, t } from '#lib/i18n/index.ts';
 
 describe('describeRuleError', () => {
 	afterEach(() => setLocale('en'));
@@ -25,7 +25,7 @@ describe('describeRuleError', () => {
 		const codes = [
 			'no_id', 'no_message', 'bad_severity', 'bad_pattern', 'bad_fhirpath', 'path_needs_check', 'both_forms',
 			'no_form', 'duplicate_id', 'changed_on_disk', 'invalid_pack', 'invalid_pack_unsaved', 'could_not_read',
-			'could_not_write', 'no_resource',
+			'could_not_write', 'no_resource', 'not_utf8',
 		];
 		for (const locale of ['en', 'it', 'es', 'de', 'fr'] as const) {
 			setLocale(locale);
@@ -33,6 +33,17 @@ describe('describeRuleError', () => {
 				expect(t(`fhirRules.refusal.${code}`), `${locale} ${code}`).not.toBe(`fhirRules.refusal.${code}`);
 			}
 		}
+	});
+
+	it('names the line of a rule pack that is not UTF-8', () => {
+		const notUtf8 = {
+			code: 'not_utf8',
+			params: { path: '/c/plugins/fhir/user-rules.json', line: '2' },
+			message: '/c/plugins/fhir/user-rules.json is not UTF-8 text (line 2).',
+		};
+		setLocale('fr');
+		expect(describeRuleError(notUtf8, t, parseUpgradeError)).toContain('(ligne 2)');
+		expect(describeRuleError(notUtf8, t, parseUpgradeError)).toContain('/c/plugins/fhir/user-rules.json');
 	});
 
 	it('passes English on when there is no translation, and still spots an upgrade notice', () => {

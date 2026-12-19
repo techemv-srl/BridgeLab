@@ -6,13 +6,13 @@
 		type MllpSendResult, type HttpResult, type HistoryEntry,
 		type ConnectionProfile,
 		HISTORY_KEPT, mllpWireSize,
-	} from '$lib/ipc/communication';
-	import { parseUpgradeError } from '$lib/ipc/licensing';
-	import { ackFamily, basicAuthorization, httpBodyFor, isLocalBindAddress, listenHost, listenSettingsProblem, methodSendsMessage, replyLabel, replyProblemText, sendErrorText, unfollowedRedirectText, wireSize } from './comm-helpers';
-	import { formatSize, maySendMessage, utf8Length } from '$lib/large-content';
-	import { soapEnvelopeSize, soapSend, type SoapResult } from '$lib/pro/soap/ipc';
-	import { listenerStore, consoleMatches, ACK_FILTERS, CONSOLE_CAP, type AckFilter } from '$lib/stores/listener.svelte';
-	import { t, subscribeLocale } from '$lib/i18n';
+	} from '#lib/ipc/communication.ts';
+	import { parseUpgradeError } from '#lib/ipc/licensing.ts';
+	import { ackFamily, basicAuthorization, historyMatches, httpBodyFor, httpFormWithProfile, isLocalBindAddress, listenHost, listenSettingsProblem, methodSendsMessage, proxyText, replyLabel, replyProblemText, sendErrorText, soapFormWithProfile, unfollowedRedirectText, wireSize } from './comm-helpers';
+	import { formatSize, maySendMessage, utf8Length } from '#lib/large-content.ts';
+	import { soapEnvelopeSize, soapSend, type SoapResult } from '#lib/pro/soap/ipc.ts';
+	import { listenerStore, consoleMatches, ACK_FILTERS, CONSOLE_CAP, type AckFilter } from '#lib/stores/listener.svelte.ts';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }
 	function tr(key: string, params?: Record<string, string | number>): string { void localeVersion; return t(key, params); }
@@ -27,9 +27,19 @@
 		/** How many more pixels the panel needs to show its tab without a
 		 *  scrollbar; called when it opens and when the tab changes. */
 		onWantsHeight?: (extraPx: number) => void;
+		/** The message to send, read at the moment of sending, when
+		 *  `currentMessage` may be an earlier version of it (the current
+		 *  message of a text read one message at a time, after an edit).
+		 *  Null: there is none, and nothing is sent. */
+		freshMessage?: () => Promise<string | null>;
 	}
 
-	let { currentMessage = '', activeTabLabel = '', activeTabCharset = null, onOpenGenerated, onWantsHeight }: Props = $props();
+	let { currentMessage = '', activeTabLabel = '', activeTabCharset = null, onOpenGenerated, onWantsHeight, freshMessage }: Props = $props();
+
+	/** What a send or the ACK generator works on: the message as it is now. */
+	async function messageNow(): Promise<string | null> {
+		return freshMessage ? freshMessage() : currentMessage;
+	}
 
 	// Open showing everything: the panel asks the shell for the height its
 	// content needs, so connection, send and result fit without scrolling
@@ -59,13 +69,15 @@
 
 	async function handleGenerateAck() {
 		ackGenError = '';
-		const controlId = controlIdOf(currentMessage);
+		const message = await messageNow();
+		if (message === null) return;
+		const controlId = controlIdOf(message);
 		if (!controlId) {
 			ackGenError = tr('comm.ackNoControlId');
 			return;
 		}
 		try {
-			const ack = await generateAck(ackGenCode, currentMessage);
+			const ack = await generateAck(ackGenCode, message);
 			onOpenGenerated?.(ack, `ACK ${controlId}`);
 		} catch (e) {
 			ackGenError = String(e);
@@ -117,20 +129,6 @@
 			case 'noack': return tr('comm.filterNoAck');
 			case 'fail': return forHistory ? tr('comm.filterFailed') : tr('comm.filterErrors');
 			default: return f;
-		}
-	}
-
-	/** History rows: `fail` is a request that never got a reply, `noack` an
-	 *  MLLP send that got one without a readable MSA-1, or with the ACK of
-	 *  another message (the backend files it without a code; HTTP and SOAP
-	 *  have no ACK code and only ever match `all` and `fail`). The
-	 *  commit-mode codes CA, CE and CR count under AA, AE and AR. */
-	function historyMatches(e: HistoryEntry, f: AckFilter): boolean {
-		switch (f) {
-			case 'all': return true;
-			case 'fail': return e.status === 'FAILED';
-			case 'noack': return e.profile_type === 'mllp' && e.status !== 'FAILED' && !e.ack_code;
-			default: return ackFamily(e.ack_code) === f;
 		}
 	}
 
@@ -225,18 +223,27 @@
 	function applyHttpProfile(id: string) {
 		const p = profiles.find((pp) => pp.id === id);
 		if (!p) return;
-		if (p.url) httpUrl = p.url;
-		if (p.headers) httpHeadersText = p.headers;
-		httpTimeout = p.timeout_secs;
+		// Every field the profile saves is replaced, an empty one too: the
+		// previous profile's headers stayed and went to this server. The
+		// credentials under Authentication are emptied for another server.
+		const form = httpFormWithProfile({ url: httpUrl, headers: httpHeadersText, timeoutSecs: httpTimeout, authUser: httpAuthUser, authPass: httpAuthPass }, p);
+		httpUrl = form.url;
+		httpHeadersText = form.headers;
+		httpTimeout = form.timeoutSecs;
+		httpAuthUser = form.authUser;
+		httpAuthPass = form.authPass;
 	}
 
 	function applySoapProfile(id: string) {
 		const p = profiles.find((pp) => pp.id === id);
 		if (!p) return;
-		if (p.url) soapEndpoint = p.url;
 		// SOAP profiles reuse the free-text `headers` column for the action.
-		soapAction = p.headers ?? '';
-		soapTimeout = p.timeout_secs;
+		const form = soapFormWithProfile({ endpoint: soapEndpoint, action: soapAction, timeoutSecs: soapTimeout, wsUser: soapWsUser, wsPass: soapWsPass }, p);
+		soapEndpoint = form.endpoint;
+		soapAction = form.action;
+		soapTimeout = form.timeoutSecs;
+		soapWsUser = form.wsUser;
+		soapWsPass = form.wsPass;
 	}
 
 	async function saveProfile(kind: 'mllp' | 'http' | 'soap') {
@@ -304,9 +311,13 @@
 		mllpSending = true;
 		// What is sent is fixed now: a message the listener opens in a tab
 		// during the question, or between retries, changes the active tab.
-		const message = currentMessage;
 		const charset = activeTabCharset;
 		const label = activeTabLabel || undefined;
+		const message = await messageNow();
+		if (message === null || !message.trim()) {
+			mllpSending = false;
+			return;
+		}
 		const options = {
 			timeoutSecs: mllpTimeout,
 			responseTimeoutSecs: mllpResponseTimeout,
@@ -384,9 +395,14 @@
 	async function handleHttpSend() {
 		// GET and DELETE carry a body only when one is typed: the active
 		// message is not sent along with a query.
-		const body = httpBodyFor(httpMethod, httpBody, currentMessage);
 		if (httpSending) return;
 		httpSending = true;
+		const message = await messageNow();
+		if (message === null) {
+			httpSending = false;
+			return;
+		}
+		const body = httpBodyFor(httpMethod, httpBody, message);
 		// The tab's label is fixed now too: the listener may open another
 		// tab during the question.
 		const label = activeTabLabel || undefined;
@@ -426,10 +442,15 @@
 
 	// --- SOAP ---
 	async function handleSoapSend() {
-		const payload = soapBody.trim() || currentMessage;
-		if (!payload.trim() || soapSending) return;
+		if (!(soapBody.trim() || currentMessage).trim() || soapSending) return;
 		// Busy before measuring and asking, so a second click cannot send it twice.
 		soapSending = true;
+		const message = soapBody.trim() ? '' : await messageNow();
+		const payload = soapBody.trim() || message || '';
+		if (!payload.trim()) {
+			soapSending = false;
+			return;
+		}
 		// What is sent is fixed now: the listener may open another tab
 		// during the question.
 		const label = activeTabLabel || undefined;
@@ -457,7 +478,7 @@
 		try {
 			soapResult = await soapSend(request, label);
 		} catch (e) {
-			soapResult = { success: false, status_code: 0, fault: null, body: null, response_time_ms: 0, error: friendlyError(e) };
+			soapResult = { success: false, status_code: 0, fault: null, body: null, response_time_ms: 0, error: friendlyError(e), template_doctype: false };
 		}
 		soapSending = false;
 		loadHistory();
@@ -906,6 +927,9 @@
 							<span>{httpResult.status_code} {httpResult.status_text}</span>
 							<span>{httpResult.response_time_ms}ms</span>
 						</div>
+						{#if httpResult.proxies?.length}
+							<div class="result-proxy">{proxyText(httpResult.proxies, tr)}</div>
+						{/if}
 						{#if httpResult.final_url}
 							<div class="result-redirect">{tr('comm.redirectedTo', { url: httpResult.final_url })}</div>
 						{/if}
@@ -1019,6 +1043,12 @@
 							<span>{soapResult.status_code > 0 ? `HTTP ${soapResult.status_code}` : 'FAILED'}</span>
 							<span>{soapResult.response_time_ms}ms</span>
 						</div>
+						{#if soapResult.proxy}
+							<div class="result-proxy">{proxyText([soapResult.proxy], tr)}</div>
+						{/if}
+						{#if soapResult.template_doctype}
+							<div class="result-warning">{tr('comm.soapTemplateDoctype')}</div>
+						{/if}
 						{#if soapResult.error}
 							<div class="result-error">{sendErrorText(soapResult.error, soapResult.failure, tr)}</div>
 						{/if}
@@ -1055,7 +1085,7 @@
 								<span class="h-type">{entry.profile_type.toUpperCase()}</span>
 								<span class="h-dir">{entry.direction === 'send' ? '\u2191' : '\u2193'}</span>
 								<span class="h-status" class:ok={entry.status.startsWith('OK') || entry.status.startsWith('2')} class:fail={isErrorStatus(entry.status)}>{entry.status}</span>
-								{#if entry.ack_code}
+								{#if ackFamily(entry.ack_code)}
 									<span class="c-ack" class:ack-ok={ackFamily(entry.ack_code) === 'AA'} class:ack-err={ackFamily(entry.ack_code) === 'AE' || ackFamily(entry.ack_code) === 'AR'}>{entry.ack_code}</span>
 								{/if}
 								<span class="h-target">{entry.target || entry.profile_name}</span>
@@ -1079,7 +1109,7 @@
 							{#if selectedHistory.size_bytes}
 								<span class="dl">{tr('comm.size')}</span><span class="dv">{tr('comm.sizeBytes', { size: selectedHistory.size_bytes })}</span>
 							{/if}
-							<span class="dl">{tr('comm.status')}</span><span class="dv">{selectedHistory.status}{selectedHistory.ack_code ? ` · ACK ${selectedHistory.ack_code}` : ''}</span>
+							<span class="dl">{tr('comm.status')}</span><span class="dv">{selectedHistory.status}{ackFamily(selectedHistory.ack_code) ? ` · ACK ${selectedHistory.ack_code}` : ''}</span>
 							<span class="dl">{tr('comm.responseTime')}</span><span class="dv">{selectedHistory.response_time_ms}ms</span>
 							<span class="dl">{tr('comm.timestamp')}</span><span class="dv">{formatTimestamp(selectedHistory.timestamp)}</span>
 						</div>
@@ -1155,6 +1185,7 @@
 	.result.warning .result-header { color: var(--color-warning); }
 	.result-warning { padding: 4px 8px; color: var(--color-warning); font-size: 11px; }
 	.result-redirect { font-size: 11px; color: var(--color-warning); padding: 2px 8px; word-break: break-all; }
+	.result-proxy { font-size: 11px; color: var(--color-text-secondary); padding: 2px 8px; word-break: break-all; }
 	.result-error { padding: 4px 8px; color: var(--color-error); font-size: 11px; }
 	.result-label { padding: 3px 8px; font-size: 10px; font-weight: 600; text-transform: uppercase; color: var(--color-text-secondary); background: var(--color-bg-primary); }
 	.result-body { padding: 4px 8px; margin: 0; font-size: 11px; font-family: 'JetBrains Mono', monospace; white-space: pre-wrap; word-break: break-all; max-height: 150px; overflow-y: auto; color: var(--color-text-primary); }

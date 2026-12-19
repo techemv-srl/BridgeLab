@@ -35,4 +35,21 @@ describe('isModalOpen', () => {
 			expect(markers.some((m) => text.includes(m)), path.basename(f)).toBe(true);
 		}
 	});
+
+	it('every dialog takes the keyboard focus as it opens (use:dialogFocus)', () => {
+		// A dialog that left the focus in the editor behind it let the keys
+		// typed into it change the message, and the editor took Escape.
+		const notModal = ['UpdateBanner.svelte'];
+		const files = svelteFiles(path.resolve(__dirname, 'components'))
+			.filter((f) => !notModal.includes(path.basename(f)))
+			.map((f) => ({ f, text: fs.readFileSync(f, 'utf8') }))
+			.filter(({ text }) => /class="(modal-overlay|modal-backdrop|dialog-overlay)"|\srole="(alert)?dialog"/.test(text));
+		expect(files.length).toBeGreaterThan(8);
+		for (const { f, text } of files) {
+			const boxes = (text.match(/\srole="(alert)?dialog"/g) ?? []).length;
+			const focused = (text.match(/use:dialogFocus\b/g) ?? []).length;
+			expect(boxes, `${path.basename(f)}: a dialog box without role="dialog"`).toBeGreaterThan(0);
+			expect(focused, `${path.basename(f)}: dialogs without use:dialogFocus`).toBe(boxes);
+		}
+	});
 });

@@ -4,7 +4,475 @@ All notable user-facing changes to BridgeLab. Dates are UTC.
 
 ## [Unreleased]
 
+## [2.2.0] — 2026-12-19
+
+What is new, and what changes if you build BridgeLab yourself, is
+summarised in [docs/releases/2.2.0.md](docs/releases/2.2.0.md).
+
+### Added
+- **Message list.** A text that holds several HL7 v2 messages (an
+  interface engine's log, an FHS/BHS batch file, an MLLP capture, an
+  export) now comes with a list of them. View → Messages (`Ctrl+Shift+M`)
+  opens a bottom panel with one row per message: number, line, date and
+  time, type, control ID, sender, patient ID and name, the log line the
+  message came with, and a mark for a header that cannot be read or for a
+  message whose MSH-18 names another charset than the file's. Batch
+  envelopes and the text between messages have rows of their own, in
+  their place in the file; only the rows in view are drawn. A click
+  selects the message in the editor and in the tree, the arrow keys move
+  through the rows with the editor following, and a double click,
+  `Alt+Enter` or the context menu opens a message on its own in a new tab
+  (`file.hl7 · #12 ORU^R01`), in the file's charset; the menu also copies
+  it. *Search messages* keeps the messages that hold some text, in the
+  message or its log line. Conditions on fields narrow the list further
+  (`PID-8 = F`, `MSH-9 ^= ORU`, `OBX-3 ~ 718-7`, `PID-19` is empty): all
+  of them or any, capitals counting only at a click on *Aa*, dates and
+  numbers compared as such (`MSH-7 <= 2026-03-02` takes in the whole day,
+  `OBX-5 < 20` leaves out 100), the filter written out to copy; *Filter
+  by this value* in a cell's menu adds one for that cell, such as every
+  message of a patient. Columns for any field (`OBR-4`, `PV1-19`), named
+  after it in the HL7 catalogue, and for the receiver, version and
+  segment count can be added, moved, widened and hidden, and are
+  remembered for every file; a click on a header sorts the rows by it
+  (dates as dates, numbers as numbers, empty values last), and `#` goes
+  back to the order of the file. The panel opens by itself when a file of
+  several messages is opened (Settings → Parser can turn that off);
+  otherwise the status bar shows "3 messages", or "Message 2 of 3" with
+  the caret in one, and a click on it opens the panel. A message starts at
+  a line that starts with MSH, or at MSH after a log time stamp on its
+  line, and ends at its last segment; a line holding only `MSH` starts a
+  message whose header cannot be read. View → Next Message and Previous
+  Message (`Ctrl+Alt+PgDn`, `Ctrl+Alt+PgUp`) go from message to message.
+  The panel's *Export* menu saves the messages shown, in the order shown,
+  to a new file: each as written, without log text or batch envelopes, in
+  the charset the tab itself is saved in, with an offer to open it (with
+  no filter, a log comes out as its messages alone). It also exports the rows
+  shown as CSV, with the columns shown and whole values, the search and the
+  filter under them, ready for a spreadsheet. A text edited since its list
+  was made is parsed first, so the latest edits are what is written.
+  Neither is written over the tab's own file, by whatever name it is
+  chosen: its path spelled another way, a symbolic link or a hard link.
+- **One message at a time.** An interface engine's log that starts with a
+  line of its own, and any text of several messages over 16 MB, are no
+  longer parsed as one message: such a log used to open unparsed, and a
+  64 MB file of 50,000 messages took several GB and seconds to open. The
+  tree, the Field Inspector, the Segment Grid, the Interpretation,
+  validation (F6), the status bar ("Message 3 of 120"), the Communication
+  panel and the tools that work on the message (Copy Full and Copy
+  Truncated Message, Export JSON and CSV, Anonymize, their dialogs naming
+  it) take the message the caret is in, or the one chosen in the list,
+  which a bar in the editor's margin marks; only that message is parsed,
+  in a few ms. Save, Find/Replace and Compare work on the whole text. Such
+  a log opens on its first message, with no "not parsed" note. A text of
+  several messages that starts with MSH and is up to 16 MB is still read
+  as one message, as before.
+- **`bridgelab-cli convert`: HL7 v2 to FHIR R4, free.** The CLI turns HL7
+  v2 messages into FHIR R4 Bundles with the mappings of the HL7 Version 2
+  to FHIR implementation guide (1.0.0): ADT (the A01, A02, A05, A06, A09,
+  A11 and A17 structures and the events that use them; A03 with the A01
+  map in A03's own segment order, noted) and ORU^R01; `convert --list`
+  names them. Segments a message sends out of the guide's order are
+  converted where they belong, with a note; OBX values of type ED (base64,
+  hex or text) become attachments; an AL1 that says the patient has no
+  known allergies (NKA, NKDA) carries the SNOMED CT code that says so. One
+  Bundle per
+  message, to standard output or `--output`, one per line with `--ndjson`,
+  or one file each with `--output-dir`; each is validated as `validate`
+  does, and errors exit 1 (`--no-strict`, `--no-validate`). The same
+  message always gives the same Bundle (`--random-ids` for random ids);
+  `--timezone` sets the zone of times that carry none, `--bundle-type`
+  makes a collection or a transaction, and `--option` turns the guide's
+  optional parts on or off (Provenance, ServiceRequest, where a diagnosis
+  goes). `--report` writes the notes, the values the Bundle does not hold
+  and the findings as JSON, by position only, with no value from the
+  message unless `--report-values` is given; `--fail-on-unmapped` exits 1
+  when values are left out. No licence is needed. A field repeated many
+  times converts in time proportional to its size: 20,000 identical OBX-5
+  values in under a second, 160,000 identifiers or doctors in seconds.
+- **HL7 v2 to FHIR R4 in the app (Pro).** Tools → Convert to FHIR R4…
+  (`Ctrl+Shift+F`) turns the message the caret is in into a FHIR R4
+  Bundle, with the mappings of the HL7 Version 2 to FHIR implementation
+  guide (1.0.0): ADT (the A01, A02, A05, A06, A09, A11 and A17 structures
+  and the events that use them; A03 with the A01 map, noted) and
+  ORU^R01. In a text of several messages it is the message the status bar
+  names; in a log read one message at a time, the current one. The Bundle
+  opens in a new tab (`ORU^R01 → FHIR`), validated at once, with the new
+  Conversion panel: the map and guide used, the resources made, the
+  validation's errors and warnings, and the list of the message's values
+  the Bundle does not hold and why, by segment or by reason, each a click
+  away from its field in the message. Copy report and Export report JSON
+  take it along; the Bundle visualizer is one click away. Settings → FHIR
+  conversion chooses the Bundle type, the time zone of times without one,
+  stable or random ids, Provenance, a ServiceRequest for results, where a
+  diagnosis goes, and whether the original message goes into the Bundle
+  with the Provenance.
+  Community sees the command and is offered the upgrade; the trial has it.
+  Help → About names the guide's data and the HL7 and FHIR trademarks.
+- **Third-party notices in every download.** The installers, the CLI's
+  container image and the CLI downloads now include the third-party
+  notices (`THIRD-PARTY-NOTICES.md`) and the licence texts they refer to;
+  `bridgelab-cli licenses` prints them.
+
+### Changed
+- A pasted or edited message is parsed off the window's thread: the window
+  no longer waits for the parse itself, only a moment for its result
+  (about half a second for a message of 200,000 segments).
+- Typing in a large text is quicker: the editor no longer reads its whole
+  text back after each key it has just reported. Over 16 MB the automatic
+  parse waits at least 2 seconds after the last key, as each parse sends
+  the whole text again.
+- Typing in a text of tens of MB no longer stutters: the editor hands a
+  text over 1 MB to the rest of the app after a pause in typing, and at
+  once whenever it is needed (saving, parsing, the tools, sending,
+  copying, another tab, closing), so every key typed is saved.
+- Bundled libraries updated to their latest compatible releases: Tauri
+  2.13 with its dialog 2.9, file system 2.8 and opener 2.7.3 plugins; on
+  Linux, the newer GTK and WebKitGTK bindings that come with it (the old
+  `glib` 0.18, with an unsoundness advisory, is gone); rustls 0.23.49,
+  hyper 1.13 and tokio 1.54.2; Svelte 5.61, SvelteKit 3.5 and Vite 8.4.
+  The HTTP and SOAP tools still send a header value with accented letters
+  (a name in a custom header, a SOAP action) as its UTF-8 bytes: the
+  updated `http` library no longer accepts such a value given as text.
+- Export JSON and `bridgelab-cli to-json` split a text of several messages
+  where each message really starts: a message logged after a time stamp on
+  its MSH line (`… Received: MSH|^~\&|…`) is now a document of its own, and
+  log text between messages or before the first one is no longer exported
+  as segments of a message. Batch headers stay with the first message and
+  trailers with the last, and a later header that cannot be read still
+  stays with the message before it.
+- The FHIRPath conformance figures now come from the current official
+  HL7 test suite, which has grown: 1,327 of its 1,521 runnable cases
+  pass. The 2.1 figure, 984 of 1,053 (93%), was measured on an older,
+  smaller version of the suite, and that version still gives the same
+  result. `scripts/fetch-fhirpath-suite.sh` now fetches the suite at a
+  fixed commit, the one these figures are measured on.
+- **A message of many short segments no longer freezes the window after
+  each parse.** Each parse of a message of about 200,000 short segments
+  (10 MB) held the window for seconds when its result came back: 2 to 3
+  on a paste, 3 to 6 after every pause in typing, about 6 on opening the
+  file. The window is now free again soon after the result is read, and
+  the tree shows about 2 s after a paste. Such a message still holds the
+  window up to about a second, twice, while the editor takes a 10 MB paste
+  in, about half a second after each pause in typing, and once up to about
+  1.6 s when the file is opened.
+- **Typing in a large text holds the window less after a pause.** The
+  first key in a large file made its tab modified, and the session
+  snapshot (0.3 s later) and the autosave (0.8 s later) each sent the
+  whole text from before the key, 67 MB for a 64 MB log, just before the
+  editor handed the text over and both were sent again with the keys: two
+  extra waits of 0.2 to 0.9 s. A timed snapshot or autosave that would add
+  no text now waits for the hand-over; text handed over since the last
+  save is still saved at the next pause, keys waiting or not, so a crash
+  loses no more than before. On a 64 MB log the window is held 1.5 to 1.7
+  s in all after typing, instead of 2.6 to 2.9 s, in a few waits of 0.2 to
+  0.7 s; Ctrl+End still takes up to about 0.8 s.
+
+### Fixed
+- **A file BridgeLab is started with no longer holds up the rest of
+  startup.** While it opened (the question before a large file waiting
+  for an answer, a file on a network share that did not respond), closing
+  the window did not ask about unsaved tabs, and the trial banner and
+  custom shortcuts did not appear until the open was done, or ever. Such
+  files now open alongside the rest of startup.
+- **The MLLP listener refuses a message whose header cannot be read.** A
+  frame starting with MSH whose MSH-1 and MSH-2 do not declare the
+  delimiters (`MSH` alone, `MSHELLO|…`, one character declared twice) was
+  acknowledged with the configured code, AA by default, in an ACK whose
+  MSA-2 was empty. It is now answered AR whatever the configured code,
+  with "Message header cannot be read" in MSA-3, as a frame that is not
+  HL7 already was, and its red row in the console gives the reason. The
+  AR is written with the standard delimiters `|^~\&`, not the ones it
+  refuses, so that the sender can read it, and its MSA-2 names the
+  message when MSH-10 can be found; an ACK generated in the editor for
+  such a message is built the same way. A header that can be read is
+  answered with the configured code, as before, also without MSH-10: the
+  ACK's MSA-2 is then empty.
+- **The HTTP result says a redirect was followed only when one was.** A URL
+  with a fragment (`…/Patient/1#name`), which is not sent to the server,
+  was answered with "Answered by … (redirect followed)".
+- **SOAP: a payload with a document type declaration is refused.** XML
+  starting with `<!DOCTYPE …>` (after its own `<?xml …?>` declaration,
+  comments and processing instructions) went into the Body as it was,
+  where no XML parser accepts it, and SOAP 1.1 and 1.2 forbid one in a
+  message. The send now stops with the reason; remove the declaration,
+  and replace any entity it declares with its text. A custom envelope
+  template that starts with one is still sent as written, now with a
+  warning in the result: a receiver whose parser reads the declaration
+  takes what it declares, external entities included.
+- **FHIRPath decimal arithmetic keeps the digits.** `+`, `-`, `*` and
+  `mod` on decimals went through floating point and dropped trailing
+  zeros: `6.30 + 1.00` gave 7.3, `6.30 * 2` 12.6, so `precision()` and
+  `toString()` of the result disagreed with the values written. They are
+  now exact, as integers already were: 7.30 and 12.60, also on a
+  quantity in one unit (`6.30 'mmol/L' + 1.00 'mmol/L'`), a quantity
+  times a number, `-` before a quantity and `abs()`, and on values with
+  more digits than floating point holds. A result too large for any
+  number is empty, as for an integer that overflows; it used to be a
+  `null` in the results. `-` before a Money (an amount and a currency,
+  not a quantity) is now an error, as `abs()` already was; it gave a
+  quantity with no unit and no currency.
+- **FHIRPath `toDecimal()` and `toQuantity()` keep the digits.**
+  `'6.30'.toDecimal()` gave 6.3 (`precision()` 1), and
+  `'6.30 \'mmol/L\''.toQuantity()` 6.3 'mmol/L'; both now keep 6.30. They
+  convert only the form the specification gives (`'1e5'`, `'NaN'` and
+  `'inf'` no longer convert, and `'NaN'.toDecimal()` is no longer a
+  `null` in the results). `toString()` now writes a decimal that a
+  resource gives with an exponent (`9.5e2`, `1.5E-3`) without one (`950`,
+  `0.0015`), so the string converts back. `precision()` of such a value
+  counts the digits after the point of the value written out: 0 for
+  `9.5e2`, 4 for `1.5E-3`.
+- **FHIRPath `round()` rounds the decimal written.** It went through
+  floating point: `1.005.round(2)` gave 1.0 and `6.30.round(2)` 6.3. They
+  are now 1.01 and 6.30, with as many digits after the point as asked
+  for; more than a decimal can be written with (`1.5.round(999999999)`)
+  is empty, no longer a `null` in the results. `floor()`, `ceiling()` and
+  `truncate()` of a value past the largest Integer are empty, as an
+  integer that overflows is; they gave 9223372036854775807.
+- **The FHIRPath panel shows numbers with all their digits.** The
+  results and `trace()` captures went through the page's JavaScript,
+  which reads every number as a double: 7.30 showed as 7.3 and
+  `12345678901234567890.5` as 12345678901234567000. The panel now shows
+  each value as the engine writes it, as `bridgelab-cli fhirpath` does.
+- **FHIRPath `matches()` compiles its pattern once.** `matches()`,
+  `matchesFull()` and `replaceMatches()` compiled the regular expression
+  again for every value they were applied to, so a rule such as
+  `telecom.all(value.matches('…'))` on every entry of a large Bundle spent
+  most of its time compiling the same pattern. The patterns used last are
+  now kept compiled: up to 32, each up to 4 KB of text, two of them at
+  most among those that compile to megabytes (a long `\w{80}`).
+- **FHIRPath decimals with a huge exponent.** A decimal read from a
+  resource with an exponent beyond 2,147,483,647 (`1.5e-99999999999`)
+  was taken for 1.5: `precision()` gave 1 and `lowBoundary()` 1.45. Its
+  boundaries are now empty, as for any value too large for them, and so
+  is `precision()` when the count of digits is more than an Integer
+  holds.
+- **FHIRPath durations past 2^53 units.** `@T10:00 + 9007199254740993
+  hours` gave 18:00: the count went through floating point, which reads
+  it as 9007199254740992. A duration counts the whole units written, and
+  past 9007199254740992 of them it is empty, as it already was further
+  out.
+- **Plugin packs: rules under a misspelt key next to the right one.** A
+  pack with zero rules already named its unknown key (`"rules"` for
+  `"validation_rules"`), but a pack with some rules said nothing about a
+  second list under a key BridgeLab does not read (`"fhir_rule"`): those
+  rules did not run. Settings → Plugins and the CLI now name such a key.
+  A pack whose rules sit in another kind's folder (FHIR rules in
+  `validation/`) no longer reads "it checks nothing": its rules run.
+- **The preview of a pasted offline key is in your language.** Help →
+  Activate License listed the features of a pasted offline key by their
+  internal tags (`core`, `hl7v2`, `fhir_parse`…) and labelled its e-mail
+  address "Email" in every language. Both are now in your language, as
+  in the rest of the dialog.
+- **A JSON file that does not open says what is wrong in your language.**
+  The note shown when a file is opened as text because it is not valid
+  JSON gave the JSON parser's English message ("EOF while parsing an
+  object at line 1 column 5"). It now says what is wrong and where in
+  your language: "The text ends before the JSON is complete, at line 1,
+  column 5." A message the app has no words for is still shown as it
+  came. The same words now explain a FHIR JSON that stops parsing while
+  you edit it, in the FHIRPath panel's notice and the status bar's
+  tooltip, and a test case whose FHIR JSON does not parse; none of them
+  starts with an English "Parse error:" any more.
+- **F6 on a FHIR resource that does not parse says why.** It reported
+  the checks of an HL7 header instead: "Message header too short
+  (minimum 8 bytes)" for a JSON whose first line is `{`, "First segment
+  must be MSH" with a hint about `MSH|` otherwise. It now reports the
+  parser's reason, in your language for JSON. The report of an HL7
+  message that does not parse no longer says "Parse error:" twice.
+- Saving or exporting onto a named pipe no longer waits for another
+  program to open it and then puts a regular file in its place or writes
+  into it: Save, every export (Tools → Export JSON and CSV, the conversion
+  report and the XSD and batch validation exports included) and the CLI's
+  `--output` refuse a path that is a named pipe, a device or a folder, say
+  so, and leave it as it is; an export to `/dev/null` no longer vanishes
+  without a word. Importing a test-case pack from such a path is refused
+  at once, where it held up the app (a pipe) or filled its memory
+  (`/dev/zero`).
+- A file whose name is over 223 bytes long (about 110 accented letters)
+  can be saved: the name of the save's temporary file, 32 bytes longer,
+  went past the 255-byte limit and every save of it failed.
+- **An engine log whose first line is a time stamp in brackets opens as
+  HL7 v2.** Iguana's log, and any log whose lines start with a time stamp
+  in brackets (`[2026/03/02 08:00:07] …`) or braces, was taken for JSON.
+  It opened as text with "not valid JSON … line 1, column 6", with no
+  message list and nothing parsed, and `bridgelab-cli convert` refused it
+  as a FHIR resource. A text that starts with `{` or `[` is now read as
+  HL7 v2 when it holds a message header the parser can read: outside the
+  quoted strings of JSON where the text goes on as JSON does, anywhere
+  where it goes on with a time stamp or a word, so a quote in the log's
+  own text (a Windows folder ending in a backslash) does not matter. Such
+  logs open on their first message with their list, and convert
+  converts them. JSON that does not parse is still reported with the line
+  and column where it breaks, including a resource with a message pasted
+  into one of its strings. A log whose lines start with `<134>` (syslog)
+  is no longer called an XML document. The editor, F6, the Tools commands,
+  the test case library and Save As now decide the same way as opening a
+  file and the CLI.
+- **F6 on JSON that is not a FHIR resource says so.** `{"a":1}`, a
+  package.json or a JSON array got the checks of an HL7 header, "Message
+  header too short (minimum 8 bytes)", in every language. F6 now reports
+  one error in your language: the JSON is not a FHIR resource because it
+  has no `resourceType`. JSON that does not parse, such as an array cut
+  short, is reported with the line and column where it breaks. The Tools
+  commands say that such a text is not an HL7 v2 message, and say the tab
+  holds a FHIR resource only when it does.
+- **`bridgelab-cli` reads a log with text before its first message.**
+  `validate`, `info`, `batch`, `to-json` and `anonymize` refused an engine
+  log that starts with a line of its own, or whose first MSH follows a log
+  prefix (`… Received: MSH|^~\&|…`), with "Message does not start with
+  MSH", while the app and `convert` read its messages. They now read the
+  file from its first header, as the app's message list finds it.
+  `anonymize` keeps the text before that header and also masks the patient
+  in any segment there: a log rotated, or a capture started, in the middle
+  of a message starts with the end of one whose MSH is not in the file.
+  `send` still refuses such a file (exit 1, nothing sent), because it
+  would put the log text on the wire.
+- **The Segment Grid opens at once on large messages.** It drew every
+  occurrence and every column at once: 5,000 OBX took about 15 s to open,
+  20,000 ran the window out of memory, and a segment of 100,000 fields
+  froze it for minutes. It now draws only the rows and columns on screen,
+  so it opens within a second or two and scrolls smoothly. While another
+  bottom panel is in front, it is no longer fetched and drawn again after
+  every edit; it catches up when it is shown. *Show all … in a table* in
+  the tree opens it on that segment even when the tab was switched, or the
+  text edited, while the grid was behind another panel.
+- **A dialog takes the keyboard from the editor, and Escape closes every
+  dialog.** A dialog opened from the editor (`Ctrl+,`, a shortcut or a
+  menu) left the keyboard in the editor behind it. What was typed into
+  Settings went into the message, Tab inserted whitespace, Enter split a
+  segment, and the editor took Escape, so the dialog stayed open. License
+  Activation, Export XSD, FHIR validation rules, FHIR profile packages,
+  Anonymize and the Bundle visualizer did not close on Escape at all.
+  Every dialog now takes the keyboard as it opens, keeps Tab among its own
+  controls and closes on Escape; a message box over a dialog closes first.
+  When it closes, the editor has the keyboard back, with the caret where
+  it was. New from Template, the Test Case Library, Sample Messages and
+  License Activation used to leave nothing with the keyboard after
+  closing.
+- **Closing the window asks about unsaved tabs when the database is in
+  memory.** When the database file could not be opened, or in a second
+  window working on a database in memory, the session written at close
+  lived only in memory. With session restore on, closing the window asked
+  nothing, and the unsaved tabs were gone at the next launch. Closing now
+  asks before unsaved tabs are dropped, as it does with restore off.
+- **The Interpretation panel marks a long note or text result as cut.** A
+  note (NTE-3) or a TX or FT result longer than the 200 characters the
+  panel reads ended with a plain period, with nothing to say the rest was
+  left out. Each repetition cut short now ends with "…", as a long ST
+  result already did.
+- **FHIRPath decimals past 38 digits, quotients and quantity comparisons
+  stay exact.** With more than 38 digits, `+`, `-`, `*`, `div`, `mod`,
+  `round()`, `floor()`, `ceiling()` and `truncate()` went through floating
+  point and showed its rounding as the value.
+  `1000000000000000000000000000000000000000.5 -
+  1000000000000000000000000000000000000000.0` gave 0.0, and the floor of
+  0.99999999999999999999999999999999999999999 was 1. `/` did the same at
+  any length: `0.3 / 0.1` gave 2.9999999999999996, and `6.30 / 1` gave
+  6.3. `=`, `~`, `<` and `>` compared quantities as floating point
+  numbers: `1.00000000000000000001 'mg' = 1.0 'mg'` was true, and `1.005
+  'mg' ~ 1.01 'mg'` was false. They now all work digit by digit. A
+  quotient that ends keeps every digit (`0.3 / 0.1` is 3.0, `6.30 / 2` is
+  3.15). So do a quantity divided by a number and a quantity converted to
+  another unit: `1.1 'g' + 1 'mg'` is 1.101 'g', and `1 'kg' + 500 'g'` is
+  1.500 'kg'. A quotient or conversion that never ends (`1 / 3`, minutes
+  in hours) is rounded by floating point as before, and two quantities
+  one of which would need such a conversion are compared as floating
+  point compares them, in the smaller unit whichever comes first, so
+  that `a = b` and `b = a` agree. It is empty when a
+  value has more digits than floating point holds, and so is a result an
+  Integer cannot hold, as for an integer that overflows. `=`, `<` and `>`
+  on numbers also compare digit by digit, and now give an answer for
+  numbers beyond floating point (`1e400 > 1`), where they gave empty.
+- **FHIR rules that cannot run are named, not passed.** A FHIR rule that
+  could not run as written held on every resource with no warning in
+  Settings or the CLI, so a CI run read as a clean pass. This covered a
+  misspelt key (`expresion`, `chek`), a `path` with no `check`, a resource
+  type in lower case, and a key its check does not read (a cardinality
+  check written with `"Max"` ran with its `min` alone). When a pack loads,
+  Settings and the CLI now list such rules, as they already list HL7
+  rules: a key that looks misspelt or that a check ignores, a rule with no
+  expression or path, a path with no check, a check or a path the rule
+  ignores, a cardinality check with no bound, and a resource type in other
+  capitals or that no FHIR R4 or R5 resource has. Every validation also
+  reports a rule that cannot run, with its severity, as "cannot run". A
+  rule on "patient" now runs on a Patient.
+- **A FHIR rule with a broken pattern gives the reason on one line.** It
+  reported the regex library's whole message on every validation (a
+  header, the pattern, a caret and the reason). It now gives the reason
+  alone, as HL7 rules do: "invalid pattern: unclosed character class".
+- **The FHIR rules builder no longer corrupts a pack that is not UTF-8.**
+  A user-rules.json saved in Latin-1 (by an older Windows editor) was read
+  with its accented characters replaced by U+FFFD. Save then wrote the
+  replacement back over the description, the owner and the messages, so
+  the characters were lost for good, with no warning. The builder now
+  neither lists nor saves such a file. It says the file is not UTF-8 text,
+  on which line, and to save it as UTF-8 in a text editor. The file is
+  left untouched.
+- **Third-party notices name Monaco, its Codicons and Mozilla's root
+  certificates.** The app builds in the Monaco Editor (MIT), the Codicons
+  font that comes with it (CC-BY-4.0), and Mozilla's root certificates
+  through the webpki-roots crate (CDLA-Permissive-2.0, which asks that its
+  text come with the data). THIRD-PARTY-NOTICES.md named none of them, and
+  LICENSES/ held only the Apache License. The notices now give each its
+  source, version, copyright, licence and changes (none), and say which
+  program carries it. LICENSES/ adds the CDLA-Permissive-2.0 and CC-BY-4.0
+  texts and Monaco's own third-party notices. Every package ships them
+  beside the others, and `bridgelab-cli licenses` prints them.
+
 ### Security
+- **The HTTP tool sends one Authorization header.** With a user:password
+  in the URL and an Authorization header set as well, the request carried
+  two Authorization headers, the URL's as Basic credentials and the one
+  set, which servers settle differently: the first, the last, or a 400.
+  Only the header set is now sent, as curl does, and the URL's user name
+  and password are left out of the request.
+- **The HTTP and SOAP results name the proxy a request went through.** A
+  proxy set in `HTTPS_PROXY`, `HTTP_PROXY` or `ALL_PROXY`, perhaps for
+  another program, or in the system settings carried messages and
+  credentials with no sign of it in the result. The result now reads
+  "Through the proxy http://proxy.example.org:3128", never with the
+  proxy's own user name or password. A redirect followed from http to
+  https can go through another proxy than the first request (the one for
+  https, when only `HTTPS_PROXY` is set): the HTTP result then names
+  each proxy used. The manual also names `ALL_PROXY` and the lower-case
+  spellings, which were read as well.
+- **The text of a new file is no longer readable by other users while
+  it is saved.** Since 2.1 the temporary file of a save over an existing
+  file is readable by its owner only; that of a save creating a file still
+  had the default permissions (readable by every local user under the
+  usual settings) from its first byte, and was never removed when the save
+  was interrupted. It is now readable by its owner only until it takes the
+  file's place, when it gets the permissions any new file gets in that
+  folder, and the next save in the folder removes one an interrupted save
+  left behind.
+- **`bridgelab-cli send` no longer shows a lookalike code as "ACK AA".**
+  The line after a send showed the peer's MSA-1 as it came, so Cyrillic
+  letters, an invisible character or a second code after spaces could make
+  an answer that accepted nothing read "ACK AA" (the exit status was
+  right). A code other than AA, AE, AR, CA, CE and CR is now shown in
+  quotes, escaped, and named as no acknowledgment code. On a terminal
+  each line of the peer's reply now starts with `< `, so the reply cannot
+  add a line that reads like the CLI's own, such as a second "Sent to …
+  — ACK AA" (piped, standard output is still the reply alone). All text
+  output also shows the characters that reorder or hide text without
+  being seen (bidirectional overrides and isolates, the zero-width space,
+  the byte-order mark) as `\u{202E}`-style escapes, and a line break
+  inside a value, such as a FHIR string quoted in a `validate` finding or
+  a file name, as `\x0A`: it started a line of the input's own at the
+  left edge, which could read as a result.
+- **The license server is reached only over HTTPS.** The variable that
+  points the app at a test or staging license server,
+  `BRIDGELAB_LICENSE_SERVER`, was used with any address, plain `http://`
+  included, so the activation code and the hardware ID could cross the
+  network readable and anyone on the way could answer that the license
+  was revoked. The released app now takes it only with an `https://`
+  address, or an `http://` one to this computer for a local test server;
+  any other value stops online activation with an error naming the
+  variable, and nothing is sent.
+- The release, preview and test builds run their third-party GitHub
+  Actions at fixed commits instead of version tags that can be moved, and
+  compile with exactly the dependency versions of the lockfiles
+  (`--locked`).
 - `serde_json` 1.0.157 (RUSTSEC-2026-0650, -0649, -0659). A FHIR JSON
   file built to nest deeply through serde_json's internal raw-value key
   could get past the nesting limit and end the app or the CLI with a stack
@@ -25,6 +493,98 @@ All notable user-facing changes to BridgeLab. Dates are UTC.
   backend, which version 4.1.3 builds only with a nightly compiler;
   BridgeLab is built with stable Rust. The fixed release is 5.1, a new
   major version that `ed25519-dalek` does not use yet.
+- **No update installer is left in the app.** The updater and restart
+  plugins were still built in and callable from the window, set up with a
+  placeholder signing key and a live download address, though nothing
+  used them: Help → Check for updates compares versions and opens the
+  release page. Both are removed; the check works as before.
+- **A link can no longer put your files on an e-mail.** Some mail clients
+  (Thunderbird, Evolution, KMail) attach a file of the computer to a new
+  message when a `mailto:` link names it with `attach=`, and such a link,
+  clicked in a message or opened by a page's own script, went to the mail
+  client as it was. E-mail links are now handed on only when they ask for
+  nothing but recipients, a subject and a body, however a mail client
+  decodes them (some read a `#` part, or a `%26` in a subject, as the
+  start of another request); any other is not opened. The app's windows
+  also no longer load `http(s)://tauri.localhost` on Linux and macOS,
+  where it is a web address and not the app (it goes to the browser like
+  any web link), nor an empty page in place of the app.
+- **The manual window can no longer see received messages or open
+  files.** It had the main window's basic permissions: it could listen to
+  every message the MLLP listener received and make the main window open
+  any file. It now has no permission at all, and its links open as
+  before. The main window, for its part, keeps only the file system
+  plugin's write permission, limited as before to the files and folders
+  picked in a dialog: the plugin's read permission and its access to the
+  app's own folders, which nothing used, are gone.
+- **Deleted text no longer stays in the database's write-ahead log.** A
+  closed tab, a test case deleted, edited or imported again, and a
+  connection profile saved again (a token taken out) left their old text,
+  patient data and tokens included, readable in `bridgelab.db-wal` next
+  to the database (or in the database, until the log was next written
+  into it), across quit and restart. The log is now emptied after
+  each of these, when BridgeLab ends and when it starts; the database
+  itself already overwrote deleted rows. Text replaced while typing, and
+  an untitled tab closed just as a new untitled tab is opened, leave the
+  log when BridgeLab ends.
+- **Anonymization masks every message of a text.** In a text of several
+  messages (an engine log, a batch file), a message whose MSH declares
+  another field separator than the first one (`MSH*^~\&*…` after
+  `MSH|^~\&|…`) was not split into fields. Its patient was copied in clear
+  and left out of the list of PHI fields, while Tools → Anonymize, Batch
+  anonymize, the Test Case Library export with *Mask personal data* and
+  `bridgelab-cli anonymize` all reported success. Each message is now read
+  and masked with the delimiters its own MSH declares, as the message list
+  reads it, and the dialog lists the fields of every message. In a message
+  whose header cannot be read, each PHI field is masked whole.
+- **Text that reads like a fold chip is saved as written.** Fold chips
+  were numbered from #1 and recognised by their text alone. A note in a
+  message that read like a chip, such as `⟨Base64 · 5.0 KB #1⟩`, was saved
+  with the folded field of that number in its place, even another
+  patient's attachment open in another tab. Chip numbers are now random,
+  and a new chip never takes the text of chip-like text the message
+  already holds, so such text is always saved as it was written.
+- **Choosing a connection profile no longer sends one server's credentials
+  to another.** An HTTP profile saved with an empty Headers box, once
+  chosen, kept the headers of the profile chosen before, an
+  `Authorization` header included: they went to its server and into any
+  profile saved next. A SOAP profile saved with no endpoint kept the one
+  before. The user, password and token under Advanced HTTP settings →
+  Authentication, and the WS-Security user and password, stayed as typed
+  whichever profile was chosen. Choosing a profile now sets the URL (or
+  endpoint), the Headers box (or SOAPAction) and the timeout to what it
+  saved, empty ones included, and empties those credentials when its
+  server (scheme, host and port) is not the one in the form; a profile of
+  the same server keeps them.
+- **The Communication panel no longer takes an MSA-1 that only looks like
+  a code for an acknowledgment.** An MLLP reply whose MSA-1 held letters
+  that look like AA (Cyrillic `АА`), an AA with an invisible character, a
+  lower-case `aa` or two codes showed a plain green "Response", a neutral
+  badge in the History and a row counted under no filter but All; a
+  lower-case `aa` even counted as AA. Only AA, AE, AR, CA, CE and CR as
+  written count now: any other MSA-1 shows the reply in amber, naming the
+  code as no acknowledgment code, with no History badge, and is listed
+  under *No ACK*, rows kept from earlier versions included. `bridgelab-cli
+  send` says why on its "Not accepted:" line too.
+- **A small FHIR package can no longer make BridgeLab hold gigabytes of
+  memory, or slow or stop its start.** The limits on a package applied to
+  its archive only: what BridgeLab keeps from it, read whole at every
+  start, had none, so a 1 MB package of definitions with 64 MB URLs
+  installed and made the app hold 2.1 GB at every launch. What is kept
+  from a package now has limits of its own, far above any published
+  package: at most 32 MB, 50,000 definitions and 500,000 items (elements,
+  their types and reference targets, the parts of fixed values and
+  patterns), no URL, name, path or code over 4 KB and no fixed value or
+  pattern over 64 KB; a longer short description or package title is cut.
+  A package past a limit is not installed, and the package dialog says why
+  in the interface language. A distilled file in the packages folder past
+  a limit (installed by an earlier version, or put there by hand) is not
+  loaded, nor read further than the limit it passes; the dialog names it,
+  and `bridgelab-cli` names it as it does other files it skips. Many
+  versions of one definition also took a minute to load for 20,000, before
+  the window opened, and a hundred or so versions such as `4.0.1-1`,
+  `4.0.1-snapshot` and `4.0.1` of one definition could stop the app at
+  start; they now load in a fraction of a second.
 
 ## [2.1.0] — 2026-11-20
 

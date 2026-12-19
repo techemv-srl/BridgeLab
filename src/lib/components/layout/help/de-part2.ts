@@ -17,7 +17,7 @@ ${mockupValidation}
 	<li><strong>Struktur:</strong> Das erste Segment muss MSH sein;
 		Segmentcodes müssen aus 3 alphanumerischen Zeichen bestehen;
 		ein zweites MSH (zwei Nachrichten in einem Text) wird gemeldet
-		(STRUCT-004). Ein Code mit mehr als drei Zeichen (<code>PIDX</code>)
+		(STRUCT-004; in einem Text, der Nachricht für Nachricht gelesen wird, validiert F6 die aktuelle Nachricht, siehe <em>Die Nachrichtenliste</em>). Ein Code mit mehr als drei Zeichen (<code>PIDX</code>)
 		wird gemeldet, nie als <code>PID</code> gelesen; eine Batchdatei darf
 		vor dem MSH mit FHS/BHS beginnen.</li>
 	<li><strong>MSH-Header:</strong> MSH-9 (Nachrichtentyp), MSH-10
@@ -151,10 +151,12 @@ ${mockupCommunication}
 		<em>Accept</em> (AA), <em>Error</em> (AE) und <em>Reject</em>
 		(AR) werden alle mit dem originalen
 		<code>MSA|AA|{control-id}</code> angezeigt. Eine Antwort, die kein
-		HL7 ist, ein ACK, dessen MSA-2 eine andere Nachricht nennt, oder
-		ein AA oder CA mit leerem MSA-2 für eine Nachricht mit MSH-10
-		erscheint gelb mit dem Grund: Es nimmt die gesendete Nachricht
-		nicht an.</li>
+		HL7 ist, ein MSA-1, das kein Quittungscode ist (alles außer AA, AE,
+		AR, CA, CE und CR in genau dieser Schreibung: ein kleingeschriebenes
+		<code>aa</code> oder Buchstaben, die nur wie AA aussehen), ein ACK,
+		dessen MSA-2 eine andere Nachricht nennt, oder ein AA oder CA mit
+		leerem MSA-2 für eine Nachricht mit MSH-10 erscheint gelb mit dem
+		Grund: Es nimmt die gesendete Nachricht nicht an.</li>
 </ol>
 
 <h3>ACK-Generator</h3>
@@ -167,7 +169,9 @@ Feldtrenner und Kodierungszeichen, Sender und Empfänger vertauscht
 (MSH-3/4 und MSH-5/6), <code>ACK^&lt;Trigger&gt;^ACK</code> in MSH-9,
 dieselbe Processing ID (MSH-11), Version (MSH-12) und derselbe
 Zeichensatz (MSH-18) sowie die Message Control ID (MSH-10, gelesen mit
-dem in MSH-1 deklarierten Trenner) in MSA-2. Jedes ACK erhält eine
+dem in MSH-1 deklarierten Trenner) in MSA-2. Deklarieren MSH-1 und MSH-2
+keine brauchbaren Trennzeichen, verwendet das ACK die Standard-Trennzeichen
+<code>|^~\\&amp;</code>, damit es lesbar ist. Jedes ACK erhält eine
 eigene MSH-10. Das Auto-ACK des Listeners wird genauso gebaut. Das ACK
 öffnet sich in einem neuen Tab — bereit zum Zurücksenden oder zum
 Aufbewahren als Fixture. Hat die aktuelle Nachricht keine MSH-10,
@@ -179,7 +183,18 @@ erzeugen.</p>
 auf dem gewählten Port zu betreiben. Eingehende Nachrichten öffnen sich
 in einem neuen Tab (abschaltbar, siehe unten), und ein Auto-ACK mit dem
 konfigurierten Code (AA/AE/AR) wird zurückgesendet. So prüfen Sie
-schnell, was Ihr vorgelagertes System tatsächlich sendet.</p>
+schnell, was Ihr vorgelagertes System tatsächlich sendet. Ein Frame, der
+keine HL7-Nachricht ist oder dessen Header nicht lesbar ist (MSH-1 und
+MSH-2 deklarieren die Trennzeichen nicht), erhält unabhängig vom
+konfigurierten Code ein AR mit dem Grund in MSA-3, und eine rote Zeile in
+der Konsole nennt das Problem. Dieses AR verwendet die Standard-Trennzeichen
+<code>|^~\\&amp;</code>, nicht die abgelehnten, damit der Absender es lesen
+kann. Ein lesbarer Header erhält den konfigurierten Code auch dann, wenn
+die Nachricht keine MSH-10 hat (und oft auch keine MSH-9, MSH-11 oder
+MSH-12); MSA-2 des ACK ist dann leer. Der ACK-Generator verweigert eine
+solche Nachricht, der Listener beantwortet sie aber bewusst: Der
+konfigurierte Code ist die Antwort des simulierten Empfängers, so sehen
+Sie, was der Absender damit macht.</p>
 <p>Standardmäßig lauscht der Listener auf <code>127.0.0.1</code>, nur
 Programme auf diesem Computer erreichen ihn. Um einen Datenstrom von
 einem anderen Rechner zu empfangen, setzen Sie <strong>Lauschen auf</strong> auf
@@ -318,6 +333,9 @@ ein Schlüssel oder Token im Query-String
 oder eine Sitzungs-ID im URL-Pfad (<code>;jsessionid=…</code>) oder in
 einem <code>PHPSESSID</code>-Parameter.
 FHIR-Suchparameter wie <code>code</code> sind keine Zugangsdaten.
+Enthält die URL Benutzer:Passwort und ist zugleich ein
+Authorization-Header gesetzt, wird nur der Header gesendet, wie bei curl:
+Benutzer und Passwort der URL bleiben aus der Anfrage heraus.
 Weiterleitungen werden in jeder Edition verfolgt, aber nur auf demselben
 Server (oder von http zu https auf ihm): eine Weiterleitung zu einem anderen
 Server wird als das 3xx angezeigt, das sie ist, und nie verfolgt, damit eine
@@ -345,7 +363,11 @@ sie nicht in LF verwandelt) und in ein
 ist, wird unverändert eingefügt, nur ohne seine eigene
 <code>&lt;?xml …?&gt;</code>-Deklaration und Byte-Order-Mark (die
 Envelope hat ihre eigene Deklaration, und eine zweite im Body ist kein
-gültiges XML). Die erweiterten Einstellungen ergänzen
+gültiges XML). Ein Payload mit einer Dokumenttyp-Deklaration
+(<code>&lt;!DOCTYPE …&gt;</code>) wird nicht gesendet: Eine SOAP-Nachricht
+darf keine enthalten, und im Body ist sie auch kein gültiges XML;
+entfernen Sie sie vorher (und ersetzen Sie jede darin deklarierte Entity
+durch ihren Text). Die erweiterten Einstellungen ergänzen
 <strong>WS-Security-UsernameToken</strong>-Zugangsdaten,
 <strong>WS-Addressing</strong>-Header (To / Action / MessageID) und eine
 <strong>eigene Envelope-Vorlage</strong>, in der der wörtliche
@@ -354,16 +376,24 @@ nützlich, wenn der Zieldienst einen bestimmten Wrapper erwartet. Mit
 einer Vorlage kommen die WS-Security- und WS-Addressing-Header in den
 SOAP-Header der Vorlage (hat sie keinen, wird einer vor ihrem Body
 eingefügt); eine Vorlage ohne SOAP-Envelope und -Body kann sie nicht
-tragen, und das Senden wird abgelehnt statt ohne sie zu erfolgen. Der
-WSDL-Import ist als nächster Schritt geplant.</p>
+tragen, und das Senden wird abgelehnt statt ohne sie zu erfolgen. Eine
+Vorlage, die mit einer Dokumenttyp-Deklaration beginnt (nach ihrer
+<code>&lt;?xml …?&gt;</code>-Deklaration, Kommentaren und
+Verarbeitungsanweisungen), wird so gesendet, wie sie geschrieben ist, da
+sie Ihre eigene ist und ein toleranter Empfänger sie annehmen kann; das
+Ergebnis zeigt aber eine Warnung: SOAP 1.1 und 1.2 verbieten eine solche
+Deklaration in einer Nachricht, und ein Empfänger, dessen Parser sie
+verarbeitet, übernimmt, was sie deklariert, externe Entities
+eingeschlossen. Der WSDL-Import ist als nächster Schritt geplant.</p>
 
 <h3>Proxy und Zertifikate</h3>
 <p>HTTP- und SOAP-Anfragen, die Online-Aktivierung, die
 Lizenzverlängerung und die Nutzungsstatistik laufen über den Proxy aus
-der Umgebungsvariablen <code>HTTPS_PROXY</code> oder
-<code>HTTP_PROXY</code>; <code>NO_PROXY</code> nennt die Hosts, die
+der Umgebungsvariablen <code>HTTPS_PROXY</code>, <code>HTTP_PROXY</code>
+oder <code>ALL_PROXY</code> (groß oder klein geschrieben);
+<code>NO_PROXY</code> nennt die Hosts, die
 direkt erreicht werden (<code>NO_PROXY=10.0.0.0/8,.klinik.local</code>).
-Ist keine der beiden gesetzt, gilt der manuelle Proxy des
+Ist keine davon gesetzt, gilt der manuelle Proxy des
 Betriebssystems: unter Windows <em>Einstellungen → Netzwerk und
 Internet → Proxy → Manuelle Proxyeinrichtung</em>, unter macOS
 <em>Web-Proxy (HTTP)</em> und <em>Sicherer Web-Proxy (HTTPS)</em> in den
@@ -371,7 +401,15 @@ Proxy-Einstellungen des Netzwerks. Die automatische Proxykonfiguration
 wird nicht gelesen: weder ein Setupskript (PAC) noch die automatische
 Erkennung (WPAD). In einem solchen Netz fragen Sie Ihre IT nach der
 Adresse des Proxys und tragen sie in <code>HTTPS_PROXY</code> oder als
-manuellen Proxy ein. MLLP läuft nie über einen Proxy.</p>
+manuellen Proxy ein. MLLP läuft nie über einen Proxy. Nachrichten und
+Zugangsdaten laufen ebenfalls über den Proxy, daher nennt das Ergebnis
+einer HTTP- oder SOAP-Anfrage den Proxy, über den sie lief (<em>Über den
+Proxy http://proxy.klinik.local:3128</em>): Eine für ein anderes Programm
+gesetzte Variable kann sie nicht unbemerkt über einen Proxy
+leiten. Eine gefolgte Weiterleitung von http nach https kann über einen
+anderen Proxy laufen als die erste Anfrage (den für https, wenn nur
+<code>HTTPS_PROXY</code> gesetzt ist); das Ergebnis nennt dann jeden
+verwendeten Proxy.</p>
 <p><code>localhost</code>, <code>127.0.0.1</code> und <code>::1</code>
 werden immer direkt erreicht. Von den Ausnahmen der
 Windows-Proxy-Einstellungen gelten nur Host- und Domänennamen
@@ -407,9 +445,10 @@ aufbewahrt. Ein MLLP-Senden speichert außerdem den
 (MSA-1), als grünes oder rotes Badge in der Zeile: ein Senden, das die
 Gegenstelle erreicht und ein <code>AE</code> zurückbekommt, ist auf
 Transportebene "OK" und auf Anwendungsebene eine Ablehnung, und das
-Badge unterscheidet beides. Ein ACK, dessen MSA-2 eine andere Nachricht
-nennt, oder ein AA oder CA mit leerem MSA-2 (es nennt keine
-Nachricht), quittiert nichts Gesendetes: Es bekommt kein Badge und erscheint
+Badge unterscheidet beides. Ein MSA-1, das kein Quittungscode ist, ein
+ACK, dessen MSA-2 eine andere Nachricht nennt, oder ein AA oder CA mit
+leerem MSA-2 (es nennt keine Nachricht) quittiert nichts Gesendetes: Es
+bekommt kein Badge und erscheint
 unter <em>Ohne ACK</em>, wie eine Antwort, die kein HL7 ist.
 Filter-Chips über der Liste — <em>AA</em>,
 <em>AE</em>, <em>AR</em>, <em>Ohne ACK</em>, <em>Fehlgeschlagen</em> —
@@ -425,7 +464,10 @@ die Zeile <strong>Profil</strong>: Namen eingeben und auf
 <em>Speichern</em> klicken. MLLP-Profile speichern Host, Port, Timeout
 und Auto-ACK; HTTP-Profile speichern URL, Header und Timeout;
 SOAP-Profile speichern Endpunkt, SOAPAction und Timeout. Die
-Auswahl eines Profils übernimmt es ins Formular; Speichern unter einem
+Auswahl eines Profils übernimmt es ins Formular, mit jedem Feld, das es
+speichert, auch einem leeren (ein ohne Header gespeichertes Profil leert
+das Feld Kopfzeilen, damit die Header des zuvor gewählten Profils nicht an
+seinen Server gehen); Speichern unter einem
 vorhandenen Namen überschreibt es; <em>Löschen</em> entfernt das
 ausgewählte Profil. Profile liegen in der lokalen Datenbank und
 überstehen Neustarts.</p>
@@ -435,7 +477,12 @@ Schlüsseln in der URL und eines <code>Authorization</code>-Headers, in
 der lokalen Datenbank; SOAP-Profile speichern ihren Endpunkt ebenso. Um
 ein Passwort oder Token dort nicht zu speichern, geben Sie es unter
 <em>Authentifizierung</em> in den erweiterten HTTP-Einstellungen ein;
-diese werden nie gespeichert.</p>
+diese werden nie gespeichert. Was dort eingegeben wird, gilt dem Server
+in der URL: die Auswahl eines Profils eines anderen Servers (anderes
+Schema, anderer Host oder Port) leert Benutzername, Passwort und Token,
+damit sie nicht an diesen Server gehen; ein Profil desselben Servers
+behält sie. Die Auswahl eines SOAP-Profils tut dasselbe mit Benutzername
+und Passwort von <em>WS-Security UsernameToken</em>.</p>
 `,
 };
 
@@ -486,6 +533,13 @@ Ausgabe:</p>
 	<li><strong>Bewahrt die Struktur</strong> - Segmentreihenfolge,
 		Pipe-Anzahl und Komponententrenner bleiben unverändert, das
 		Ergebnis parst also weiterhin als gültiges HL7.</li>
+	<li><strong>Arbeitet Nachricht für Nachricht</strong> - in einem Text
+		aus mehreren Nachrichten (ein Log, eine Batchdatei) wird jede
+		Nachricht mit den Trennzeichen gelesen und maskiert, die ihr
+		eigenes MSH deklariert, und der Dialog listet die Felder aller
+		Nachrichten; Text zwischen den Nachrichten wird unverändert
+		übernommen. In einer Nachricht, deren Header sich nicht lesen
+		lässt, wird jedes PHI-Feld als Ganzes maskiert.</li>
 </ul>
 
 <h3>Eigene PHI-Felder über Plugins</h3>
@@ -624,8 +678,12 @@ startet BridgeLab trotzdem, mit einer Datenbank im Arbeitsspeicher, und
 eine Warnung nennt die Datei und den Grund. Bis das behoben ist, bleiben
 offene Tabs, zuletzt geöffnete Dateien, der Kommunikationsverlauf,
 Verbindungsprofile, Testfälle und Einstellungen nach dem Schließen von
-BridgeLab nicht erhalten. Die Datei selbst wird nie gelöscht oder
-überschrieben.</p>
+BridgeLab nicht erhalten; deshalb fragt das Schließen des Fensters nach,
+bevor ungespeicherte Tabs verloren gehen, wie bei ausgeschalteter
+Wiederherstellung (auch ein zweites BridgeLab-Fenster unter Linux, das
+das erste nicht erreichen konnte, arbeitet mit einer Datenbank im
+Arbeitsspeicher und fragt ebenso). Die Datei selbst wird nie gelöscht
+oder überschrieben.</p>
 
 <h3>Von anderen Programmen geänderte Dateien</h3>
 <p>BridgeLab bemerkt, wenn ein anderes Programm eine geöffnete Datei

@@ -159,14 +159,35 @@ fn rule_set(rules: Vec<FhirRule>, path: &std::path::Path, stamp: String, registr
 #[tauri::command]
 pub async fn fhir_rules_list(registry: State<'_, PluginRegistry>) -> Result<FhirRuleSet, Refusal> {
     let path = user_pack_path()?;
-    let (rules, stamp) = match fs::read(&path) {
-        Err(_) => (vec![], String::new()),
-        Ok(bytes) => {
-            let text = String::from_utf8_lossy(&bytes);
-            (parse_pack(&text, &path)?.fhir_rules, stamp_of(&bytes))
-        }
-    };
+    let (rules, stamp) = read_rules(&path)?;
     Ok(rule_set(rules, &path, stamp, &registry))
+}
+
+/// The rules in the pack at `path` and its stamp; none and "" when there
+/// is no file yet.
+fn read_rules(path: &std::path::Path) -> Result<(Vec<FhirRule>, String), Refusal> {
+    match fs::read(path) {
+        Err(_) => Ok((vec![], String::new())),
+        Ok(bytes) => Ok((parse_pack(pack_text(&bytes, path)?, path)?.fhir_rules, stamp_of(&bytes))),
+    }
+}
+
+/// The pack's bytes as text. A file that is not UTF-8 (Latin-1 from an
+/// older Windows editor, say) is refused: read with its characters
+/// replaced by U+FFFD, a save wrote the replacement back over the
+/// description, the owner and the messages, and the characters were lost
+/// for good. The plugin registry does not load such a file either.
+fn pack_text<'a>(bytes: &'a [u8], path: &std::path::Path) -> Result<&'a str, Refusal> {
+    std::str::from_utf8(bytes).map_err(|e| {
+        let line = bytes[..e.valid_up_to()].iter().filter(|b| **b == b'\n').count() + 1;
+        let (shown, line) = (path.display().to_string(), line.to_string());
+        let message = format!(
+            "{} is not UTF-8 text (line {}). The editor would replace the characters it cannot read, \
+             so it leaves the file as it is: save it as UTF-8 in a text editor, then open the editor again.",
+            shown, line
+        );
+        Refusal::new("not_utf8", &[("path", &shown), ("line", &line)], message)
+    })
 }
 
 /// Rules the builder can write: each one runnable, and no two sharing an id.
@@ -223,26 +244,32 @@ pub async fn fhir_rules_save(
     check_rules(&rules)?;
 
     let path = user_pack_path()?;
-    let existing = match fs::read(&path) {
+    let stamp = write_rules(&path, &rules, stamp)?;
+
+    registry.reload()?;
+
+    Ok(rule_set(rules, &path, stamp, &registry))
+}
+
+/// Write `rules` into the pack at `path`, keeping everything else in it,
+/// unless the file changed since it was read as `stamp`. The new stamp.
+fn write_rules(path: &std::path::Path, rules: &[FhirRule], stamp: Option<String>) -> Result<String, Refusal> {
+    let existing = match fs::read(path) {
         Ok(bytes) => Some(bytes),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-        Err(e) => return Err(could_not("could_not_read", "read", &path, e)),
+        Err(e) => return Err(could_not("could_not_read", "read", path, e)),
     };
     let now = existing.as_deref().map(stamp_of).unwrap_or_default();
     if let Some(expected) = stamp {
         if expected != now {
-            return Err(changed_on_disk(&path));
+            return Err(changed_on_disk(path));
         }
     }
-    let existing_text = existing.as_deref().map(String::from_utf8_lossy);
-    let text = merged_pack(existing_text.as_deref(), &path, &rules)?;
-    crate::utils::atomic_write::write_atomic(&path, text.as_bytes())
-        .map_err(|e| could_not("could_not_write", "write", &path, e))?;
-
-    registry.reload()?;
-
-    let stamp = current_stamp(&path)?;
-    Ok(rule_set(rules, &path, stamp, &registry))
+    let existing_text = existing.as_deref().map(|bytes| pack_text(bytes, path)).transpose()?;
+    let text = merged_pack(existing_text, path, rules)?;
+    crate::utils::atomic_write::write_atomic(path, text.as_bytes())
+        .map_err(|e| could_not("could_not_write", "write", path, e))?;
+    current_stamp(path)
 }
 
 /// The refusal of a save over a file someone else changed meanwhile.
@@ -327,24 +354,7 @@ fn test_rule_within(
 
     // Whether the rule matched anything at all is as useful as whether it
     // passed: a rule scoped to the wrong resource type silently passes.
-    let applied = match &rule.resource {
-        None => true,
-        Some(required) => {
-            json.get("resourceType").and_then(|v| v.as_str()) == Some(required.as_str())
-                || json
-                    .get("entry")
-                    .and_then(|e| e.as_array())
-                    .is_some_and(|entries| {
-                        entries.iter().any(|entry| {
-                            entry
-                                .get("resource")
-                                .and_then(|r| r.get("resourceType"))
-                                .and_then(|v| v.as_str())
-                                == Some(required.as_str())
-                        })
-                    })
-        }
-    };
+    let applied = plugins::fhir_targets(json).iter().any(|(target, _)| rule.applies_to(target));
 
     // The values come from the resources the rule actually runs on: in a
     // Bundle those are the entries, not the Bundle itself.
@@ -357,10 +367,7 @@ fn test_rule_within(
         // being stopped, so that its own issues say nothing.
         let mut unlisted: Option<(String, String)> = None;
         for (target, prefix) in plugins::fhir_targets(json) {
-            let wanted = rule.resource.as_deref().map_or(true, |r| {
-                target.get("resourceType").and_then(|v| v.as_str()) == Some(r)
-            });
-            if !wanted {
+            if !rule.applies_to(target) {
                 continue;
             }
             if budget.exhausted() {
@@ -541,6 +548,42 @@ mod tests {
         assert_eq!(saved["fhir_rules"][1]["rule_id"], "r2");
     }
 
+    /// A pack that is not UTF-8 is neither listed nor saved over. Read
+    /// with its characters replaced by U+FFFD, Save wrote the replacement
+    /// back over them, and they were lost for good.
+    #[test]
+    fn a_pack_that_is_not_utf8_is_left_as_it_is() {
+        let dir = std::env::temp_dir().join(format!("bl-rules-latin1-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("user-rules.json");
+        // Latin-1, as an older Windows editor writes it: è, ü and ô are one
+        // byte each, which UTF-8 does not read.
+        let latin1: Vec<u8> = "{\"id\": \"user-fhir-rules\", \"name\": \"My FHIR rules\",\n \"description\": \"R\u{e8}gles\", \"owner\": \"M\u{fc}ller\",\n \"fhir_rules\": [{\"rule_id\": \"r1\", \"expression\": \"true\", \"message\": \"Contr\u{f4}le\"}]}"
+            .chars()
+            .map(|c| u8::try_from(u32::from(c)).unwrap())
+            .collect();
+        fs::write(&path, &latin1).unwrap();
+
+        let listed = read_rules(&path).unwrap_err();
+        assert_eq!((listed.code, listed.params["line"].as_str()), ("not_utf8", "2"), "{listed}");
+        assert!(listed.message.contains("is not UTF-8 text (line 2)"), "{listed}");
+        for stamp in [None, Some(stamp_of(&latin1))] {
+            let saved = write_rules(&path, &[rule()], stamp).unwrap_err();
+            assert_eq!(saved.code, "not_utf8", "{saved}");
+            assert_eq!(fs::read(&path).unwrap(), latin1, "the file was changed");
+        }
+
+        // The same file in UTF-8 is listed and saved, its characters kept.
+        let utf8: String = latin1.iter().map(|&b| char::from(b)).collect();
+        fs::write(&path, &utf8).unwrap();
+        let (rules, stamp) = read_rules(&path).unwrap();
+        assert_eq!(rules.len(), 1);
+        write_rules(&path, &[rule()], Some(stamp)).unwrap();
+        let saved: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        assert_eq!((saved["description"].as_str(), saved["owner"].as_str()), (Some("Règles"), Some("Müller")));
+        fs::remove_dir_all(&dir).ok();
+    }
+
     #[test]
     fn stamps_tell_a_changed_file_apart() {
         assert_eq!(stamp_of(b"{}"), stamp_of(b"{}"));
@@ -653,6 +696,17 @@ mod tests {
         assert_eq!(skipped.selected.len(), 1, "{skipped:?}");
         assert!(skipped.issues[0].path.starts_with("entry[1]"), "{}", skipped.issues[0].path);
         assert!(cut.issues[0].message.contains("too long"), "{}", cut.issues[0].message);
+    }
+
+    /// The Test scopes a rule as validation does: a type in lower case is
+    /// read as the type it names, and another type does not apply.
+    #[test]
+    fn the_test_reads_the_resource_type_as_validation_does() {
+        let patient = serde_json::json!({"resourceType": "Patient", "id": "p"});
+        let lower = test_rule(&FhirRule { resource: Some("patient".into()), ..rule() }, &patient);
+        assert!(lower.applied && !lower.passed, "{lower:?}");
+        let other = test_rule(&FhirRule { resource: Some("Observation".into()), ..rule() }, &patient);
+        assert!(!other.applied && other.passed, "{other:?}");
     }
 
     #[test]

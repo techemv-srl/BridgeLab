@@ -1,12 +1,23 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { ParseResult, TreeNode, FieldContent } from '$lib/types/hl7';
-import { trackMessage } from '$lib/stores/message-gc';
-import type { Reading } from '$lib/hl7/interpretation';
+import type { ParseResult, TreeNode, FieldContent } from '#lib/types/hl7.ts';
+import { trackMessage } from '#lib/stores/message-gc.ts';
+import type { Reading } from '#lib/hl7/interpretation.ts';
 
-/** Parse an HL7 message from raw text content */
-export async function parseMessage(content: string, source?: string): Promise<ParseResult> {
-	const result = await invoke<ParseResult>('parse_message', { content, source: source ?? null });
+/** Parse an HL7 message from raw text content. A text of several
+ *  messages comes with the list of them; `charset` is the one its file was
+ *  decoded with, when known (see decodedAs), which the list compares each
+ *  message's MSH-18 with. A text read one message at a time (the list's
+ *  mode `current`) is parsed at `focusLine` (0-based, the caret's line):
+ *  the result describes that message, and says so in `focus`. */
+export async function parseMessage(content: string, source?: string, charset?: string | null, focusLine?: number): Promise<ParseResult> {
+	const result = await invoke<ParseResult>('parse_message', {
+		content,
+		source: source ?? null,
+		charset: charset ?? null,
+		focusLine: focusLine ?? null,
+	});
 	trackMessage(result.message_id);
+	trackMessage(result.list?.id);
 	return result;
 }
 
@@ -50,6 +61,7 @@ export async function getFieldLength(messageId: string, segmentIdx: number, fiel
 export async function openFile(path: string, allowLarge = false): Promise<ParseResult> {
 	const result = await invoke<ParseResult>('open_file', { path, allowLarge });
 	trackMessage(result.message_id);
+	trackMessage(result.list?.id);
 	return result;
 }
 
@@ -101,6 +113,13 @@ export async function fileStat(path: string): Promise<{ modified_ms: number; siz
  *  a new file the dialog returned and `ext` an export's extension. */
 export async function allowSaveWithExtension(picked: string, ext: string): Promise<string> {
 	return invoke('allow_save_with_extension', { picked, ext });
+}
+
+/** Rejects when something other than a regular file is at `path` (a
+ *  named pipe, a device, a folder): an export the frontend writes is not
+ *  written there. Resolves for a file or a new name. */
+export async function checkExportTarget(path: string): Promise<void> {
+	return invoke('check_export_target', { path });
 }
 
 /** The file `path` names with symlinks and `.`/`..` resolved; null when

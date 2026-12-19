@@ -1,18 +1,18 @@
 <script lang="ts">
-	import { getPreference, setPreference } from '$lib/ipc/database';
-	import { t, subscribeLocale } from '$lib/i18n';
-	import { openExternal } from '$lib/page-guard';
+	import { getPreference, setPreference } from '#lib/ipc/database.ts';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
+	import { openExternal } from '#lib/page-guard.ts';
 	import {
 		fetchLatestRelease, startupCheckDue, shouldNotify, getUpdatePolicy, effectivePreference, needsFirstRunQuestion,
 		PREF_STARTUP_CHECK, PREF_LAST_CHECK, PREF_SKIPPED, type LatestRelease,
-	} from '$lib/updates';
+	} from '#lib/updates.ts';
 
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }
 	function tr(key: string, params?: Record<string, string | number>): string { void localeVersion; return t(key, params); }
 
 	// Once a day, a few seconds after startup, ask GitHub for the latest
-	// release (see $lib/updates). Any failure — offline machine, proxy,
+	// release (see #lib/updates). Any failure — offline machine, proxy,
 	// rate limit — is silent: this banner is the only thing it can show.
 	const STARTUP_DELAY_MS = 8_000;
 

@@ -2,10 +2,10 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import {
 	mllpListenStart, mllpListenStop, mllpListenStatus,
 	type ListenerConfig, type ListenerStatus, type MllpReceivedEvent, type MllpIdleEvent,
-} from '$lib/ipc/communication';
-import { ackFamily } from '$lib/components/communication/comm-helpers';
-import { t } from '$lib/i18n';
-import { ASK_ABOVE_BYTES } from '$lib/large-content';
+} from '#lib/ipc/communication.ts';
+import { ackFamily } from '#lib/components/communication/comm-helpers.ts';
+import { t } from '#lib/i18n/index.ts';
+import { ASK_ABOVE_BYTES } from '#lib/large-content.ts';
 
 /** One row of the listener console: a received message, a listener error,
  *  or an ordinary event (a connection that sent nothing was closed). */

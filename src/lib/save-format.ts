@@ -1,5 +1,6 @@
-import { baseName } from '$lib/paths';
-import { t } from '$lib/i18n';
+import { baseName } from '#lib/paths.ts';
+import { t } from '#lib/i18n/index.ts';
+import { detectFhir, holdsReadableMsh } from '#lib/fhir-detect.ts';
 
 /** The kind of file a tab's text is saved as. */
 export interface SaveFormat {
@@ -17,15 +18,17 @@ const FHIR_XML: SaveFormat = { ext: 'xml', filter: 'FHIR XML' };
 /**
  * What a tab's text is saved as: the format it parsed as (`format`, from
  * the parse result: "HL7v2", "FHIR JSON", "FHIR XML"), or, for text that
- * has not parsed, what it starts with: JSON, XML, or else an HL7 message.
+ * has not parsed, what it is: JSON (as the parsers tell it from an engine
+ * log whose lines start with "[" or "{"), XML (not a log whose lines start
+ * with "<"), or else HL7 v2.
  */
 export function saveFormatOf(format: string | null | undefined, content: string): SaveFormat {
 	if (format?.startsWith('FHIR JSON')) return FHIR_JSON;
 	if (format?.startsWith('FHIR XML')) return FHIR_XML;
 	if (format) return HL7;
-	const head = content.replace(/^﻿/, '').trimStart();
-	if (head.startsWith('{') || head.startsWith('[')) return FHIR_JSON;
-	if (head.startsWith('<')) return FHIR_XML;
+	if (detectFhir(content) === 'json') return FHIR_JSON;
+	const head = content.replace(/^\uFEFF/, '').trimStart();
+	if (head.startsWith('<') && !holdsReadableMsh(head)) return FHIR_XML;
 	return HL7;
 }
 

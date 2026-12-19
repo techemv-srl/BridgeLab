@@ -1,0 +1,13 @@
+# Components of the coded types read into the right elements.
+#
+# A system read from a CWE, CE, CNE or CF reads a component the v2
+# catalogue names a coding system (Name of Coding System, Coding System
+# OID…), and a Coding's version one it names a coding system version. The
+# importer refuses any other and compiles once without this file to list in
+# REPORT.md what the entries here resolve. See messages.toml for the format.
+
+[[patch]]
+map = "datatype:CWE[Identifier]"
+match = { identifier = "CWE.13", attribute = "[3].system" }
+set = { sort = "12", identifier = "CWE.12", name = "Name of Second Alternate Coding System" }
+reason = "The third Identifier's system was read from CWE.13, the second alternate coding system's version; its name is CWE.12, which CWE[CodeableConcept] reads for the third Coding's system as CWE.3 and CWE.6 serve the first two here."

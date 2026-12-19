@@ -1,0 +1,993 @@
+{
+  "resourceType": "Bundle",
+  "id": "c8478559-5a01-8954-aa10-65e6cdc2a02f",
+  "identifier": {
+    "value": "LAB0001"
+  },
+  "type": "message",
+  "timestamp": "2026-09-15T12:05:30+01:00",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:47c81be5-a537-8fa9-91a4-6b347ffe51fc",
+      "resource": {
+        "resourceType": "MessageHeader",
+        "id": "47c81be5-a537-8fa9-91a4-6b347ffe51fc",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0103",
+              "code": "P",
+              "display": "Production"
+            }
+          ]
+        },
+        "eventCoding": {
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0003",
+          "code": "R01",
+          "display": "ORU^R01^ORU_R01"
+        },
+        "destination": [
+          {
+            "name": "HIS",
+            "target": {
+              "reference": "urn:uuid:741f9353-6e58-867b-8db1-1a674d2dab3b"
+            },
+            "_endpoint": {
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                  "valueCode": "unknown"
+                }
+              ]
+            },
+            "receiver": {
+              "reference": "urn:uuid:e3f749ef-f12d-8fe5-9b48-ca153547f10b"
+            }
+          }
+        ],
+        "sender": {
+          "reference": "urn:uuid:49a4ea55-f48d-831a-8509-7f29e48d132e"
+        },
+        "source": {
+          "name": "LIS",
+          "_endpoint": {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                "valueCode": "unknown"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:49a4ea55-f48d-831a-8509-7f29e48d132e",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "49a4ea55-f48d-831a-8509-7f29e48d132e",
+        "identifier": [
+          {
+            "value": "RIVERSIDE_LAB"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:741f9353-6e58-867b-8db1-1a674d2dab3b",
+      "resource": {
+        "resourceType": "Device",
+        "id": "741f9353-6e58-867b-8db1-1a674d2dab3b",
+        "identifier": [
+          {
+            "value": "HIS"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:e3f749ef-f12d-8fe5-9b48-ca153547f10b",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "e3f749ef-f12d-8fe5-9b48-ca153547f10b",
+        "identifier": [
+          {
+            "value": "RIVERSIDE_GH"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:7bf69009-5fc1-8f0b-a535-794d5411440e",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "7bf69009-5fc1-8f0b-a535-794d5411440e",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "LAB0001"
+            }
+          },
+          {
+            "reference": "urn:uuid:47c81be5-a537-8fa9-91a4-6b347ffe51fc"
+          }
+        ],
+        "occurredDateTime": "2026-09-15T12:05:30+01:00",
+        "recorded": "2026-09-15T12:05:30+01:00",
+        "activity": {
+          "coding": [
+            {
+              "display": "message - ORU^R01^ORU_R01"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "author"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:49a4ea55-f48d-831a-8509-7f29e48d132e"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:b8ef7c57-8bab-84ef-88ed-02d0d8edd5a0",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "b8ef7c57-8bab-84ef-88ed-02d0d8edd5a0",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "LAB0001"
+            }
+          }
+        ],
+        "recorded": "2026-12-17T10:00:00+01:00",
+        "policy": [
+          "http://hl7.org/fhir/uv/v2mappings/ImplementationGuide/hl7.fhir.uv.v2mappings|1.0.0"
+        ],
+        "activity": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/uv/v2mappings/CodeSystem/provenance-activity-type-v2-to-fhir",
+              "code": "v2-fhir-transformation"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "assembler"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:ee45bd94-e3f5-8dab-afcf-79720b39d6a2"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:ee45bd94-e3f5-8dab-afcf-79720b39d6a2",
+      "resource": {
+        "resourceType": "Device",
+        "id": "ee45bd94-e3f5-8dab-afcf-79720b39d6a2",
+        "manufacturer": "TECHEMV SRL",
+        "deviceName": [
+          {
+            "name": "BridgeLab",
+            "type": "manufacturer-name"
+          }
+        ],
+        "version": [
+          {
+            "value": "2.2.0"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:d11d97d5-e1ee-8d2f-b43b-9099bd9ba2f5",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "d11d97d5-e1ee-8d2f-b43b-9099bd9ba2f5",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "MR",
+                  "display": "Medical record number"
+                }
+              ]
+            },
+            "value": "MRN100245",
+            "assigner": {
+              "reference": "urn:uuid:d2182da3-bfb7-82c1-9bb2-cfa3d23055d9"
+            }
+          }
+        ],
+        "name": [
+          {
+            "family": "Bianchi",
+            "given": [
+              "Laura",
+              "Maria"
+            ]
+          }
+        ],
+        "gender": "female",
+        "birthDate": "1974-03-22"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:d2182da3-bfb7-82c1-9bb2-cfa3d23055d9",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "d2182da3-bfb7-82c1-9bb2-cfa3d23055d9",
+        "identifier": [
+          {
+            "value": "RGH"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:16fb709d-304d-896c-9aeb-d6c20571cd5d",
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "16fb709d-304d-896c-9aeb-d6c20571cd5d",
+        "status": "in-progress",
+        "class": {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+          "code": "IMP",
+          "display": "inpatient encounter"
+        },
+        "subject": {
+          "reference": "urn:uuid:d11d97d5-e1ee-8d2f-b43b-9099bd9ba2f5"
+        },
+        "location": [
+          {
+            "location": {
+              "reference": "urn:uuid:c6f5cae5-2c89-8df9-84fa-63bdc5ee9d2b"
+            },
+            "status": "active"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:339c134b-8275-8cc7-91c2-e9d5d3abe7d7",
+      "resource": {
+        "resourceType": "Location",
+        "id": "339c134b-8275-8cc7-91c2-e9d5d3abe7d7",
+        "identifier": [
+          {
+            "value": "CARD"
+          }
+        ],
+        "mode": "instance",
+        "partOf": {
+          "reference": "urn:uuid:ffb9cfa5-eecd-8647-ac97-97884399aa41"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:ffb9cfa5-eecd-8647-ac97-97884399aa41",
+      "resource": {
+        "resourceType": "Location",
+        "id": "ffb9cfa5-eecd-8647-ac97-97884399aa41",
+        "identifier": [
+          {
+            "value": "RIVERSIDE_GH"
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "si"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:cdfc6b25-8035-8351-94ce-352e50b1a0b4",
+      "resource": {
+        "resourceType": "Location",
+        "id": "cdfc6b25-8035-8351-94ce-352e50b1a0b4",
+        "identifier": [
+          {
+            "value": "204"
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "ro"
+            }
+          ]
+        },
+        "partOf": {
+          "reference": "urn:uuid:339c134b-8275-8cc7-91c2-e9d5d3abe7d7"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:c6f5cae5-2c89-8df9-84fa-63bdc5ee9d2b",
+      "resource": {
+        "resourceType": "Location",
+        "id": "c6f5cae5-2c89-8df9-84fa-63bdc5ee9d2b",
+        "identifier": [
+          {
+            "value": "B"
+          }
+        ],
+        "mode": "instance",
+        "physicalType": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type",
+              "code": "bd"
+            }
+          ]
+        },
+        "partOf": {
+          "reference": "urn:uuid:cdfc6b25-8035-8351-94ce-352e50b1a0b4"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:d0654c28-7c52-8d8f-b6de-46e5c0e90e0a",
+      "resource": {
+        "resourceType": "DiagnosticReport",
+        "id": "d0654c28-7c52-8d8f-b6de-46e5c0e90e0a",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "PLAC"
+                }
+              ]
+            },
+            "value": "ORD7781"
+          },
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "FILL"
+                }
+              ]
+            },
+            "value": "FIL5521"
+          }
+        ],
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "58410-2",
+              "display": "CBC panel - Blood by Automated count"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:d11d97d5-e1ee-8d2f-b43b-9099bd9ba2f5"
+        },
+        "encounter": {
+          "reference": "urn:uuid:16fb709d-304d-896c-9aeb-d6c20571cd5d"
+        },
+        "effectiveDateTime": "2026-09-15T09:30:00+01:00",
+        "issued": "2026-09-15T12:05:00+01:00",
+        "specimen": [
+          {
+            "reference": "urn:uuid:2ae0b43b-52d1-8bc9-9b73-40f1672c3bb0"
+          }
+        ],
+        "result": [
+          {
+            "reference": "urn:uuid:ba819dea-2a4b-8a21-b01e-d19ed1662f03"
+          },
+          {
+            "reference": "urn:uuid:5525cbe7-febc-8c61-9113-d5b10bb434e7"
+          },
+          {
+            "reference": "urn:uuid:28b0f918-144f-8d95-8db5-dc03dc94aeec"
+          },
+          {
+            "reference": "urn:uuid:0399c147-c271-8717-9f86-fd400eaebce1"
+          },
+          {
+            "reference": "urn:uuid:5bf7edfe-1008-8c3b-973a-828498a10f56"
+          },
+          {
+            "reference": "urn:uuid:e486ed4c-9a35-88fc-9b1a-1ec759e21b0f"
+          },
+          {
+            "reference": "urn:uuid:60d4bff7-8e3f-86bd-8c44-5cfe7fccc8ba"
+          },
+          {
+            "reference": "urn:uuid:74684684-fa79-83e4-b459-ab7c07439244"
+          },
+          {
+            "reference": "urn:uuid:633cbebe-56a0-8acb-a45e-1d3823b0d4e9"
+          },
+          {
+            "reference": "urn:uuid:3ef65baa-cffc-884f-b798-c7ee9c938c05"
+          },
+          {
+            "reference": "urn:uuid:4ed097f5-7240-8376-b401-4ca02f569d6e"
+          },
+          {
+            "reference": "urn:uuid:d35570d4-c3b2-863d-8e55-771e6dff1bcd"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:2ae0b43b-52d1-8bc9-9b73-40f1672c3bb0",
+      "resource": {
+        "resourceType": "Specimen",
+        "id": "2ae0b43b-52d1-8bc9-9b73-40f1672c3bb0",
+        "subject": {
+          "reference": "urn:uuid:d11d97d5-e1ee-8d2f-b43b-9099bd9ba2f5"
+        },
+        "collection": {
+          "collectedDateTime": "2026-09-15T09:30:00+01:00"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:ba819dea-2a4b-8a21-b01e-d19ed1662f03",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "ba819dea-2a4b-8a21-b01e-d19ed1662f03",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "6690-2",
+              "display": "Leukocytes [#/volume] in Blood"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:d11d97d5-e1ee-8d2f-b43b-9099bd9ba2f5"
+        },
+        "encounter": {
+          "reference": "urn:uuid:16fb709d-304d-896c-9aeb-d6c20571cd5d"
+        },
+        "effectiveDateTime": "2026-09-15T11:50:00+01:00",
+        "valueQuantity": {
+          "value": 7.8,
+          "unit": "10*3/uL"
+        },
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "N",
+                "display": "Normal"
+              }
+            ]
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "4.0-10.5"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:5525cbe7-febc-8c61-9113-d5b10bb434e7",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "5525cbe7-febc-8c61-9113-d5b10bb434e7",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "789-8",
+              "display": "Erythrocytes [#/volume] in Blood"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:d11d97d5-e1ee-8d2f-b43b-9099bd9ba2f5"
+        },
+        "encounter": {
+          "reference": "urn:uuid:16fb709d-304d-896c-9aeb-d6c20571cd5d"
+        },
+        "effectiveDateTime": "2026-09-15T11:50:00+01:00",
+        "valueQuantity": {
+          "value": 4.10,
+          "unit": "10*6/uL"
+        },
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "L",
+                "display": "Low"
+              }
+            ]
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "4.20-5.40"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:28b0f918-144f-8d95-8db5-dc03dc94aeec",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "28b0f918-144f-8d95-8db5-dc03dc94aeec",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "718-7",
+              "display": "Hemoglobin [Mass/volume] in Blood"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:d11d97d5-e1ee-8d2f-b43b-9099bd9ba2f5"
+        },
+        "encounter": {
+          "reference": "urn:uuid:16fb709d-304d-896c-9aeb-d6c20571cd5d"
+        },
+        "effectiveDateTime": "2026-09-15T11:50:00+01:00",
+        "valueQuantity": {
+          "value": 11.9,
+          "unit": "g/dL"
+        },
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "L",
+                "display": "Low"
+              }
+            ]
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "12.0-16.0"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:0399c147-c271-8717-9f86-fd400eaebce1",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "0399c147-c271-8717-9f86-fd400eaebce1",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "4544-3",
+              "display": "Hematocrit [Volume Fraction] of Blood"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:d11d97d5-e1ee-8d2f-b43b-9099bd9ba2f5"
+        },
+        "encounter": {
+          "reference": "urn:uuid:16fb709d-304d-896c-9aeb-d6c20571cd5d"
+        },
+        "effectiveDateTime": "2026-09-15T11:50:00+01:00",
+        "valueQuantity": {
+          "value": 36.1,
+          "unit": "%"
+        },
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "N",
+                "display": "Normal"
+              }
+            ]
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "36.0-46.0"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:5bf7edfe-1008-8c3b-973a-828498a10f56",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "5bf7edfe-1008-8c3b-973a-828498a10f56",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "787-2",
+              "display": "MCV [Entitic volume]"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:d11d97d5-e1ee-8d2f-b43b-9099bd9ba2f5"
+        },
+        "encounter": {
+          "reference": "urn:uuid:16fb709d-304d-896c-9aeb-d6c20571cd5d"
+        },
+        "effectiveDateTime": "2026-09-15T11:50:00+01:00",
+        "valueQuantity": {
+          "value": 88,
+          "unit": "fL"
+        },
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "N",
+                "display": "Normal"
+              }
+            ]
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "80-100"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:e486ed4c-9a35-88fc-9b1a-1ec759e21b0f",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "e486ed4c-9a35-88fc-9b1a-1ec759e21b0f",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "785-6",
+              "display": "MCH [Entitic mass]"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:d11d97d5-e1ee-8d2f-b43b-9099bd9ba2f5"
+        },
+        "encounter": {
+          "reference": "urn:uuid:16fb709d-304d-896c-9aeb-d6c20571cd5d"
+        },
+        "effectiveDateTime": "2026-09-15T11:50:00+01:00",
+        "valueQuantity": {
+          "value": 29.0,
+          "unit": "pg"
+        },
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "N",
+                "display": "Normal"
+              }
+            ]
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "27.0-33.0"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:60d4bff7-8e3f-86bd-8c44-5cfe7fccc8ba",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "60d4bff7-8e3f-86bd-8c44-5cfe7fccc8ba",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "786-4",
+              "display": "MCHC [Mass/volume]"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:d11d97d5-e1ee-8d2f-b43b-9099bd9ba2f5"
+        },
+        "encounter": {
+          "reference": "urn:uuid:16fb709d-304d-896c-9aeb-d6c20571cd5d"
+        },
+        "effectiveDateTime": "2026-09-15T11:50:00+01:00",
+        "valueQuantity": {
+          "value": 33.0,
+          "unit": "g/dL"
+        },
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "N",
+                "display": "Normal"
+              }
+            ]
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "32.0-36.0"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:74684684-fa79-83e4-b459-ab7c07439244",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "74684684-fa79-83e4-b459-ab7c07439244",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "788-0",
+              "display": "Erythrocyte distribution width [Ratio]"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:d11d97d5-e1ee-8d2f-b43b-9099bd9ba2f5"
+        },
+        "encounter": {
+          "reference": "urn:uuid:16fb709d-304d-896c-9aeb-d6c20571cd5d"
+        },
+        "effectiveDateTime": "2026-09-15T11:50:00+01:00",
+        "valueQuantity": {
+          "value": 14.8,
+          "unit": "%"
+        },
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "H",
+                "display": "High"
+              }
+            ]
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "11.5-14.5"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:633cbebe-56a0-8acb-a45e-1d3823b0d4e9",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "633cbebe-56a0-8acb-a45e-1d3823b0d4e9",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "777-3",
+              "display": "Platelets [#/volume] in Blood"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:d11d97d5-e1ee-8d2f-b43b-9099bd9ba2f5"
+        },
+        "encounter": {
+          "reference": "urn:uuid:16fb709d-304d-896c-9aeb-d6c20571cd5d"
+        },
+        "effectiveDateTime": "2026-09-15T11:50:00+01:00",
+        "valueQuantity": {
+          "value": 245,
+          "unit": "10*3/uL"
+        },
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "N",
+                "display": "Normal"
+              }
+            ]
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "150-400"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:3ef65baa-cffc-884f-b798-c7ee9c938c05",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "3ef65baa-cffc-884f-b798-c7ee9c938c05",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "770-8",
+              "display": "Neutrophils/100 leukocytes in Blood"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:d11d97d5-e1ee-8d2f-b43b-9099bd9ba2f5"
+        },
+        "encounter": {
+          "reference": "urn:uuid:16fb709d-304d-896c-9aeb-d6c20571cd5d"
+        },
+        "effectiveDateTime": "2026-09-15T11:50:00+01:00",
+        "valueQuantity": {
+          "value": 62,
+          "unit": "%"
+        },
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "N",
+                "display": "Normal"
+              }
+            ]
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "40-75"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:4ed097f5-7240-8376-b401-4ca02f569d6e",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "4ed097f5-7240-8376-b401-4ca02f569d6e",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "736-9",
+              "display": "Lymphocytes/100 leukocytes in Blood"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:d11d97d5-e1ee-8d2f-b43b-9099bd9ba2f5"
+        },
+        "encounter": {
+          "reference": "urn:uuid:16fb709d-304d-896c-9aeb-d6c20571cd5d"
+        },
+        "effectiveDateTime": "2026-09-15T11:50:00+01:00",
+        "valueQuantity": {
+          "value": 28,
+          "unit": "%"
+        },
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "N",
+                "display": "Normal"
+              }
+            ]
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "20-45"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:d35570d4-c3b2-863d-8e55-771e6dff1bcd",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "d35570d4-c3b2-863d-8e55-771e6dff1bcd",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "5905-5",
+              "display": "Monocytes/100 leukocytes in Blood"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:d11d97d5-e1ee-8d2f-b43b-9099bd9ba2f5"
+        },
+        "encounter": {
+          "reference": "urn:uuid:16fb709d-304d-896c-9aeb-d6c20571cd5d"
+        },
+        "effectiveDateTime": "2026-09-15T11:50:00+01:00",
+        "valueQuantity": {
+          "value": 7,
+          "unit": "%"
+        },
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "N",
+                "display": "Normal"
+              }
+            ]
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "2-10"
+          }
+        ]
+      }
+    }
+  ]
+}

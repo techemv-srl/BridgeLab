@@ -906,6 +906,11 @@ mod tests {
                 "MSH|^~\\&|Recv||Send||20230101||ACK|ACK001|P|2.5\rMSA|AA",
                 Some(ReplyProblem::Unmatched { sent: "MSG001".into() }),
             ),
+            // Cyrillic letters that only look like AA: no code of table 0008.
+            (
+                "MSH|^~\\&|Recv||Send||20230101||ACK|ACK001|P|2.5\rMSA|\u{410}\u{410}|MSG001",
+                Some(ReplyProblem::NotAnAckCode { code: r"\u{410}\u{410}".into() }),
+            ),
         ] {
             let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
             let port = listener.local_addr().unwrap().port();

@@ -1,0 +1,452 @@
+{
+  "resourceType": "Bundle",
+  "id": "90a9b54c-65d9-87d1-b0fb-5f268ef40763",
+  "identifier": {
+    "value": "LAB0301"
+  },
+  "type": "message",
+  "timestamp": "2026-09-18T10:00:00+02:00",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:382ba6ed-5fb7-8b7a-ae08-c74427bbd855",
+      "resource": {
+        "resourceType": "MessageHeader",
+        "id": "382ba6ed-5fb7-8b7a-ae08-c74427bbd855",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v2-0103",
+              "code": "P",
+              "display": "Production"
+            }
+          ]
+        },
+        "eventCoding": {
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0003",
+          "code": "R01",
+          "display": "ORU^R01^ORU_R01"
+        },
+        "destination": [
+          {
+            "name": "HIS",
+            "target": {
+              "reference": "urn:uuid:d587906b-26a4-8959-a941-4c56788f93a1"
+            },
+            "_endpoint": {
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                  "valueCode": "unknown"
+                }
+              ]
+            },
+            "receiver": {
+              "reference": "urn:uuid:c5036a76-859e-8d28-91a2-7d5620d2d5d7"
+            }
+          }
+        ],
+        "sender": {
+          "reference": "urn:uuid:a3035fd2-0cab-8541-becd-aa0357e5dbc1"
+        },
+        "source": {
+          "name": "LIS",
+          "_endpoint": {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                "valueCode": "unknown"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:a3035fd2-0cab-8541-becd-aa0357e5dbc1",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "a3035fd2-0cab-8541-becd-aa0357e5dbc1",
+        "identifier": [
+          {
+            "value": "RIVERSIDE_LAB"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:d587906b-26a4-8959-a941-4c56788f93a1",
+      "resource": {
+        "resourceType": "Device",
+        "id": "d587906b-26a4-8959-a941-4c56788f93a1",
+        "identifier": [
+          {
+            "value": "HIS"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:c5036a76-859e-8d28-91a2-7d5620d2d5d7",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "c5036a76-859e-8d28-91a2-7d5620d2d5d7",
+        "identifier": [
+          {
+            "value": "RIVERSIDE_GH"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:58809ac4-b197-8e16-863c-ff61d2cdafdf",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "58809ac4-b197-8e16-863c-ff61d2cdafdf",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "LAB0301"
+            }
+          },
+          {
+            "reference": "urn:uuid:382ba6ed-5fb7-8b7a-ae08-c74427bbd855"
+          }
+        ],
+        "occurredDateTime": "2026-09-18T10:00:00+02:00",
+        "recorded": "2026-09-18T10:00:00+02:00",
+        "activity": {
+          "coding": [
+            {
+              "display": "message - ORU^R01^ORU_R01"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "author"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:a3035fd2-0cab-8541-becd-aa0357e5dbc1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:e348594b-5fbd-87dc-a526-9c946a152bcf",
+      "resource": {
+        "resourceType": "Provenance",
+        "id": "e348594b-5fbd-87dc-a526-9c946a152bcf",
+        "target": [
+          {
+            "type": "Bundle",
+            "identifier": {
+              "value": "LAB0301"
+            }
+          }
+        ],
+        "recorded": "2026-12-17T10:00:00+01:00",
+        "policy": [
+          "http://hl7.org/fhir/uv/v2mappings/ImplementationGuide/hl7.fhir.uv.v2mappings|1.0.0"
+        ],
+        "activity": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/uv/v2mappings/CodeSystem/provenance-activity-type-v2-to-fhir",
+              "code": "v2-fhir-transformation"
+            }
+          ]
+        },
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "assembler"
+                }
+              ]
+            },
+            "who": {
+              "reference": "urn:uuid:57e0e6b2-14ef-80b3-92f7-c0d6079cb6cc"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:57e0e6b2-14ef-80b3-92f7-c0d6079cb6cc",
+      "resource": {
+        "resourceType": "Device",
+        "id": "57e0e6b2-14ef-80b3-92f7-c0d6079cb6cc",
+        "manufacturer": "TECHEMV SRL",
+        "deviceName": [
+          {
+            "name": "BridgeLab",
+            "type": "manufacturer-name"
+          }
+        ],
+        "version": [
+          {
+            "value": "2.2.0"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:f5232ee7-3269-808f-b4a7-54f5ff9c11c3",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "f5232ee7-3269-808f-b4a7-54f5ff9c11c3",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "MR",
+                  "display": "Medical record number"
+                }
+              ]
+            },
+            "value": "MRN100245",
+            "assigner": {
+              "reference": "urn:uuid:0c24ecc6-17b0-8806-a0a1-d90421f130d5"
+            }
+          }
+        ],
+        "name": [
+          {
+            "family": "Bianchi",
+            "given": [
+              "Laura",
+              "Maria"
+            ]
+          }
+        ],
+        "gender": "female",
+        "birthDate": "1974-03-22"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:0c24ecc6-17b0-8806-a0a1-d90421f130d5",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "0c24ecc6-17b0-8806-a0a1-d90421f130d5",
+        "identifier": [
+          {
+            "value": "RGH"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:206ae649-6c51-818e-a81f-acc8ccf8d629",
+      "resource": {
+        "resourceType": "DiagnosticReport",
+        "id": "206ae649-6c51-818e-a81f-acc8ccf8d629",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "PLAC"
+                }
+              ]
+            },
+            "value": "ORD9101"
+          },
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "FILL"
+                }
+              ]
+            },
+            "value": "FIL9101"
+          }
+        ],
+        "basedOn": [
+          {
+            "reference": "urn:uuid:1392dbb2-abd3-806c-bf95-161bb993291d"
+          }
+        ],
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "2951-2",
+              "display": "Sodium [Moles/volume] in Serum or Plasma"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:f5232ee7-3269-808f-b4a7-54f5ff9c11c3"
+        },
+        "effectiveDateTime": "2026-09-18T07:10:00+02:00",
+        "issued": "2026-09-18T09:55:00+02:00",
+        "specimen": [
+          {
+            "reference": "urn:uuid:7d3c4326-4415-872b-a7d4-99f850ef4048"
+          }
+        ],
+        "result": [
+          {
+            "reference": "urn:uuid:8e5bd181-b465-8ddc-9777-3566e8cb56b6"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:1392dbb2-abd3-806c-bf95-161bb993291d",
+      "resource": {
+        "resourceType": "ServiceRequest",
+        "id": "1392dbb2-abd3-806c-bf95-161bb993291d",
+        "extension": [
+          {
+            "extension": [
+              {
+                "url": "value",
+                "valueCodeableConcept": {
+                  "coding": [
+                    {
+                      "system": "http://terminology.hl7.org/CodeSystem/v2-0119",
+                      "code": "RE"
+                    }
+                  ]
+                }
+              }
+            ],
+            "url": "http://hl7.org/fhir/StructureDefinition/businessEvent"
+          },
+          {
+            "extension": [
+              {
+                "url": "date",
+                "valueDateTime": "2026-09-18T07:00:00+02:00"
+              }
+            ],
+            "url": "http://hl7.org/fhir/StructureDefinition/businessEvent"
+          }
+        ],
+        "status": "completed",
+        "intent": "order",
+        "priority": "routine",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "2951-2",
+              "display": "Sodium [Moles/volume] in Serum or Plasma"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:f5232ee7-3269-808f-b4a7-54f5ff9c11c3"
+        },
+        "requester": {
+          "reference": "urn:uuid:084cfe20-823e-8a88-a6b9-f0c6485c58f2"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:084cfe20-823e-8a88-a6b9-f0c6485c58f2",
+      "resource": {
+        "resourceType": "PractitionerRole",
+        "id": "084cfe20-823e-8a88-a6b9-f0c6485c58f2",
+        "practitioner": {
+          "reference": "urn:uuid:be99d863-69dc-80c8-ada2-b7fe3afd47eb"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:be99d863-69dc-80c8-ada2-b7fe3afd47eb",
+      "resource": {
+        "resourceType": "Practitioner",
+        "id": "be99d863-69dc-80c8-ada2-b7fe3afd47eb",
+        "identifier": [
+          {
+            "value": "DOC4410"
+          }
+        ],
+        "name": [
+          {
+            "family": "Verdi",
+            "given": [
+              "Marco"
+            ],
+            "prefix": [
+              "Dr."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:7d3c4326-4415-872b-a7d4-99f850ef4048",
+      "resource": {
+        "resourceType": "Specimen",
+        "id": "7d3c4326-4415-872b-a7d4-99f850ef4048",
+        "subject": {
+          "reference": "urn:uuid:f5232ee7-3269-808f-b4a7-54f5ff9c11c3"
+        },
+        "collection": {
+          "collectedDateTime": "2026-09-18T07:10:00+02:00"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:8e5bd181-b465-8ddc-9777-3566e8cb56b6",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "8e5bd181-b465-8ddc-9777-3566e8cb56b6",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "2951-2",
+              "display": "Sodium [Moles/volume] in Serum or Plasma"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:f5232ee7-3269-808f-b4a7-54f5ff9c11c3"
+        },
+        "valueQuantity": {
+          "value": 141,
+          "unit": "mmol/L",
+          "system": "http://unitsofmeasure.org",
+          "code": "mmol/L"
+        },
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "N",
+                "display": "Normal"
+              }
+            ]
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "136-145"
+          }
+        ]
+      }
+    }
+  ]
+}

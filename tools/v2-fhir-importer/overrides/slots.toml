@@ -1,0 +1,117 @@
+# Distinct [n] instances for rows that fill independent elements.
+#
+# In a map, rows naming the same [n] fill the same instance. The guide
+# sometimes gives two unrelated extensions (or names) the same number;
+# whenever both apply, one would overwrite the other's URL or value. The
+# importer refuses to ship such a collision, and compiles once without this
+# file to list in REPORT.md the collisions these entries resolve. Each entry
+# moves the rows of one source to the first free instance, leaving the
+# others as the guide numbers them.
+
+# --- OBX[Observation]: OBX-5 (attachment) [1], OBX-10 [2], OBX-19, OBX-30 ---
+
+[[patch]]
+map = "segment:OBX[Observation]"
+match = { identifier = "OBX-19", attribute = "extension[2].url" }
+set = { attribute = "extension[3].url" }
+reason = "OBX-19 (analysis date-time) shares extension[2] with OBX-10 (nature of abnormal test) and OBX-30; its own instance is [3]."
+
+[[patch]]
+map = "segment:OBX[Observation]"
+match = { identifier = "OBX-19", attribute = "extension[2].valueDateTime" }
+set = { attribute = "extension[3].valueDateTime" }
+reason = "OBX-19's value, with its URL in extension[3]."
+
+[[patch]]
+map = "segment:OBX[Observation]"
+match = { identifier = "OBX-30", attribute = "extension[2].url" }
+set = { attribute = "extension[4].url" }
+reason = "OBX-30 (observation sub-type) shares extension[2] with OBX-10 and OBX-19; its own instance is [4]."
+
+[[patch]]
+map = "segment:OBX[Observation]"
+match = { identifier = "OBX-30", attribute = "extension[2].valueCodeableConcept.coding.code" }
+set = { attribute = "extension[4].valueCodeableConcept.coding.code" }
+reason = "OBX-30's value, with its URL in extension[4]."
+
+[[patch]]
+map = "segment:OBX[Observation]"
+match = { identifier = "OBX-30", attribute = "extension[2].valueCodeableConcept.coding.system" }
+set = { attribute = "extension[4].valueCodeableConcept.coding.system" }
+reason = "OBX-30's value, with its URL in extension[4]."
+
+# --- OBX[Observation-Component]: OBX-19 [1], OBX-10 [2], OBX-30 ----------------
+
+[[patch]]
+map = "segment:OBX[Observation-Component]"
+match = { identifier = "OBX-30", attribute = "extension[2].url" }
+set = { attribute = "extension[3].url" }
+reason = "OBX-30 (observation sub-type) shares extension[2] with OBX-10 (nature of abnormal test); its own instance is [3]."
+
+[[patch]]
+map = "segment:OBX[Observation-Component]"
+match = { identifier = "OBX-30", attribute = "extension[2].valueCodeableConcept.coding.code" }
+set = { attribute = "extension[3].valueCodeableConcept.coding.code" }
+reason = "OBX-30's value, with its URL in extension[3]."
+
+[[patch]]
+map = "segment:OBX[Observation-Component]"
+match = { identifier = "OBX-30", attribute = "extension[2].valueCodeableConcept.coding.system" }
+set = { attribute = "extension[3].valueCodeableConcept.coding.system" }
+reason = "OBX-30's value, with its URL in extension[3]."
+
+# --- DG1[Encounter]: the Condition's DG1-19 [1], DG1-22 -----------------------
+
+[[patch]]
+map = "segment:DG1[Encounter]"
+match = { identifier = "DG1-22", attribute = "diagnosis.condition(Condition.extension[1].url)" }
+set = { attribute = "diagnosis.condition(Condition.extension[2].url)" }
+reason = "DG1-22 (parent diagnosis, condition-dueTo) shares the Condition's extension[1] with DG1-19 (condition-assertedDate); its own instance is [2]."
+
+[[patch]]
+map = "segment:DG1[Encounter]"
+match = { identifier = "DG1-22", attribute = "diagnosis.condition(Condition.extension[1].valueReference(Condition))" }
+set = { attribute = "diagnosis.condition(Condition.extension[2].valueReference(Condition))" }
+reason = "DG1-22's value, with its URL in extension[2]."
+
+# --- ORC[ServiceRequest]: ORC-1 [1], ORC-9 [2], ORC-14 [3], ORC-16 -------------
+
+[[patch]]
+map = "segment:ORC[ServiceRequest]"
+match = { identifier = "ORC-16", attribute = "extension[3].url" }
+set = { attribute = "extension[4].url" }
+reason = "ORC-16 (status reason) shares extension[3] with ORC-14 (callback phone number); its own instance is [4]."
+
+[[patch]]
+map = "segment:ORC[ServiceRequest]"
+match = { identifier = "ORC-16", attribute = "extension[3].valueCodeableConcept" }
+set = { attribute = "extension[4].valueCodeableConcept" }
+reason = "ORC-16's value, with its URL in extension[4]."
+
+# --- PV2[Encounter]: PV2-8 [1], PV2-9 [2], PV2-38 -------------------------------
+
+[[patch]]
+map = "segment:PV2[Encounter]"
+match = { identifier = "PV2-38", attribute = "extension[1].url" }
+set = { attribute = "extension[3].url" }
+reason = "PV2-38 (mode of arrival) shares extension[1] with PV2-8 (planned start date); its own instance is [3]."
+
+[[patch]]
+map = "segment:PV2[Encounter]"
+match = { identifier = "PV2-38", attribute = "extension[1].valueCoding" }
+set = { attribute = "extension[3].valueCoding" }
+reason = "PV2-38's value, with its URL in extension[3]."
+
+# --- FN[HumanName]: family extensions FN.2 [1], FN.3 [2], FN.4 [3], FN.5 --------
+
+[[patch]]
+map = "datatype:FN[HumanName]"
+match = { identifier = "FN.5", attribute = "family.extension[3].url" }
+set = { attribute = "family.extension[4].url" }
+reason = "FN.5 (surname from partner, humanname-partner-name) shares family's extension[3] with FN.4 (partner prefix); its own instance is [4]."
+
+[[patch]]
+map = "datatype:FN[HumanName]"
+match = { identifier = "FN.5", attribute = "family.extension[3].valueString" }
+set = { attribute = "family.extension[4].valueString" }
+reason = "FN.5's value, with its URL in family.extension[4]."

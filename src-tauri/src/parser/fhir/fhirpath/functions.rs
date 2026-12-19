@@ -4,8 +4,12 @@
 //! subsetting, combining, conversion, string manipulation, math, tree
 //! navigation, utilities, and the FHIR-specific extensions.
 
+use std::cmp::Ordering;
+use std::collections::HashMap;
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
+
 use chrono::{Local, Utc};
-use regex::Regex;
+use regex::{Regex, RegexBuilder};
 use serde_json::{Map, Number, Value};
 
 use super::ast::Expr;
@@ -13,7 +17,7 @@ use super::eval::{
     approx_size, approx_size_of, as_condition, as_tri, children_of, contains, dedup, descendants_of,
     eval, eval_per_item, singleton, string_of, Env,
 };
-use super::types;
+use super::types::{self, Exact, LongDecimal};
 
 pub fn call(
     name: &str,
@@ -309,10 +313,10 @@ fn call_other(
         }
 
         // ---- math ------------------------------------------------------
-        "abs" => math1(name, args, focus, f64::abs),
-        "ceiling" => math_int(name, args, focus, f64::ceil),
-        "floor" => math_int(name, args, focus, f64::floor),
-        "truncate" => math_int(name, args, focus, f64::trunc),
+        "abs" => abs(name, args, focus),
+        "ceiling" => math_int(name, args, focus, Whole::Ceiling),
+        "floor" => math_int(name, args, focus, Whole::Floor),
+        "truncate" => math_int(name, args, focus, Whole::Truncate),
         "sqrt" => math_checked(name, args, focus, |x| (x >= 0.0).then(|| x.sqrt())),
         "exp" => math1(name, args, focus, f64::exp),
         "ln" => math_checked(name, args, focus, |x| (x > 0.0).then(|| x.ln())),
@@ -325,16 +329,10 @@ fn call_other(
                     .unwrap_or(0),
                 _ => return Err(arity(name, "0 or 1", args.len())),
             };
-            let Some(x) = opt_number(focus)? else {
+            if opt_number(focus)?.is_none() {
                 return Ok(vec![]);
-            };
-            let f = 10f64.powi(places as i32);
-            let r = (x * f).round() / f;
-            Ok(vec![if places <= 0 && r.fract() == 0.0 {
-                Value::from(r as i64)
-            } else {
-                Value::from(r)
-            }])
+            }
+            Ok(round(&focus[0], places).into_iter().collect())
         }
         "log" => {
             let base = number_arg(name, args, focus, env)?;
@@ -518,10 +516,20 @@ fn call_other(
             }
             // The digits after the point a decimal was written with,
             // trailing zeros included (`1.58700`: 5), whether it is a literal
-            // or a value read from the resource.
+            // or a value read from the resource. Empty when the count is
+            // more than an Integer holds (`1.5e-99999999999`).
+            //
+            // A value the resource writes with an exponent counts the digits
+            // after the point of the value written out in plain notation, as
+            // toString() writes it: `1.5E-3` (0.0015) gives 4 and `9.5e2`
+            // (950) gives 0, a precision being no less than 0 although the
+            // last digit written is the tens (its boundaries go by the tens).
+            // The specification does not cover an exponent: a FHIRPath
+            // literal cannot have one.
             match v {
                 Value::Number(n) if !(n.is_i64() || n.is_u64()) => {
-                    Ok(vec![Value::from(types::written_scale(n).max(0) as i64)])
+                    let digits = types::written_scale(n).max(0);
+                    Ok(i32::try_from(digits).ok().map(Value::from).into_iter().collect())
                 }
                 _ => Ok(vec![]),
             }
@@ -659,79 +667,15 @@ fn boundary(v: &Value, high: bool, precision: Option<i64>) -> Option<Value> {
     if let Some(obj) = v.as_object() {
         let exact = Exact::of_number(obj.get("value")?.as_number()?)?;
         let mut q = obj.clone();
-        q.insert("value".into(), exact.boundary(precision, high)?.to_value());
+        q.insert("value".into(), exact.boundary(precision, high)?.to_value()?);
         return Some(Value::Object(q));
     }
-    Some(Exact::of_number(v.as_number()?)?.boundary(precision, high)?.to_value())
+    Exact::of_number(v.as_number()?)?.boundary(precision, high)?.to_value()
 }
 
 /// Most digits after the point a boundary can ask for; beyond it the result
 /// is empty, as the specification allows.
 const MAX_DECIMAL_PRECISION: u32 = 28;
-
-/// A decimal held exactly, as `mantissa / 10^scale`, for the arithmetic the
-/// boundary functions need without a double's rounding. `scale` is below
-/// zero for a number whose last digit sits left of the point (`9.5e2` is
-/// 95 at scale -1).
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Exact {
-    mantissa: i128,
-    scale: i32,
-}
-
-impl Exact {
-    /// A JSON number, digit for digit as it was written: `6.30` is 630 at
-    /// scale 2 and `1.5e-3` is 15 at scale 4. Nothing goes through a
-    /// double, so a value with more digits than one holds stays exact.
-    fn of_number(n: &Number) -> Option<Exact> {
-        let text = n.to_string();
-        let mantissa_text = text.split(['e', 'E']).next().unwrap_or("");
-        let (negative, digits) = match mantissa_text.strip_prefix('-') {
-            Some(d) => (true, d),
-            None => (false, mantissa_text),
-        };
-        let (int, frac) = digits.split_once('.').unwrap_or((digits, ""));
-        let mut mantissa: i128 = 0;
-        for c in int.chars().chain(frac.chars()) {
-            mantissa = mantissa.checked_mul(10)?.checked_add(c.to_digit(10)? as i128)?;
-        }
-        Some(Exact { mantissa: if negative { -mantissa } else { mantissa }, scale: types::written_scale(n) })
-    }
-
-    /// Half a unit of the last digit below (`high` false) or above the
-    /// value, to `precision` digits after the point. Cutting to fewer
-    /// digits than that carries rounds away from zero on the side the
-    /// boundary points to (a negative low, a positive high) and towards
-    /// zero on the other, as the HL7 test suite expects.
-    fn boundary(self, precision: u32, high: bool) -> Option<Exact> {
-        let scale = self.scale.checked_add(1)?;
-        let precision = i32::try_from(precision).ok()?;
-        let v = self.mantissa.checked_mul(10)?.checked_add(if high { 5 } else { -5 })?;
-        if precision >= scale {
-            let up = u32::try_from(precision.checked_sub(scale)?).ok()?;
-            let mantissa = v.checked_mul(10i128.checked_pow(up)?)?;
-            return Some(Exact { mantissa, scale: precision });
-        }
-        let div = 10i128.checked_pow(u32::try_from(scale.checked_sub(precision)?).ok()?)?;
-        let (q, r) = (v.abs() / div, v.abs() % div);
-        let outward = (high && v > 0) || (!high && v < 0);
-        let q = if outward && r * 2 >= div { q + 1 } else { q };
-        Some(Exact { mantissa: if v < 0 { -q } else { q }, scale: precision })
-    }
-
-    /// The value as a JSON decimal written to its scale, so the digits stay
-    /// what the boundary has: `1.58650000`, precision 8. With no digit
-    /// after the point it is written `945.0`: JSON tells a decimal from an
-    /// integer only by its point, and the result is a Decimal.
-    fn to_value(self) -> Value {
-        let places = self.scale.max(0) as usize;
-        let digits = format!("{:0>width$}", self.mantissa.unsigned_abs(), width = places + 1);
-        let (int, frac) = digits.split_at(digits.len() - places);
-        let sign = if self.mantissa < 0 { "-" } else { "" };
-        let frac = if frac.is_empty() { "0" } else { frac };
-        format!("{}{}.{}", sign, int, frac).parse::<Number>().map(Value::Number).unwrap_or(Value::Null)
-    }
-}
 
 /// Evaluate an ordinary (non-lambda) argument against the context node.
 pub(super) fn eval_arg(expr: &Expr, env: &mut Env) -> Result<Vec<Value>, String> {
@@ -1080,7 +1024,6 @@ fn sort(_name: &str, args: &[Expr], focus: &[Value], env: &mut Env) -> Result<Ve
     // instead of silently leaving the collection half-ordered.
     let mut failure: Option<String> = None;
     order.sort_by(|&i, &j| {
-        use std::cmp::Ordering;
         if failure.is_some() {
             return Ordering::Equal;
         }
@@ -1337,9 +1280,144 @@ fn unescape(s: &str, format: &str) -> Option<String> {
     })
 }
 
-fn compile(pattern: &str) -> Result<Regex, String> {
+// ---- compiled patterns -------------------------------------------------------
+//
+// `matches()`, `matchesFull()` and `replaceMatches()` compiled their pattern
+// on every call: a `where($this.matches('…'))` over a list, or a FHIR rule
+// run on every entry of a Bundle, compiled the same pattern again for each
+// item. The patterns used last are kept compiled instead.
+
+/// Patterns kept compiled, the least recently used going first.
+const REGEX_CACHE_ENTRIES: usize = 32;
+/// Of those, how many may be large ones: a pattern such as a long
+/// repetition of `\w` (every letter in Unicode) compiles to megabytes, up
+/// to the regex crate's own limit of 10 MB. Everyday patterns take tens of
+/// KB, so what is kept stays within a few tens of MB.
+const REGEX_CACHE_LARGE_ENTRIES: usize = 2;
+/// Longest pattern kept: one built from data can be megabytes of text.
+const REGEX_CACHE_PATTERN_BYTES: usize = 4 << 10;
+/// A pattern that compiles within this is small.
+const REGEX_SMALL_BYTES: usize = 2 << 20;
+
+type CompiledRegex = Result<Arc<Regex>, String>;
+
+struct Cached {
+    /// The compiled pattern, or why it does not compile.
+    compiled: CompiledRegex,
+    /// Compiled past [`REGEX_SMALL_BYTES`].
+    large: bool,
+    /// When it was last used.
+    used: u64,
+}
+
+#[derive(Default)]
+struct RegexCache {
+    entries: HashMap<String, Cached>,
+    /// Patterns found to compile large, and when they were last used, kept
+    /// or not: such a pattern is compiled straight to the full limit the
+    /// next time, without first trying the small one.
+    large: HashMap<String, u64>,
+    clock: u64,
+}
+
+impl RegexCache {
+    /// Drop the least recently used entry (of the large ones only, with
+    /// `large_only`).
+    fn evict(&mut self, large_only: bool) {
+        let oldest = self
+            .entries
+            .iter()
+            .filter(|(_, c)| c.large || !large_only)
+            .min_by_key(|(_, c)| c.used)
+            .map(|(p, _)| p.clone());
+        if let Some(oldest) = oldest {
+            self.entries.remove(&oldest);
+        }
+    }
+
+    fn remember_large(&mut self, pattern: &str, now: u64) {
+        if self.large.len() >= REGEX_CACHE_ENTRIES && !self.large.contains_key(pattern) {
+            let oldest = self.large.iter().min_by_key(|(_, used)| **used).map(|(p, _)| p.clone());
+            if let Some(oldest) = oldest {
+                self.large.remove(&oldest);
+            }
+        }
+        self.large.insert(pattern.to_string(), now);
+    }
+}
+
+static REGEX_CACHE: LazyLock<Mutex<RegexCache>> = LazyLock::new(Default::default);
+
+fn regex_cache() -> MutexGuard<'static, RegexCache> {
+    // The cache holds no invariant a panic elsewhere could break.
+    REGEX_CACHE.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Regexes built on this thread, for the tests.
+    static BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Build `source`, within `limit` bytes compiled or the regex crate's own.
+fn build(source: &str, limit: Option<usize>) -> Result<Regex, regex::Error> {
+    #[cfg(test)]
+    BUILDS.with(|b| b.set(b.get() + 1));
+    let mut builder = RegexBuilder::new(source);
+    if let Some(limit) = limit {
+        builder.size_limit(limit);
+    }
+    builder.build()
+}
+
+fn compile(pattern: &str) -> CompiledRegex {
     // FHIRPath regexes are single-line by default with '.' matching newline.
-    Regex::new(&format!("(?s){}", pattern)).map_err(|e| format!("Invalid regex: {}", e))
+    let source = format!("(?s){}", pattern);
+    let invalid = |e: regex::Error| format!("Invalid regex: {}", e);
+    if pattern.len() > REGEX_CACHE_PATTERN_BYTES {
+        return build(&source, None).map(Arc::new).map_err(invalid);
+    }
+    let known_large = {
+        let mut cache = regex_cache();
+        cache.clock += 1;
+        let now = cache.clock;
+        if let Some(hit) = cache.entries.get_mut(pattern) {
+            hit.used = now;
+            return hit.compiled.clone();
+        }
+        cache.large.get_mut(pattern).map(|used| *used = now).is_some()
+    };
+    // Compiled without the lock: a slow pattern must not hold up the
+    // evaluations running meanwhile. A pattern not known yet is tried
+    // within the small limit first, which stops early for a large one; a
+    // large one is then built once in full, and kept among the few large
+    // ones (or, pushed out, built once per use as before the cache).
+    let (built, large) = if known_large {
+        (build(&source, None), true)
+    } else {
+        match build(&source, Some(REGEX_SMALL_BYTES)) {
+            Err(regex::Error::CompiledTooBig(_)) => (build(&source, None), true),
+            small => (small, false),
+        }
+    };
+    // One that does not compile even in full holds no memory.
+    let large = large && built.is_ok();
+    let compiled = built.map(Arc::new).map_err(invalid);
+    let mut cache = regex_cache();
+    let now = cache.clock;
+    if large {
+        cache.remember_large(pattern, now);
+    }
+    if !cache.entries.contains_key(pattern) {
+        if large && cache.entries.values().filter(|c| c.large).count() >= REGEX_CACHE_LARGE_ENTRIES {
+            cache.evict(true);
+        }
+        if cache.entries.len() >= REGEX_CACHE_ENTRIES {
+            cache.evict(false);
+        }
+    }
+    cache.entries.insert(pattern.to_string(), Cached { compiled: compiled.clone(), large, used: now });
+    compiled
 }
 
 fn substring(
@@ -1395,6 +1473,58 @@ fn map_string(
     }
 }
 
+/// `abs()`, keeping the digits a decimal was written with: `(-6.30).abs()`
+/// is 6.30, and a quantity keeps its unit. Anything else that holds a
+/// `value` (a Money's amount and currency) is not a number, as before.
+fn abs(name: &str, args: &[Expr], focus: &[Value]) -> Result<Vec<Value>, String> {
+    no_args(name, args)?;
+    let Some(v) = singleton(focus)? else {
+        return Ok(vec![]);
+    };
+    let positive = |n: &Number| Value::Number(if n.to_string().starts_with('-') { types::negated(n) } else { n.clone() });
+    if types::is_quantity(v) {
+        if let (Some(Value::Number(n)), Some((_, unit))) = (v.get("value"), types::quantity_parts(v)) {
+            return Ok(vec![types::quantity_with(positive(n), &unit)]);
+        }
+    }
+    match v {
+        Value::Number(n) if n.as_f64().is_some() => Ok(vec![positive(n)]),
+        _ => math1(name, args, focus, f64::abs),
+    }
+}
+
+/// `round(places)` of `v`, exactly: `1.005.round(2)` is 1.01 and
+/// `6.30.round(2)` 6.30, where a double gave 1.0 and 6.3, and a value of
+/// any length keeps its digits. With no places (or fewer than none) the
+/// result is an integer while one holds it. Empty for more places than a
+/// decimal can be written with (`1.5.round(999999999)`), which used to be
+/// a `null` in the results, and for a result past what a double holds.
+fn round(v: &Value, places: i64) -> Option<Value> {
+    if places > i64::from(types::MAX_EXACT_SCALE) {
+        return None;
+    }
+    let n = v.as_number()?;
+    if let (Some(exact), Ok(places)) = (Exact::of_number(n), i32::try_from(places)) {
+        if places <= 0 {
+            let whole = exact.round(places).and_then(Exact::truncated);
+            if let Some(i) = whole.and_then(|(n, _)| i64::try_from(n).ok()) {
+                return Some(Value::from(i));
+            }
+        }
+        if let Some(rounded) = exact.rounded_value(places) {
+            return Some(rounded);
+        }
+    }
+    // More digits than the exact form holds: the same, digit by digit.
+    let rounded = LongDecimal::of_number(n)?.to_places(places)?;
+    if places <= 0 {
+        if let Some(i) = rounded.truncated().and_then(|(n, _)| i64::try_from(n).ok()) {
+            return Some(Value::from(i));
+        }
+    }
+    rounded.to_value()
+}
+
 fn math1(
     name: &str,
     args: &[Expr],
@@ -1420,18 +1550,35 @@ fn math1(
     }])
 }
 
-/// ceiling/floor/truncate always produce an Integer.
-fn math_int(
-    name: &str,
-    args: &[Expr],
-    focus: &[Value],
-    f: impl Fn(f64) -> f64,
-) -> Result<Vec<Value>, String> {
+#[derive(Clone, Copy)]
+enum Whole {
+    Ceiling,
+    Floor,
+    Truncate,
+}
+
+/// ceiling/floor/truncate always produce an Integer: from the digits
+/// written where they fit, and empty when the result is more than an
+/// Integer holds, as an integer that overflows is (it used to stop at
+/// 9223372036854775807).
+fn math_int(name: &str, args: &[Expr], focus: &[Value], mode: Whole) -> Result<Vec<Value>, String> {
     no_args(name, args)?;
-    let Some(x) = opt_number(focus)? else {
+    if opt_number(focus)?.is_none() {
         return Ok(vec![]);
-    };
-    Ok(vec![Value::from(f(x) as i64)])
+    }
+    // Past the 38 digits the exact form holds, digit by digit: never a
+    // double's rounding (0.99… with 41 nines has a floor of 0, not 1).
+    let truncated = focus[0].as_number().and_then(|n| {
+        Exact::of_number(n)
+            .and_then(Exact::truncated)
+            .or_else(|| LongDecimal::of_number(n)?.truncated())
+    });
+    let whole = truncated.and_then(|(n, rest)| match (mode, rest) {
+        (Whole::Ceiling, Ordering::Greater) => n.checked_add(1),
+        (Whole::Floor, Ordering::Less) => n.checked_sub(1),
+        _ => Some(n),
+    });
+    Ok(whole.and_then(|n| i64::try_from(n).ok()).map(Value::from).into_iter().collect())
 }
 
 /// Math whose domain is restricted; outside it the result is empty rather
@@ -1501,7 +1648,8 @@ fn to_decimal(v: &Value) -> Option<Value> {
     match v {
         Value::Bool(b) => Some(Value::from(if *b { 1.0 } else { 0.0 })),
         Value::Number(_) => Some(v.clone()),
-        Value::String(s) => s.trim().parse::<f64>().ok().map(Value::from),
+        // The digits as written: `'6.30'` is 6.30, precision 2.
+        Value::String(s) => types::number_from_text(s.trim(), true).map(Value::Number),
         _ => None,
     }
 }
@@ -1533,23 +1681,103 @@ fn to_quantity(v: &Value) -> Option<Value> {
         return Some(v.clone());
     }
     match v {
-        Value::Number(n) => Some(types::make_quantity(n.as_f64()?, "1")),
+        // A number keeps its digits: 6.30 is 6.30 '1'.
+        Value::Number(n) => n.as_f64().map(|_| types::quantity_with(v.clone(), "1")),
         Value::Bool(b) => Some(types::make_quantity(if *b { 1.0 } else { 0.0 }, "1")),
         Value::String(s) => {
             // A quantity string is `<number> '<ucum unit>'` or
             // `<number> <calendar unit>`. A bare word such as "1 wk" is
-            // neither, and does not convert.
+            // neither, and does not convert. The number is read as
+            // toDecimal() reads one, digits and all.
             let s = s.trim();
+            let number = |text: &str| types::number_from_text(text.trim(), false).map(Value::Number);
             let Some((num, unit)) = s.split_once(' ') else {
-                return Some(types::make_quantity(s.parse().ok()?, "1"));
+                return Some(types::quantity_with(number(s)?, "1"));
             };
-            let value: f64 = num.trim().parse().ok()?;
+            let value = number(num)?;
             let unit = unit.trim();
             if let Some(quoted) = unit.strip_prefix('\'').and_then(|u| u.strip_suffix('\'')) {
-                return Some(types::make_quantity(value, quoted));
+                return Some(types::quantity_with(value, quoted));
             }
-            types::ucum_for_time_unit(unit).map(|u| types::make_quantity(value, u))
+            types::ucum_for_time_unit(unit).map(|u| types::quantity_with(value, u))
         }
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The tests below look at the one process-wide cache: one at a time.
+    static CACHE_TESTS: Mutex<()> = Mutex::new(());
+
+    fn one_at_a_time() -> MutexGuard<'static, ()> {
+        CACHE_TESTS.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    #[test]
+    fn a_pattern_is_compiled_once_and_the_cache_stays_bounded() {
+        let _turn = one_at_a_time();
+        // The same pattern again is the regex already compiled, not a new
+        // one: each call used to build it from the text.
+        let pattern = "^cache-test-[0-9]{4}$";
+        let first = compile(pattern).unwrap();
+        let again = compile(pattern).unwrap();
+        assert!(Arc::ptr_eq(&first, &again));
+        // A pattern that does not compile is remembered too, with its reason.
+        let bad = "cache-test-[";
+        assert_eq!(compile(bad).unwrap_err(), compile(bad).unwrap_err());
+        assert!(compile(bad).unwrap_err().starts_with("Invalid regex: "));
+
+        // However many patterns go through, at most the bound is kept, and
+        // the one used most recently survives.
+        for i in 0..REGEX_CACHE_ENTRIES * 3 {
+            compile(&format!("^cache-test-{}$", i)).unwrap();
+            let kept = compile(pattern).unwrap();
+            assert!(Arc::ptr_eq(&first, &kept), "evicted while in use, after {}", i);
+            assert!(regex_cache().entries.len() <= REGEX_CACHE_ENTRIES);
+        }
+        // Long patterns are compiled for each use and not kept.
+        let long = format!("^{}$", "a".repeat(REGEX_CACHE_PATTERN_BYTES));
+        assert!(!Arc::ptr_eq(&compile(&long).unwrap(), &compile(&long).unwrap()));
+        assert!(!regex_cache().entries.contains_key(&long));
+    }
+
+    #[test]
+    fn a_pattern_that_compiles_large_is_built_once_and_kept() {
+        let _turn = one_at_a_time();
+        let builds = || BUILDS.with(std::cell::Cell::get);
+        // `\w` is every letter in Unicode: 80 of them compile to megabytes.
+        let large = |n: usize| format!("^cache-large-\\w{{{}}}$", n);
+        let pattern = large(80);
+        let source = format!("(?s){}", pattern);
+        assert!(matches!(
+            RegexBuilder::new(&source).size_limit(REGEX_SMALL_BYTES).build(),
+            Err(regex::Error::CompiledTooBig(_))
+        ));
+
+        // Tried within the small limit, then built in full: once, not on
+        // every call. Each call used to do both, and keep nothing.
+        let before = builds();
+        let first = compile(&pattern).unwrap();
+        let again = compile(&pattern).unwrap();
+        assert!(Arc::ptr_eq(&first, &again));
+        assert_eq!(builds() - before, 2);
+        assert!(first.is_match(&format!("cache-large-{}", "é".repeat(80))));
+
+        // Only a few large ones are kept: more push the oldest out.
+        for n in 81..81 + REGEX_CACHE_LARGE_ENTRIES {
+            compile(&large(n)).unwrap();
+        }
+        assert!(!regex_cache().entries.contains_key(&pattern));
+        assert!(regex_cache().entries.values().filter(|c| c.large).count() <= REGEX_CACHE_LARGE_ENTRIES);
+        // Known to be large, it is then built in full straight away: one
+        // build per use at most, as before the cache.
+        let before = builds();
+        let back = compile(&pattern).unwrap();
+        assert_eq!(builds() - before, 1);
+        assert!(!Arc::ptr_eq(&first, &back));
+        assert!(Arc::ptr_eq(&back, &compile(&pattern).unwrap()));
     }
 }

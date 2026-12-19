@@ -3,12 +3,13 @@
 //! A thin front-end over `bridgelab_lib`: the same HL7 v2 parser and
 //! validator, the same FHIR checks and profile engine (the built-in R4
 //! core plus any installed package), the same plugin packs and PHI
-//! anonymiser the desktop app runs. No licence is read and none is needed:
-//! the CLI is free, including batch validation, PHI masking, FHIRPath and
-//! installed FHIR packages. The one exception is the XSD export, which
-//! offers the Community set (four common v2.5 messages); the full
-//! catalogue is part of BridgeLab Pro. It is built without the BUSL `pro`
-//! feature.
+//! anonymiser, and the same HL7 v2 to FHIR R4 converter the desktop app
+//! runs. No licence is read and none is needed: the CLI is free, including
+//! batch validation, PHI masking, FHIRPath, installed FHIR packages and
+//! HL7 v2 to FHIR conversion (`convert`). The one exception is the XSD
+//! export, which offers the Community set (four common v2.5 messages); the
+//! full catalogue is part of BridgeLab Pro. It is built without the BUSL
+//! `pro` feature.
 //!
 //! Every command that reads one message accepts `-` for standard input.
 //!
@@ -93,18 +94,37 @@ impl Drop for Collected {
     }
 }
 
-/// Text for a terminal: control characters other than tab and newline
-/// become visible `\x1B`-style escapes. An escape sequence in a message
-/// field or in a peer's ACK could otherwise clear the screen, retitle the
-/// window or draw a fake "OK" over the real findings.
+/// One line of text for a terminal: control characters other than tab
+/// become visible `\x1B`-style escapes, a line break included. An escape
+/// sequence in a message field or in a peer's ACK could otherwise clear
+/// the screen, retitle the window or draw a fake "OK" over the real
+/// findings, and a line break in a value quoted in a finding (a FHIR
+/// string, a file name) started a line of the input's own at the left
+/// edge, where it could pass for one this tool wrote. The characters of
+/// [`is_hidden_format`] become `\u{202E}`-style escapes: they show
+/// nothing themselves, and could make a line read otherwise than it is.
 fn terminal_safe(s: &str) -> std::borrow::Cow<'_, str> {
-    let unsafe_char = |c: char| c.is_control() && c != '\t' && c != '\n';
+    escaped_for_terminal(s, false)
+}
+
+/// [`terminal_safe`] for text of several lines the user asked to see (a
+/// message, an acknowledgement): line breaks are kept.
+fn terminal_safe_lines(s: &str) -> std::borrow::Cow<'_, str> {
+    escaped_for_terminal(s, true)
+}
+
+/// What [`terminal_safe`] and [`terminal_safe_lines`] do.
+fn escaped_for_terminal(s: &str, keep_line_breaks: bool) -> std::borrow::Cow<'_, str> {
+    let unsafe_char =
+        |c: char| (c.is_control() && c != '\t' && !(keep_line_breaks && c == '\n')) || is_hidden_format(c);
     if !s.chars().any(unsafe_char) {
         return std::borrow::Cow::Borrowed(s);
     }
     let mut out = String::with_capacity(s.len() + 8);
     for c in s.chars() {
-        if unsafe_char(c) {
+        if is_hidden_format(c) {
+            out.push_str(&format!("\\u{{{:04X}}}", c as u32));
+        } else if unsafe_char(c) {
             out.push_str(&format!("\\x{:02X}", c as u32));
         } else {
             out.push(c);
@@ -113,7 +133,52 @@ fn terminal_safe(s: &str) -> std::borrow::Cow<'_, str> {
     std::borrow::Cow::Owned(out)
 }
 
-/// [`outln!`] for text built from message content: see [`terminal_safe`].
+/// Characters that are not shown but change what the text around them
+/// looks like: the bidirectional embeddings, overrides and isolates,
+/// which reorder the rest of the line on screen (`AR` written after
+/// U+202E reads `RA`); the zero-width space, word joiner and byte-order
+/// mark, which hide where they are; and the line and paragraph
+/// separators. The directional marks and the zero-width joiners, which
+/// Arabic, Hebrew and Persian text needs, are kept.
+fn is_hidden_format(c: char) -> bool {
+    matches!(c, '\u{200B}' | '\u{2028}'..='\u{202E}' | '\u{2060}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}')
+}
+
+/// The codes of HL7 table 0008 (acknowledgment code), for MSA-1.
+const ACK_CODES: [&str; 6] = ["AA", "AE", "AR", "CA", "CE", "CR"];
+
+/// MSA-1 of a reply, as `send` shows it after "ACK": one of the codes of
+/// HL7 table 0008 as it is; anything else in quotes, every character
+/// outside printable ASCII escaped, and named as no such code. A peer's
+/// Cyrillic `АА`, `AA` with a zero-width space, or `AR      AA` read as
+/// "ACK AA" on the screen while the message was not accepted.
+fn ack_code_shown(code: Option<&str>) -> String {
+    match code {
+        None => "(none)".to_string(),
+        Some(code) if ACK_CODES.contains(&code) => code.to_string(),
+        Some(code) => format!("\"{}\" (not an HL7 acknowledgment code)", code.escape_default()),
+    }
+}
+
+/// The peer's reply as `send` prints it on standard output: one segment per
+/// line, control characters made visible. On a terminal every line starts
+/// with `< `, so the peer cannot add a line that passes for one of this
+/// tool's own, such as a second "Sent to … — ACK AA" under the real line;
+/// piped or redirected it is the reply alone, for scripts.
+fn reply_shown(response: &str, on_terminal: bool) -> String {
+    let text = response.replace('\r', "\n");
+    let text = terminal_safe_lines(text.trim_end());
+    if !on_terminal {
+        return text.into_owned();
+    }
+    text.lines()
+        .map(|line| if line.is_empty() { "<".to_string() } else { format!("< {line}") })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// [`outln!`] for text built from message content: one line, see
+/// [`terminal_safe`].
 macro_rules! safeln {
     ($($arg:tt)*) => {{
         outln!("{}", terminal_safe(&format!($($arg)*)));
@@ -187,11 +252,17 @@ use bridgelab_lib::parser::hl7::schema::{self as hl7schema, Hl7Version};
 use bridgelab_lib::test_packs;
 use bridgelab_lib::communication::mllp;
 use bridgelab_lib::parser::hl7::charset::{self, Decoded};
+use bridgelab_lib::parser::hl7::delimiters::holds_readable_msh;
 use bridgelab_lib::parser::hl7::lexer::Hl7Lexer;
 use bridgelab_lib::parser::hl7::message::Hl7Message;
+use bridgelab_lib::parser::hl7::message_list;
 use bridgelab_lib::plugins::{self, PluginRegistry, RuleKind};
 use bridgelab_lib::utils::atomic_write::write_atomic;
 use bridgelab_lib::validation::{self, Severity};
+
+/// `convert`: HL7 v2 to FHIR R4. Declared after the macros above, which it
+/// uses.
+mod convert;
 
 /// `--version`: the CLI version and the build code of the validators it
 /// was built with, e.g. `2.1.0 (build 20261117.762cc1c)`, so two builds of
@@ -214,8 +285,13 @@ Examples:
   bridgelab-cli validate \"**/*.hl7\" --format junit --output results.xml
   bridgelab-cli test \"packs/*.bltests.json\" --format junit --output tests.xml
   bridgelab-cli anonymize message.hl7 --output message-safe.hl7
+  bridgelab-cli convert \"inbox/*.hl7\" --output-dir fhir
 
-Each command has its own examples: bridgelab-cli <command> --help";
+Each command has its own examples: bridgelab-cli <command> --help
+
+Every command is free and reads no licence, convert (HL7 v2 to FHIR R4)
+included. As in the Community edition, xsd exports four messages and a few
+plugin packs run at a time.";
 
 const EXAMPLES_VALIDATE: &str = "\
 Examples:
@@ -269,6 +345,34 @@ Examples:
   bridgelab-cli batch ./messages
   bridgelab-cli batch ./messages --extension hl7,txt,dat
   bridgelab-cli batch ./fhir --extension json --json --output batch-report.json";
+
+const EXAMPLES_LICENSES: &str = "\
+Examples:
+  bridgelab-cli licenses
+
+The same texts are in the source, in the app's installation folder and,
+in the container image, in /usr/share/doc/bridgelab-cli/.";
+
+/// What `licenses` prints. Built into the binary because the binary is
+/// often copied on its own (a release download, a CI cache), and the data
+/// it carries comes with notices its recipients must get: the MIT licence
+/// of the HL7 v2 catalogue's source, the Apache License 2.0 of the
+/// v2-to-FHIR mappings' repository and the statement of TECHEMV SRL's
+/// changes to them (THIRD-PARTY-NOTICES.md). The notices are one file for
+/// both programs, and every licence text they name is printed with them,
+/// also those of what only the desktop app carries (its editor, Mozilla's
+/// root certificates): each entry says which program it is built into.
+const LICENSE_TEXTS: [(&str, &str); 6] = [
+    ("LICENSE", include_str!("../../../LICENSE")),
+    ("THIRD-PARTY-NOTICES.md", include_str!("../../../THIRD-PARTY-NOTICES.md")),
+    ("LICENSES/Apache-2.0.txt", include_str!("../../../LICENSES/Apache-2.0.txt")),
+    ("LICENSES/CC-BY-4.0.txt", include_str!("../../../LICENSES/CC-BY-4.0.txt")),
+    ("LICENSES/CDLA-Permissive-2.0.txt", include_str!("../../../LICENSES/CDLA-Permissive-2.0.txt")),
+    (
+        "LICENSES/monaco-editor-ThirdPartyNotices.txt",
+        include_str!("../../../LICENSES/monaco-editor-ThirdPartyNotices.txt"),
+    ),
+];
 
 #[derive(Parser)]
 #[command(
@@ -352,6 +456,10 @@ enum Commands {
         #[arg(short, long)]
         output: Option<PathBuf>,
     },
+    /// Convert HL7 v2 messages to FHIR R4 Bundles with the HL7 v2-to-FHIR
+    /// mappings (free)
+    #[command(after_help = convert::after_help())]
+    Convert(convert::ConvertArgs),
     /// Evaluate a FHIRPath expression against a FHIR resource (JSON or XML)
     #[command(after_help = EXAMPLES_FHIRPATH)]
     Fhirpath {
@@ -447,6 +555,10 @@ enum Commands {
         #[arg(short, long, value_name = "FILE")]
         output: Option<PathBuf>,
     },
+    /// Print the licence of bridgelab-cli, and the notices and licences of
+    /// the third-party data built into it
+    #[command(after_help = EXAMPLES_LICENSES)]
+    Licenses,
 }
 
 fn main() {
@@ -462,6 +574,7 @@ fn main() {
             cmd_anonymize(&input, output.as_deref(), no_plugins)
         }
         Commands::ToJson { input, output } => cmd_to_json(&input, output.as_deref()),
+        Commands::Convert(args) => convert::cmd_convert(&args),
         Commands::Fhirpath { expression, input, json } => cmd_fhirpath(&expression, &input, json),
         Commands::Xsd { message, hl7_version, output } => cmd_xsd(&message, &hl7_version, output.as_deref()),
         Commands::Send { input, host, port, timeout, encoding, json } => {
@@ -477,8 +590,24 @@ fn main() {
                 cmd_batch(&dir, &extension, json, fhir_packages.as_deref(), no_plugins, output.as_deref())
             })
         }
+        Commands::Licenses => cmd_licenses(),
     };
     process::exit(code);
+}
+
+/// `licenses`: each text under its file name, as `head` shows several files.
+fn cmd_licenses() -> i32 {
+    for (i, (name, text)) in LICENSE_TEXTS.iter().enumerate() {
+        if i > 0 {
+            outln!("");
+        }
+        outln!("==> {name} <==");
+        out!("{text}");
+        if !text.ends_with('\n') {
+            outln!("");
+        }
+    }
+    0
 }
 
 // ---------------------------------------------------------------------------
@@ -846,24 +975,75 @@ fn read_input_limited(path: &Path, max: u64) -> Result<Vec<u8>, String> {
     Ok(buf)
 }
 
-/// Parse text that is not FHIR as an HL7 v2 message. Other XML (a CDA
-/// document, HL7 v2 XML) gets a reason that says what it is, instead of
-/// "does not start with MSH".
+/// Why text that is not FHIR is not an HL7 v2 message either, when that
+/// can be said: other XML (a CDA document, HL7 v2 XML) is named as such,
+/// instead of "does not start with MSH". A log whose lines start with `<`
+/// (syslog's "<134>") is no XML: it holds messages.
+fn not_hl7_xml(text: &str) -> Option<String> {
+    let xml = text.trim_start_matches('\u{FEFF}').trim_start().starts_with('<') && !holds_readable_msh(text.as_bytes());
+    xml.then(|| {
+        "an XML document that is not a FHIR resource: BridgeLab reads HL7 v2 (ER7) messages and FHIR resources, not CDA or HL7 v2 XML".into()
+    })
+}
+
+/// Parse text that is not FHIR as an HL7 v2 message (see [`not_hl7_xml`]),
+/// from its first header (see [`split_log_text`]).
 fn parse_hl7(text: String) -> Result<Hl7Message, String> {
-    if text.trim_start_matches('\u{FEFF}').trim_start().starts_with('<') {
-        return Err("an XML document that is not a FHIR resource: BridgeLab reads HL7 v2 (ER7) messages and FHIR resources, not CDA or HL7 v2 XML".into());
+    if let Some(why) = not_hl7_xml(&text) {
+        return Err(why);
+    }
+    Hl7Lexer::new().parse(split_log_text(text).1.into_bytes())
+}
+
+/// `text` split at its first header: the log text before it, which
+/// belongs to no message, and the rest, which the parser reads. An engine
+/// log starts with a line of its own, or with the log prefix of its first
+/// MSH (`… Received: MSH|^~\&|…`): the parser refused it as text that
+/// "does not start with MSH", where the app's message list and `convert`
+/// read its messages. A text that starts with a header, or holds none, is
+/// all rest.
+fn split_log_text(mut text: String) -> (String, String) {
+    let at = message_list::first_header(text.as_bytes()).unwrap_or(0);
+    let rest = text.split_off(at);
+    (text, rest)
+}
+
+/// Why `text` is refused by a command that works on HL7 v2 only: a FHIR
+/// resource is named as one, where it was reported as text that "does not
+/// start with MSH", and so is other XML. JSON that names no resourceType
+/// (`{"a":1}`, a package.json) is JSON, not a FHIR resource, as the app
+/// says too.
+fn not_hl7_v2(text: &str, command: &str) -> Option<String> {
+    if let Some(format) = fhir::detect_fhir(text) {
+        let what = if format == fhir::FhirFormat::Xml || text.contains("\"resourceType\"") {
+            "a FHIR resource"
+        } else {
+            "JSON that is not a FHIR resource"
+        };
+        return Some(format!("{what}, not an HL7 v2 message: {command} works on HL7 v2 (ER7) messages only"));
+    }
+    not_hl7_xml(text)
+}
+
+/// Parse text as an HL7 v2 message for `send`, which works on HL7 v2 only
+/// (see [`not_hl7_v2`]). The text must start with its header: `send` puts
+/// it on the wire as it is, so log text before the first MSH would reach
+/// the receiver, with every message after it in one frame.
+fn parse_hl7_only(text: String, command: &str) -> Result<Hl7Message, String> {
+    if let Some(why) = not_hl7_v2(&text, command) {
+        return Err(why);
     }
     Hl7Lexer::new().parse(text.into_bytes())
 }
 
-/// [`parse_hl7`] for a command that works on HL7 v2 only (`to-json`,
-/// `anonymize`, `send`): a FHIR resource is named as one, where it was
-/// reported as text that "does not start with MSH".
-fn parse_hl7_only(text: String, command: &str) -> Result<Hl7Message, String> {
-    if fhir::detect_fhir(&text).is_some() {
-        return Err(format!("a FHIR resource, not an HL7 v2 message: {} works on HL7 v2 (ER7) messages only", command));
+/// [`parse_hl7_only`] for `to-json` and `anonymize`, from the first header
+/// (see [`split_log_text`]): the log text before it, and the message.
+fn parse_hl7_only_after_log(text: String, command: &str) -> Result<(String, Hl7Message), String> {
+    if let Some(why) = not_hl7_v2(&text, command) {
+        return Err(why);
     }
-    parse_hl7(text)
+    let (log, rest) = split_log_text(text);
+    Hl7Lexer::new().parse(rest.into_bytes()).map(|msg| (log, msg))
 }
 
 /// Parse and validate one file (or stdin), whichever family it belongs to.
@@ -1112,16 +1292,29 @@ fn output_file(output: Option<&Path>) -> Option<FileId> {
 
 /// [`expand_paths`], leaving out the `--output` file `skip`.
 fn expand_paths_except<P: AsRef<OsStr>>(patterns: &[P], skip: Option<&FileId>) -> Result<Inputs, String> {
+    let skip: Vec<(FileId, &str)> = skip.cloned().into_iter().map(|id| (id, "--output")).collect();
+    expand_paths_skipping(patterns, &skip)
+}
+
+/// [`expand_paths`], leaving out the files the command writes, each with
+/// the option that names it (`--output`, `--report`).
+fn expand_paths_skipping<P: AsRef<OsStr>>(patterns: &[P], skip: &[(FileId, &str)]) -> Result<Inputs, String> {
     let mut files = Vec::new();
     let mut unmatched = Vec::new();
     let mut seen = std::collections::HashSet::new();
-    let mut noted = false;
-    // Whether `p` is taken: the --output file is not, nor a file already taken.
+    let mut noted = vec![false; skip.len()];
+    // The option naming `p`, when the command writes it.
+    let written = |p: &Path| -> Option<(usize, &str)> {
+        let id = file_id(p)?;
+        skip.iter().position(|(s, _)| *s == id).map(|i| (i, skip[i].1))
+    };
+    // Whether `p` is taken: a file the command writes is not, nor a file
+    // already taken.
     let mut add = |files: &mut Vec<PathBuf>, p: PathBuf| -> bool {
-        if skip.is_some() && file_id(&p).as_ref() == skip {
-            if !noted {
-                esafeln!("note: {} is the --output file: it is not read as an input", p.display());
-                noted = true;
+        if let Some((i, option)) = written(&p) {
+            if !noted[i] {
+                esafeln!("note: {} is the {} file: it is not read as an input", p.display(), option);
+                noted[i] = true;
             }
             return false;
         }
@@ -1143,10 +1336,13 @@ fn expand_paths_except<P: AsRef<OsStr>>(patterns: &[P], skip: Option<&FileId>) -
         // As reports show it, with the bytes that are not UTF-8 as U+FFFD.
         let shown = p.to_string_lossy().into_owned();
         let literal = PathBuf::from(p);
-        let output_named = || (shown.clone(), "the --output file, which is not read as an input".to_string());
+        let output_named = |path: &Path| {
+            let option = written(path).map_or("--output", |(_, o)| o);
+            (shown.clone(), format!("the {} file, which is not read as an input", option))
+        };
         if literal.is_file() {
-            if !add(&mut files, literal) {
-                unmatched.push(output_named());
+            if !add(&mut files, literal.clone()) {
+                unmatched.push(output_named(&literal));
             }
             continue;
         }
@@ -1161,8 +1357,8 @@ fn expand_paths_except<P: AsRef<OsStr>>(patterns: &[P], skip: Option<&FileId>) -
         // pattern never picks one up: a pipe nobody writes to would wait
         // for ever.
         if fs::metadata(&literal).is_ok() {
-            if !add(&mut files, literal) {
-                unmatched.push(output_named());
+            if !add(&mut files, literal.clone()) {
+                unmatched.push(output_named(&literal));
             }
             continue;
         }
@@ -1728,7 +1924,7 @@ fn cmd_anonymize(input: &Path, output: Option<&Path>, no_plugins: bool) -> i32 {
             return 1;
         }
     };
-    let msg = match parse_hl7_only(text, "anonymize") {
+    let (log, msg) = match parse_hl7_only_after_log(text, "anonymize") {
         Ok(m) => m,
         Err(e) => {
             esafeln!("Parse error: {}", e);
@@ -1743,7 +1939,14 @@ fn cmd_anonymize(input: &Path, output: Option<&Path>, no_plugins: bool) -> i32 {
     } else {
         load_plugins().active_phi_fields(Engines::plugin_limit())
     };
-    let mut anonymized = anonymization::anonymize_message_with_extra(&msg, &extra);
+    // The text before the first message is kept, its lines ended with CR
+    // like the segments, with the PHI of any segment in it masked: a log
+    // rotated in the middle of a message starts with the end of one whose
+    // MSH is not in the file.
+    let mut anonymized = anonymization::anonymize_text_before_header(&log, &msg.delimiters, &extra)
+        .replace("\r\n", "\r")
+        .replace('\n', "\r");
+    anonymized.push_str(&anonymization::anonymize_message_with_extra(&msg, &extra));
     // Every segment, the last one included, ends with the HL7 CR.
     if !anonymized.is_empty() && !anonymized.ends_with('\r') {
         anonymized.push('\r');
@@ -1770,7 +1973,7 @@ fn cmd_anonymize(input: &Path, output: Option<&Path>, no_plugins: bool) -> i32 {
             // or redirected, the bytes are the message as HL7 has it, in
             // the source charset.
             let result = if out.is_terminal() {
-                out.write_all(terminal_safe(&anonymized.replace('\r', "\n")).as_bytes())
+                out.write_all(terminal_safe_lines(&anonymized.replace('\r', "\n")).as_bytes())
             } else {
                 out.write_all(&bytes)
             };
@@ -1790,8 +1993,8 @@ fn cmd_to_json(input: &Path, output: Option<&Path>) -> i32 {
             return 1;
         }
     };
-    let msg = match parse_hl7_only(content, "to-json") {
-        Ok(m) => m,
+    let msg = match parse_hl7_only_after_log(content, "to-json") {
+        Ok((_, m)) => m,
         Err(e) => {
             esafeln!("Parse error: {}", e);
             return 1;
@@ -2178,7 +2381,8 @@ const BATCH_ENVELOPE: [&str; 4] = ["FHS", "BHS", "BTS", "FTS"];
 
 /// Split CR-separated text into its messages, one per MSH. Batch envelope
 /// segments (FHS/BHS/BTS/FTS) are dropped and counted; anything before the
-/// first MSH stays with the first message, for the receiver to judge.
+/// first MSH stays with the first message, which then does not start with
+/// its header and is refused (see [`parse_hl7_only`]).
 fn split_messages(text: &str) -> (Vec<String>, usize) {
     let mut messages: Vec<Vec<&str>> = Vec::new();
     let mut dropped = 0;
@@ -2358,12 +2562,12 @@ fn cmd_send(input: &Path, host: &str, port: u16, timeout: u64, encoding: &str, a
                     host,
                     port,
                     report.response_time_ms,
-                    ack_code.as_deref().unwrap_or("(none)")
+                    ack_code_shown(ack_code.as_deref())
                 );
                 if let Some(e) = &report.error {
                     esafeln!("Not accepted: {}", e);
                 }
-                safeln!("{}", report.response.replace('\r', "\n").trim_end());
+                outln!("{}", reply_shown(&report.response, std::io::stdout().is_terminal()));
             }
         }
         reports.push(report);
@@ -2630,6 +2834,7 @@ mod tests {
         let all = [
             EXAMPLES, EXAMPLES_VALIDATE, EXAMPLES_INFO, EXAMPLES_ANONYMIZE, EXAMPLES_TO_JSON,
             EXAMPLES_FHIRPATH, EXAMPLES_XSD, EXAMPLES_SEND, EXAMPLES_TEST, EXAMPLES_BATCH,
+            EXAMPLES_LICENSES, convert::EXAMPLES_CONVERT,
         ];
         let mut checked = 0;
         for line in all.iter().flat_map(|t| t.lines()) {
@@ -2645,7 +2850,29 @@ mod tests {
             }
             checked += 1;
         }
-        assert!(checked >= 25, "only {checked} examples checked");
+        assert!(checked >= 33, "only {checked} examples checked");
+    }
+
+    /// `licenses` carries every licence text the repository ships for the
+    /// data built into the binary, and the notices that name them.
+    #[test]
+    fn licenses_embeds_every_licence_text() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut on_disk: Vec<String> = fs::read_dir(root.join("LICENSES"))
+            .unwrap()
+            .map(|e| format!("LICENSES/{}", e.unwrap().file_name().to_string_lossy()))
+            .collect();
+        on_disk.extend(["LICENSE".to_string(), "THIRD-PARTY-NOTICES.md".to_string()]);
+        on_disk.sort();
+        let mut embedded: Vec<String> = LICENSE_TEXTS.iter().map(|(name, _)| name.to_string()).collect();
+        embedded.sort();
+        assert_eq!(embedded, on_disk);
+        let notices = LICENSE_TEXTS.iter().find(|(name, _)| *name == "THIRD-PARTY-NOTICES.md").unwrap().1;
+        for (name, _) in &LICENSE_TEXTS {
+            if let Some(file) = name.strip_prefix("LICENSES/") {
+                assert!(notices.contains(&format!("LICENSES/{file}")), "THIRD-PARTY-NOTICES.md does not name {name}");
+            }
+        }
     }
 
     /// Windows PowerShell 5.1 writes a `>` redirection as UTF-16: a JUnit
@@ -2656,11 +2883,12 @@ mod tests {
         let all = [
             EXAMPLES, EXAMPLES_VALIDATE, EXAMPLES_INFO, EXAMPLES_ANONYMIZE, EXAMPLES_TO_JSON,
             EXAMPLES_FHIRPATH, EXAMPLES_XSD, EXAMPLES_SEND, EXAMPLES_TEST, EXAMPLES_BATCH,
+            EXAMPLES_LICENSES, convert::EXAMPLES_CONVERT,
         ];
         for line in all.iter().flat_map(|t| t.lines()) {
             assert!(!line.contains(" > "), "redirects: {line}");
         }
-        for command in ["validate", "test", "batch", "anonymize", "to-json", "xsd"] {
+        for command in ["validate", "test", "batch", "anonymize", "to-json", "xsd", "convert"] {
             let args = ["bridgelab-cli", command, "x", "--output", "out"];
             let parsed = Cli::try_parse_from(args);
             assert!(parsed.is_ok(), "{command} has no --output: {:?}", parsed.err().map(|e| e.to_string()));
@@ -2873,6 +3101,55 @@ mod tests {
         fs::remove_dir_all(&d).ok();
     }
 
+    /// A log whose first line is a time stamp in brackets is HL7 v2 with
+    /// text before its messages, not a FHIR resource or broken JSON; a JSON
+    /// array is JSON, which is no FHIR resource; a log whose lines start
+    /// with "<" is no XML document.
+    #[test]
+    fn a_log_is_not_taken_for_json_or_xml() {
+        let msh = "MSH|^~\\&|A|B|C|D|20240101||ADT^A01|1|P|2.5";
+        for prefix in ["[2026/03/02 08:00:07] [Lab In] Message 0-1 (inbound):", "{2026-03-02 08:00:07} Received:", "<134>Mar  2 08:00:07 engine:"] {
+            let log = format!("{prefix}\n{msh}\nPID|1\n");
+            assert_eq!(not_hl7_v2(&log, "convert"), None, "{prefix}");
+            let d = tmp("bracket-info");
+            let path = d.join("x.log");
+            fs::write(&path, &log).unwrap();
+            let record = info_for(&path);
+            let error = record.error.unwrap_or_default();
+            assert!(!error.contains("JSON") && !error.contains("XML") && !error.contains("FHIR"), "{prefix}: {error}");
+            fs::remove_dir_all(&d).ok();
+        }
+        assert!(not_hl7_v2("[1, 2]", "convert").is_some_and(|why| why.contains("FHIR")));
+        let d = tmp("array-info");
+        let path = d.join("a.json");
+        fs::write(&path, "[1, 2]").unwrap();
+        assert!(info_for(&path).error.is_some_and(|e| e.starts_with("Not a FHIR resource")));
+        fs::remove_dir_all(&d).ok();
+        assert!(not_hl7_xml("<ClinicalDocument xmlns=\"urn:hl7-org:v3\"/>").is_some());
+    }
+
+    /// JSON that does not parse keeps its diagnosis: an array cut short,
+    /// and a resource that holds a message pasted by hand into a string
+    /// (its backslash not escaped), which holds a header only inside a
+    /// string. They were read as text that "does not start with MSH".
+    #[test]
+    fn json_that_does_not_parse_is_reported_as_such() {
+        let d = tmp("broken-json");
+        for (name, text, at) in [
+            ("cut.json", "[\n  {\n    \"resourceType\": \"Patient\",\n    \"id\": \"p1\"\n  },\n", "line 6"),
+            ("param.json", "{\n  \"resourceType\": \"Parameters\",\n  \"parameter\": [{\n    \"name\": \"message\",\n    \"valueString\": \"MSH|^~\\&|A|B|C|D|20260302||ADT^A01|1|P|2.5\\rPID|1||123^^^H^MR||DOE^JOHN\"\n  }]\n}\n", "line 5"),
+        ] {
+            let path = d.join(name);
+            fs::write(&path, text).unwrap();
+            let error = info_for(&path).error.unwrap_or_default();
+            assert!(error.starts_with("Invalid JSON") && error.contains(at), "{name}: {error}");
+            let error = validate_file(&path, &Engines::new(None, true)).err().unwrap_or_default();
+            assert!(error.starts_with("Invalid JSON") && error.contains(at), "{name}: {error}");
+            assert!(not_hl7_v2(text, "convert").is_some_and(|why| why.contains("FHIR")), "{name}");
+        }
+        fs::remove_dir_all(&d).ok();
+    }
+
     /// The whole MSH-9 names the structure in its third component: it
     /// became ADT_A01_ADT_A01, "not found", exit 2.
     #[test]
@@ -2972,8 +3249,71 @@ mod tests {
 
     #[test]
     fn control_characters_are_shown_not_run() {
-        assert_eq!(terminal_safe("ok\tline\n"), "ok\tline\n");
+        assert_eq!(terminal_safe("ok\tline"), "ok\tline");
         assert_eq!(terminal_safe("\u{1b}[2J\u{1b}]0;pwned\u{7}x\u{9b}"), "\\x1B[2J\\x1B]0;pwned\\x07x\\x9B");
+        assert_eq!(terminal_safe_lines("ok\tline\nnext\u{1b}[2J\r"), "ok\tline\nnext\\x1B[2J\\x0D");
+    }
+
+    /// A line break in a value quoted in a line (a FHIR string in a finding,
+    /// a file name) is shown, not followed: it started a line of the
+    /// input's own, such as "all.json: valid", at the left edge.
+    #[test]
+    fn a_line_of_output_stays_one_line() {
+        assert_eq!(
+            terminal_safe("  [ERROR  ] Patient.gender: 'nope\nOK'. Must be one of: male\r\n== x =="),
+            "  [ERROR  ] Patient.gender: 'nope\\x0AOK'. Must be one of: male\\x0D\\x0A== x =="
+        );
+    }
+
+    /// The peer's reply is marked line by line on a terminal: a line of it
+    /// cannot pass for the line `send` writes after a message. Piped, it is
+    /// the reply alone.
+    #[test]
+    fn the_peers_reply_cannot_pass_for_the_tools_own_lines_on_a_terminal() {
+        let reply = "MSH|^~\\&|R|F|S|F|20240101||ACK|A1|P|2.5\rMSA|AR|MSG1\r\rSent to 127.0.0.1:2575 in 1 ms \u{2014} ACK AA\r";
+        assert_eq!(
+            reply_shown(reply, true),
+            "< MSH|^~\\&|R|F|S|F|20240101||ACK|A1|P|2.5\n< MSA|AR|MSG1\n<\n< Sent to 127.0.0.1:2575 in 1 ms \u{2014} ACK AA"
+        );
+        assert!(reply_shown(reply, true).lines().all(|l| l.starts_with('<')));
+        assert_eq!(
+            reply_shown(reply, false),
+            "MSH|^~\\&|R|F|S|F|20240101||ACK|A1|P|2.5\nMSA|AR|MSG1\n\nSent to 127.0.0.1:2575 in 1 ms \u{2014} ACK AA"
+        );
+        assert_eq!(reply_shown("MSA|AA|1\u{1b}[2J\r", true), "< MSA|AA|1\\x1B[2J");
+    }
+
+    /// Characters that show nothing but reorder or hide text are escaped
+    /// too: after U+202E, `AR` is drawn as `RA`.
+    #[test]
+    fn invisible_reordering_characters_are_shown() {
+        assert_eq!(terminal_safe("ACK \u{202e}AR"), "ACK \\u{202E}AR");
+        assert_eq!(terminal_safe("A\u{200b}A\u{2066}x\u{2069}\u{feff}\u{2028}"), "A\\u{200B}A\\u{2066}x\\u{2069}\\u{FEFF}\\u{2028}");
+        // Text in right-to-left scripts keeps its marks and joiners.
+        let persian = "\u{645}\u{200c}\u{647}\u{200f}";
+        assert_eq!(terminal_safe(persian), persian);
+    }
+
+    /// Only a code of HL7 table 0008 is shown as it is after "ACK";
+    /// anything else could be made to read "ACK AA" while the message was
+    /// not accepted (the exit status already said so).
+    #[test]
+    fn the_send_line_shows_only_real_acknowledgment_codes_as_they_are() {
+        for code in ["AA", "AE", "AR", "CA", "CE", "CR"] {
+            assert_eq!(ack_code_shown(Some(code)), code);
+        }
+        assert_eq!(ack_code_shown(None), "(none)");
+        for (code, shown) in [
+            ("\u{410}\u{410}", r#""\u{410}\u{410}" (not an HL7 acknowledgment code)"#),
+            ("AA\u{200b}", r#""AA\u{200b}" (not an HL7 acknowledgment code)"#),
+            ("AR      AA", r#""AR      AA" (not an HL7 acknowledgment code)"#),
+            ("aa", r#""aa" (not an HL7 acknowledgment code)"#),
+            ("AA\" ok \"", r#""AA\" ok \"" (not an HL7 acknowledgment code)"#),
+            ("AE\tAA", r#""AE\tAA" (not an HL7 acknowledgment code)"#),
+        ] {
+            assert_eq!(ack_code_shown(Some(code)), shown, "{code:?}");
+            assert_eq!(terminal_safe(&ack_code_shown(Some(code))), shown, "nothing left to escape");
+        }
     }
 
     #[test]
@@ -3010,15 +3350,16 @@ mod tests {
     /// clippy.toml refuses them too, for whoever runs clippy.
     #[test]
     fn stderr_is_written_only_through_esafeln() {
-        let source = include_str!("main.rs");
-        for banned in [concat!("epr", "intln!"), concat!("epr", "int!")] {
-            let hits: Vec<usize> = source
-                .lines()
-                .enumerate()
-                .filter(|(_, l)| l.contains(banned) && !l.trim_start().starts_with("//"))
-                .map(|(i, _)| i + 1)
-                .collect();
-            assert!(hits.is_empty(), "{banned} at main.rs lines {hits:?}: use esafeln!");
+        for (file, source) in [("main.rs", include_str!("main.rs")), ("convert.rs", include_str!("convert.rs"))] {
+            for banned in [concat!("epr", "intln!"), concat!("epr", "int!")] {
+                let hits: Vec<usize> = source
+                    .lines()
+                    .enumerate()
+                    .filter(|(_, l)| l.contains(banned) && !l.trim_start().starts_with("//"))
+                    .map(|(i, _)| i + 1)
+                    .collect();
+                assert!(hits.is_empty(), "{banned} at {file} lines {hits:?}: use esafeln!");
+            }
         }
     }
 
@@ -3175,6 +3516,119 @@ mod tests {
         assert!(!out.exists());
         assert!(validate_file(&input, &Engines::new(None, true)).is_err());
         assert_eq!(cmd_to_json(&input, None), 1);
+        fs::remove_dir_all(&d).ok();
+    }
+
+    /// The second message declares `*` as its field separator: its patient
+    /// was written out in clear, exit 0.
+    #[test]
+    fn each_message_is_anonymized_with_its_own_delimiters() {
+        let d = tmp("two-separators");
+        let input = d.join("two.hl7");
+        let out = d.join("anon.hl7");
+        fs::write(&input, "MSH|^~\\&|A|B|C|D|20260101||ADT^A01|1|P|2.5\rPID|1||111^^^H^MR||ALPHA^ANNA||19800101\rMSH*^~\\&*A*B*C*D*20260101**ADT^A01*2*P*2.5\rPID*1**222^^^H^MR**BRAVO^BORIS**19900202\r").unwrap();
+        assert_eq!(cmd_anonymize(&input, Some(&out), true), 0);
+        let written = fs::read_to_string(&out).unwrap();
+        for value in ["111", "ALPHA", "19800101", "222", "BRAVO", "BORIS", "19900202"] {
+            assert!(!written.contains(value), "{value} left in clear: {written}");
+        }
+        assert!(written.ends_with("\rPID*1**000^^^H^MR**REDACTED^REDACTED**19000101\r"), "{written:?}");
+        fs::remove_dir_all(&d).ok();
+    }
+
+    /// An engine log whose first line is log text, or whose first MSH comes
+    /// after a log prefix: validate, info, to-json and anonymize refused it
+    /// as text that "does not start with MSH", where the app and `convert`
+    /// read its messages.
+    #[test]
+    fn a_log_with_text_before_its_first_message_is_read() {
+        let d = tmp("log-text-first");
+        let mirth = "INFO  2026-03-02 10:15:01,001 [ADT_IN Source Connector] transformer: Received: MSH|^~\\&|PAS|OSP|LIS|LAB|20260302101501||ADT^A01|1|P|2.5\rPID|1||111^^^OSP^MR||ROSSI^MARIO||19800101\n\
+INFO  2026-03-02 10:15:01,301 [ADT_IN Destination 1] response: AA (1)\n\
+INFO  2026-03-02 10:15:04,010 [ADT_IN Source Connector] transformer: Received: MSH|^~\\&|PAS|OSP|LIS|LAB|20260302101504||ADT^A08|2|P|2.5\rPID|1||222^^^OSP^MR||BIANCHI^ANNA||19750505\n";
+        let rhapsody = "2026-03-02 10:15:01.001 INFO  [Route 'Lab'] Message 900001 received:\r\n\
+MSH|^~\\&|PAS|OSP|LIS|LAB|20260302101501||ADT^A01|1|P|2.5\r\nPID|1||111^^^OSP^MR||ROSSI^MARIO||19800101\r\n\r\n\
+2026-03-02 10:15:04.010 INFO  [Route 'Lab'] Message 900002 received:\r\n\
+MSH|^~\\&|PAS|OSP|LIS|LAB|20260302101504||ADT^A08|2|P|2.5\r\nPID|1||222^^^OSP^MR||BIANCHI^ANNA||19750505\r\n\r\n";
+        let logs = [
+            ("mirth.log", mirth, "INFO  2026-03-02 10:15:01,001 [ADT_IN Source Connector] transformer: Received: "),
+            ("rhapsody.log", rhapsody, "2026-03-02 10:15:01.001 INFO  [Route 'Lab'] Message 900001 received:\r"),
+        ];
+        for (name, text, log) in logs {
+            let input = d.join(name);
+            fs::write(&input, text).unwrap();
+            let report = validate_file(&input, &Engines::new(None, true)).unwrap();
+            assert_eq!(report.message_type, "ADT^A01", "{name}");
+            let info = info_for(&input);
+            assert!(info.parsed && info.error.is_none() && info.message_type == "ADT^A01", "{name}: {:?}", info.error);
+            let json = d.join("out.json");
+            assert_eq!(cmd_to_json(&input, Some(&json)), 0, "{name}");
+            let json = fs::read_to_string(&json).unwrap();
+            let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+            let types: Vec<_> = v.as_array().unwrap().iter().map(|m| m["message_type"].as_str().unwrap().to_string()).collect();
+            assert_eq!(types, ["ADT^A01", "ADT^A08"], "{name}");
+            assert!(!json.contains("INFO"), "{name}: {json}");
+            let anon = d.join("anon.hl7");
+            assert_eq!(cmd_anonymize(&input, Some(&anon), true), 0, "{name}");
+            let written = fs::read_to_string(&anon).unwrap();
+            assert!(written.starts_with(&format!("{log}MSH|^~\\&|PAS|")), "{name}: {written:?}");
+            for value in ["ROSSI", "BIANCHI", "111^", "222^", "19800101", "19750505"] {
+                assert!(!written.contains(value), "{name}: {value} left in clear: {written:?}");
+            }
+        }
+        // Text that holds no message is still refused, saying what it holds.
+        let none = d.join("none.log");
+        fs::write(&none, "INFO nothing received today\n").unwrap();
+        let e = validate_file(&none, &Engines::new(None, true)).err().unwrap_or_default();
+        assert!(e.contains("does not start with MSH"), "{e}");
+        assert_eq!(cmd_anonymize(&none, None, true), 1);
+        fs::remove_dir_all(&d).ok();
+    }
+
+    /// A log rotated, or a capture started, in the middle of a message
+    /// starts with the end of one whose MSH is not in the file, and a
+    /// header written `msh|` is not one to the parser: those segments come
+    /// before the first header, and their patient was written in clear.
+    #[test]
+    fn segments_before_the_first_header_are_anonymized() {
+        let d = tmp("before-first-header");
+        let second = "MSH|^~\\&|A|B|C|D|20260101||ADT^A01|2|P|2.5\rPID|1||222^^^H^MR||BRAVO^BORIS||19900202\r";
+        for (name, before) in [
+            ("rotated.hl7", "PID|1||111^^^H^MR||ROSSI^MARIO||19800101\rPV1|1|I\r"),
+            ("lower.hl7", "msh|^~\\&|A|B|C|D|20260101||ADT^A01|1|P|2.5\rPID|1||111^^^H^MR||ROSSI^MARIO||19800101\r"),
+            ("star.hl7", "PID*1**111^^^H^MR**ROSSI^MARIO**19800101\n"),
+        ] {
+            let input = d.join(name);
+            fs::write(&input, format!("{before}{second}")).unwrap();
+            let out = d.join("anon.hl7");
+            assert_eq!(cmd_anonymize(&input, Some(&out), true), 0, "{name}");
+            let written = fs::read_to_string(&out).unwrap();
+            for value in ["ROSSI", "MARIO", "111", "19800101", "BRAVO", "BORIS", "222", "19900202"] {
+                assert!(!written.contains(value), "{name}: {value} left in clear: {written:?}");
+            }
+            assert!(written.ends_with("\rMSH|^~\\&|A|B|C|D|20260101||ADT^A01|2|P|2.5\rPID|1||000^^^H^MR||REDACTED^REDACTED||19000101\r"), "{name}: {written:?}");
+        }
+        fs::remove_dir_all(&d).ok();
+    }
+
+    /// `send` puts the file on the wire as it is: a log with text before
+    /// its first MSH went out as one frame, log lines and all its
+    /// messages, and a peer that acknowledges anything made it exit 0.
+    #[test]
+    fn send_refuses_a_log_with_text_before_its_first_message() {
+        let d = tmp("send-log");
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        l.set_nonblocking(true).unwrap();
+        let port = l.local_addr().unwrap().port();
+        for (name, text) in [
+            ("mirth.log", "INFO 2026-03-02 10:15:01 [ADT] Received: MSH|^~\\&|A|B|C|D|20260101||ADT^A01|1|P|2.5\nPID|1||111^^^H^MR||ROSSI^MARIO||19800101\nINFO 2026-03-02 10:15:01 response: AA\nINFO 2026-03-02 10:15:04 [ADT] Received: MSH|^~\\&|A|B|C|D|20260101||ADT^A08|2|P|2.5\nPID|1||222^^^H^MR||BIANCHI^ANNA||19750505\n"),
+            ("rhapsody.log", "2026-03-02 10:15:01.001 INFO  [Route 'Lab'] Message 900001 received:\r\nMSH|^~\\&|A|B|C|D|20260101||ADT^A01|1|P|2.5\r\nPID|1||111^^^H^MR||ROSSI^MARIO||19800101\r\n"),
+        ] {
+            let input = d.join(name);
+            fs::write(&input, text).unwrap();
+            assert_eq!(cmd_send(&input, "127.0.0.1", port, 2, "", true), 1, "{name}");
+        }
+        assert!(l.accept().is_err(), "nothing was sent");
         fs::remove_dir_all(&d).ok();
     }
 

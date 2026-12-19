@@ -5,6 +5,77 @@ import { messageStore } from './messages.svelte';
  *  a Windows shutdown it is all there is. */
 export const EXIT_SNAPSHOT_DELAY_MS = 300;
 
+/** Timed snapshots and saves (see `scheduleAutosave`) skip a change of the
+ *  carets alone once the tabs they send hold more text than this: each
+ *  sends every text again, tens of MB through the IPC, and doing it for a
+ *  caret that moved stalled the window at every pause in typing. The
+ *  snapshot sent when the window loses the focus or closes, or the system
+ *  ends the app, has the carets. */
+export const CARET_ONLY_SKIP_ABOVE = 1024 * 1024;
+
+/** The tabs as sent, apart from their texts, with and without the carets. */
+function describeTabs(tabs: ReturnType<typeof messageStore.serializeSession>) {
+	const meta = tabs.map(({ content: _c, ...rest }) => rest);
+	return {
+		key: JSON.stringify(meta),
+		place: JSON.stringify(meta.map(({ cursor_line: _l, cursor_column: _c, ...rest }) => rest)),
+		contents: tabs.map((t) => t.content),
+	};
+}
+
+/** Whether a timed send of `now` can wait: only carets moved since `last`,
+ *  in texts too large to send again for that. */
+function onlyCaretsMoved(now: ReturnType<typeof describeTabs>, last: { place: string; contents: string[] }): boolean {
+	return now.place === last.place && now.contents.length === last.contents.length
+		&& now.contents.every((c, i) => c === last.contents[i])
+		&& now.contents.reduce((n, c) => n + c.length, 0) > CARET_ONLY_SKIP_ABOVE;
+}
+
+/** What a send says of each tab, by tab id: its description (carets
+ *  included) and its text as sent; and the text every open tab held then,
+ *  sent or not (a large file tab without edits is sent without it, and
+ *  with restore off only the unsaved tabs are sent). */
+interface SentTabs {
+	sent: Map<string, { desc: string; content: string }>;
+	texts: ReadonlyMap<string, string>;
+}
+
+function sentTabs({ tabs, ids, texts }: TabsToSend): SentTabs {
+	const sent: SentTabs['sent'] = new Map();
+	tabs.forEach(({ content, ...rest }, i) => sent.set(ids[i], { desc: JSON.stringify(rest), content }));
+	return { sent, texts };
+}
+
+/**
+ * Whether a timed send of `now` can wait for the editor: every tab it
+ * describes otherwise than `last` did (or that one of the two lacks)
+ * holds keys the editor has not handed over yet, and holds the very text
+ * it held at `last`. Such a send adds no text: only the modified mark of
+ * the first key, with the text from before the keys (tens of MB through
+ * the IPC for a large text, which held the window up to half a second,
+ * and again for the autosave, before the hand-off), or carets. The
+ * hand-off, after the pause, changes the tab again and brings a send with
+ * the keys. A text handed over since `last` is sent even while more keys
+ * wait: typing again before the send that follows a hand-off would
+ * otherwise keep every later hand-off out of the session too. A change to
+ * any other tab is sent as before.
+ */
+function waitsForEditor(now: SentTabs, last: SentTabs | null, pending: ReadonlySet<string>): boolean {
+	if (!last || pending.size === 0) return false;
+	let waiting = false;
+	for (const id of new Set([...now.sent.keys(), ...last.sent.keys()])) {
+		const a = now.sent.get(id);
+		const b = last.sent.get(id);
+		if (a && b && a.desc === b.desc && a.content === b.content) continue;
+		if (!pending.has(id)) return false;
+		// The same string while nothing was handed over: no cost to compare.
+		const text = now.texts.get(id);
+		if (text === undefined || text !== last.texts.get(id)) return false;
+		waiting = true;
+	}
+	return waiting;
+}
+
 /**
  * Notepad++-style session persistence: restore the open tab set on startup,
  * autosave it (debounced) whenever tabs change. The dependency-tracking
@@ -44,7 +115,7 @@ class SessionStore {
 			this.saveTimer = null;
 		}
 		try {
-			const { clearSession } = await import('$lib/ipc/database');
+			const { clearSession } = await import('#lib/ipc/database.ts');
 			await clearSession();
 		} catch { /* web mode or backend unavailable */ }
 		await this.flushExitSnapshot();
@@ -58,7 +129,7 @@ class SessionStore {
 	 */
 	async restoreFromDisk(onTabRestored: (tabId: string, content: string) => void): Promise<boolean> {
 		if (!this.restoreEnabled || messageStore.tabs.length !== 0) return false;
-		const { loadSession } = await import('$lib/ipc/database');
+		const { loadSession } = await import('#lib/ipc/database.ts');
 		const sessionTabs = await loadSession();
 		if (sessionTabs && sessionTabs.length > 0 && messageStore.tabs.length === 0) {
 			const restored = messageStore.restoreSession(sessionTabs);
@@ -87,14 +158,17 @@ class SessionStore {
 		if (this.saveTimer) clearTimeout(this.saveTimer);
 		this.saveTimer = setTimeout(() => {
 			this.saveTimer = null;
-			void this.saveNow();
+			void this.saveNow(true);
 		}, delayMs);
 	}
 
 	private snapshotTimer: ReturnType<typeof setTimeout> | null = null;
 	/** What was sent last, so an unchanged tab set is not sent again. */
 	private lastSnapshotKey = '';
+	private lastSnapshotPlace = '';
 	private lastSnapshotContents: string[] = [];
+	/** The tabs of the last snapshot sent, and whether it was the session. */
+	private lastSnapshotTabs: { session: boolean; tabs: SentTabs } | null = null;
 	/** Set once the window closes the normal way: nothing to keep. */
 	private closingNormally = false;
 
@@ -102,7 +176,11 @@ class SessionStore {
 		this.cancelExitSnapshot();
 		this.snapshotTimer = setTimeout(() => {
 			this.snapshotTimer = null;
-			void this.flushExitSnapshot();
+			// The texts as the editor has handed them over. The keys of a
+			// large text it still holds come after a pause in typing, and
+			// bring another snapshot: asking for them here would stall the
+			// typing a third of a second on a text of 64 MB.
+			if (this.startupComplete) void this.sendCurrentSnapshot(true);
 		}, EXIT_SNAPSHOT_DELAY_MS);
 	}
 
@@ -129,39 +207,52 @@ class SessionStore {
 	flushExitSnapshot(): Promise<boolean> {
 		this.cancelExitSnapshot();
 		if (!this.startupComplete) return Promise.resolve(false);
+		// The window lost the focus or is hidden, which a shutdown does
+		// first: the latest keys of a large text too.
+		messageStore.flushEdits();
 		return this.sendCurrentSnapshot();
 	}
 
-	private sendCurrentSnapshot(): Promise<boolean> {
+	/** `timed`: the snapshot sent after a pause (see CARET_ONLY_SKIP_ABOVE). */
+	private sendCurrentSnapshot(timed = false): Promise<boolean> {
 		const session = this.restoreEnabled;
-		return this.sendExitSnapshot(session ? messageStore.serializeSession() : unsavedTabs(), session);
+		return this.sendExitSnapshot(tabsToSend(session), session, false, timed);
 	}
 
 	/** Resolves true once the backend holds these tabs. */
-	private sendExitSnapshot(tabs: SnapshotTab[], session: boolean, closing = false): Promise<boolean> {
+	private sendExitSnapshot(send: TabsToSend, session: boolean, closing = false, timed = false): Promise<boolean> {
 		if (this.closingNormally && !closing) return Promise.resolve(false);
 		// One after the other, so an older snapshot still on its way can
 		// never land after a newer one, nor after the empty one sent when
 		// the window closes.
-		const sent = this.snapshotQueue.then(() => this.writeExitSnapshot(tabs, session));
+		const sent = this.snapshotQueue.then(() => this.writeExitSnapshot(send, session, timed));
 		this.snapshotQueue = sent;
 		return sent;
 	}
 
 	private snapshotQueue: Promise<boolean> = Promise.resolve(true);
 
-	private async writeExitSnapshot(tabs: SnapshotTab[], session: boolean): Promise<boolean> {
-		const key = JSON.stringify([session, tabs.map(({ content: _c, ...rest }) => rest)]);
-		const contents = tabs.map((t) => t.content);
+	private async writeExitSnapshot(send: TabsToSend, session: boolean, timed = false): Promise<boolean> {
+		const { tabs, pending } = send;
+		const now = describeTabs(tabs);
+		const key = `${session}${now.key}`;
+		const place = `${session}${now.place}`;
+		const contents = now.contents;
 		if (key === this.lastSnapshotKey && contents.length === this.lastSnapshotContents.length
 			&& contents.every((c, i) => c === this.lastSnapshotContents[i])) {
 			return true;
 		}
+		if (timed && onlyCaretsMoved({ ...now, place }, { place: this.lastSnapshotPlace, contents: this.lastSnapshotContents })) return true;
+		const byTab = sentTabs(send);
+		const last = this.lastSnapshotTabs?.session === session ? this.lastSnapshotTabs.tabs : null;
+		if (timed && waitsForEditor(byTab, last, pending)) return true;
 		try {
-			const { setExitSnapshot } = await import('$lib/ipc/database');
+			const { setExitSnapshot } = await import('#lib/ipc/database.ts');
 			await setExitSnapshot(tabs, session);
 			this.lastSnapshotKey = key;
+			this.lastSnapshotPlace = place;
 			this.lastSnapshotContents = contents;
+			this.lastSnapshotTabs = { session, tabs: byTab };
 			return true;
 		} catch {
 			// web mode or backend unavailable
@@ -176,13 +267,13 @@ class SessionStore {
 	async closeNormally(): Promise<void> {
 		this.cancelExitSnapshot();
 		this.closingNormally = true;
-		await this.sendExitSnapshot([], false, true);
+		await this.sendExitSnapshot({ tabs: [], ids: [], texts: new Map(), pending: new Set() }, false, true);
 	}
 
 	/** The recovery copy a run the system ended left, or none. */
 	async loadRecovery(): Promise<SnapshotTab[]> {
 		try {
-			const { loadRecoveryTabs } = await import('$lib/ipc/database');
+			const { loadRecoveryTabs } = await import('#lib/ipc/database.ts');
 			return (await loadRecoveryTabs()) ?? [];
 		} catch {
 			return [];
@@ -192,7 +283,7 @@ class SessionStore {
 	/** Delete the recovery copy. */
 	async deleteRecovery(): Promise<void> {
 		try {
-			const { clearRecoveryTabs } = await import('$lib/ipc/database');
+			const { clearRecoveryTabs } = await import('#lib/ipc/database.ts');
 			await clearRecoveryTabs();
 		} catch { /* web mode or backend unavailable */ }
 	}
@@ -234,6 +325,9 @@ class SessionStore {
 	 *  snapshot is brought up to date too. Resolves false when the session
 	 *  write failed, so the caller can keep the window open. */
 	async flush(): Promise<boolean> {
+		// The latest keys of a large text, which the editor hands over
+		// after a pause in typing.
+		messageStore.flushEdits();
 		if (this.saveTimer) {
 			clearTimeout(this.saveTimer);
 			this.saveTimer = null;
@@ -244,15 +338,36 @@ class SessionStore {
 		return this.saveNow();
 	}
 
+	/**
+	 * Whether the tabs left open come back at the next launch once the
+	 * window closes: restore is on and the session goes to the database
+	 * file. With the database in memory (its file could not be opened, or
+	 * this is a second window) the session is written where it does not
+	 * outlive the app, and closing must ask about unsaved tabs as with
+	 * restore off. When that cannot be told, it asks too.
+	 */
+	async tabsKeptOnClose(): Promise<boolean> {
+		if (!this.restoreEnabled) return false;
+		try {
+			const { databaseInMemory } = await import('#lib/ipc/database.ts');
+			return !(await databaseInMemory());
+		} catch {
+			return false;
+		}
+	}
+
 	/** What was saved last: autosave fires on every edit, tab switch and
 	 *  cursor move, and an unchanged tab set is not written again. */
 	private lastMeta = '';
+	private lastPlace = '';
 	private lastContents: string[] = [];
+	private lastSessionTabs: SentTabs | null = null;
 
-	private async saveNow(): Promise<boolean> {
+	/** `timed`: the autosave after a pause (see CARET_ONLY_SKIP_ABOVE). */
+	private async saveNow(timed = false): Promise<boolean> {
 		this.savesInFlight++;
 		try {
-			const ok = await this.writeSession();
+			const ok = await this.writeSession(timed);
 			this.lastSaveFailed = !ok;
 			return ok;
 		} finally {
@@ -260,20 +375,26 @@ class SessionStore {
 		}
 	}
 
-	private async writeSession(): Promise<boolean> {
+	private async writeSession(timed = false): Promise<boolean> {
 		try {
-			const { saveSession } = await import('$lib/ipc/database');
+			const { saveSession } = await import('#lib/ipc/database.ts');
 			// Turned off meanwhile: the saved tabs were just deleted.
 			if (!this.restoreEnabled) return true;
-			const tabs = messageStore.serializeSession();
-			const meta = JSON.stringify(tabs.map(({ content: _c, ...rest }) => rest));
-			const contents = tabs.map((t) => t.content);
-			if (meta === this.lastMeta && contents.length === this.lastContents.length && contents.every((c, i) => c === this.lastContents[i])) {
+			const send = tabsToSend(true);
+			const { tabs, pending } = send;
+			const now = describeTabs(tabs);
+			const contents = now.contents;
+			if (now.key === this.lastMeta && contents.length === this.lastContents.length && contents.every((c, i) => c === this.lastContents[i])) {
 				return true;
 			}
+			if (timed && onlyCaretsMoved(now, { place: this.lastPlace, contents: this.lastContents })) return true;
+			const byTab = sentTabs(send);
+			if (timed && waitsForEditor(byTab, this.lastSessionTabs, pending)) return true;
 			await saveSession(tabs);
-			this.lastMeta = meta;
+			this.lastMeta = now.key;
+			this.lastPlace = now.place;
 			this.lastContents = contents;
+			this.lastSessionTabs = byTab;
 			return true;
 		} catch {
 			// web mode or backend unavailable
@@ -284,12 +405,28 @@ class SessionStore {
 
 type SnapshotTab = ReturnType<typeof messageStore.serializeSession>[number];
 
-/** The tabs whose changes are not saved to a file, as the session stores
- *  tabs: a modified file tab, or an untitled one with text. */
-function unsavedTabs(): SnapshotTab[] {
-	return messageStore
-		.serializeSession()
-		.filter((t) => t.is_modified && (t.file_path !== null || t.content.trim() !== ''));
+/** The tabs a send carries, each with its id; the text of every open
+ *  tab, by id; and the ids of the tabs whose latest keys the editor still
+ *  holds (see `waitsForEditor`). */
+interface TabsToSend {
+	tabs: SnapshotTab[];
+	ids: string[];
+	texts: ReadonlyMap<string, string>;
+	pending: ReadonlySet<string>;
+}
+
+/** With `session` the whole session, else the tabs whose changes are not
+ *  saved to a file, as the session stores tabs: a modified file tab, or
+ *  an untitled one with text. */
+function tabsToSend(session: boolean): TabsToSend {
+	const all = messageStore.serializeSession();
+	// serializeSession lists the tabs in their order.
+	const ids = messageStore.tabs.map((t) => t.id);
+	const texts = new Map(messageStore.tabs.map((t) => [t.id, t.content]));
+	const pending = new Set(messageStore.tabs.filter((t) => t.textPending).map((t) => t.id));
+	if (session) return { tabs: all, ids, texts, pending };
+	const keep = all.map((t) => t.is_modified && (t.file_path !== null || t.content.trim() !== ''));
+	return { tabs: all.filter((_, i) => keep[i]), ids: ids.filter((_, i) => keep[i]), texts, pending };
 }
 
 export const sessionStore = new SessionStore();

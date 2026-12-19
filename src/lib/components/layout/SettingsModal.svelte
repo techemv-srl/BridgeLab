@@ -1,21 +1,24 @@
 <script lang="ts">
-	import { t, subscribeLocale, setLocale, getLocale, type Locale } from '$lib/i18n';
-	import { getPreference, setPreference } from '$lib/ipc/database';
-	import { PREF_STARTUP_CHECK, getUpdatePolicy, effectivePreference, policyProblemDetail, policyProblemKey, type PolicyProblem } from '$lib/updates';
+	import { t, subscribeLocale, setLocale, getLocale, type Locale } from '#lib/i18n/index.ts';
+	import { getPreference, setPreference } from '#lib/ipc/database.ts';
+	import { PREF_STARTUP_CHECK, getUpdatePolicy, effectivePreference, policyProblemDetail, policyProblemKey, type PolicyProblem } from '#lib/updates.ts';
 	import {
 		listPlugins, reloadPlugins, setPluginEnabled, pluginStateProblem,
 		openPluginsFolder, getPluginsDir, type PluginInfo,
-	} from '$lib/ipc/plugins';
+	} from '#lib/ipc/plugins.ts';
 	import {
 		checkLicense, getHardwareIdInfo, deactivateLicense, getAvailableFeatures, parseUpgradeError,
 		getTelemetrySettings, setTelemetryEnabled, sendTelemetryNow, getTelemetryPreview,
 		type LicenseStatus, type TelemetrySettings, type HardwareIdInfo,
-	} from '$lib/ipc/licensing';
-	import ShortcutsEditor from '$lib/components/layout/ShortcutsEditor.svelte';
-	import { clampSetting } from '$lib/settings-limits';
-	import { displayKeys } from '$lib/stores/shortcuts.svelte';
-	import { featureName } from '$lib/licensing/feature-names';
-	import { pluginError, pluginWarnings } from '$lib/plugin-notices';
+	} from '#lib/ipc/licensing.ts';
+	import ShortcutsEditor from '#lib/components/layout/ShortcutsEditor.svelte';
+	import { clampSetting } from '#lib/settings-limits.ts';
+	import { displayKeys } from '#lib/stores/shortcuts.svelte.ts';
+	import { featureName } from '#lib/licensing/feature-names.ts';
+	import { pluginError, pluginWarnings } from '#lib/plugin-notices.ts';
+	import {
+		DEFAULT_CONVERT_SETTINGS, convertPreferences, loadConvertSettings, localZone, parseOffset, type ConvertSettings,
+	} from '#lib/convert/settings.ts';
 
 	let localeVersion = $state(0);
 	if (typeof window !== 'undefined') { subscribeLocale(() => { localeVersion++; }); }
@@ -71,6 +74,7 @@
 	let truncationThreshold = $state(100);
 	let autoParseDelay = $state(500);
 	let autoParse = $state(true);
+	let listAutoOpen = $state(true);
 
 	// Display settings
 	let currentTheme = $state(theme);
@@ -78,6 +82,15 @@
 
 	// Session settings
 	let restoreSession = $state(true);
+
+	// FHIR conversion (Tools → Convert to FHIR R4)
+	let conv = $state<ConvertSettings>({ ...DEFAULT_CONVERT_SETTINGS });
+	/** The time zone of times without an offset: the computer's, or a
+	 *  fixed offset typed in `convOffset`. */
+	let convZoneMode = $state<'local' | 'fixed'>('local');
+	let convOffset = $state('+00:00');
+	let convOffsetValid = $derived(parseOffset(convOffset) !== null);
+	const zone = localZone();
 
 	// Load saved settings
 	let loaded = false;
@@ -107,6 +120,8 @@
 			if (apd) autoParseDelay = clampSetting('autoParseDelay', apd);
 			const ap = await getPreference('auto_parse');
 			if (ap !== null) autoParse = ap !== 'false';
+			const lao = await getPreference('message_list_auto_open');
+			if (lao !== null) listAutoOpen = lao !== 'false';
 			const ss = await getPreference('editor_smooth_scrolling');
 			if (ss !== null) smoothScrolling = ss !== 'false';
 			const bc = await getPreference('editor_bracket_colors');
@@ -124,6 +139,9 @@
 			const rs = await getPreference('restore_session');
 			if (rs !== null) restoreSession = rs !== 'false';
 		} catch { /* web mode */ }
+		conv = await loadConvertSettings(getPreference);
+		convZoneMode = conv.timezone === 'local' ? 'local' : 'fixed';
+		if (conv.timezone !== 'local') convOffset = conv.timezone;
 	}
 
 	async function saveAndClose() {
@@ -142,6 +160,7 @@
 			await setPreference('truncation_threshold', String(truncationThreshold));
 			await setPreference('auto_parse_delay', String(autoParseDelay));
 			await setPreference('auto_parse', String(autoParse));
+			await setPreference('message_list_auto_open', String(listAutoOpen));
 			await setPreference('editor_smooth_scrolling', String(smoothScrolling));
 			await setPreference('editor_bracket_colors', String(bracketPairColorization));
 			await setPreference('editor_word_suggestions', wordSuggestions);
@@ -152,6 +171,9 @@
 			await setPreference('restore_session', String(restoreSession));
 			await setPreference('theme', currentTheme);
 			await setPreference('language', currentLocale);
+			// A fixed offset that is not one keeps the zone stored before.
+			const timezone = convZoneMode === 'local' ? 'local' : convOffset.trim();
+			for (const [key, value] of convertPreferences({ ...conv, timezone })) await setPreference(key, value);
 		} catch { /* web mode */ }
 		onRestoreSessionChange?.(restoreSession);
 		onEditorOptionsChange?.();
@@ -167,7 +189,7 @@
 	let sessionCleared = $state(false);
 	async function handleClearSession() {
 		try {
-			const { clearSession } = await import('$lib/ipc/database');
+			const { clearSession } = await import('#lib/ipc/database.ts');
 			await clearSession();
 			restoreSession = false;
 			await setPreference('restore_session', 'false');
@@ -369,6 +391,7 @@
 		{ id: 'shortcuts', label: tr('settings.shortcuts'), icon: '\u2328' },
 		{ id: 'parser', label: tr('settings.parser'), icon: '\u2699' },
 		{ id: 'memory', label: tr('settings.performance'), icon: '\u26A1' },
+		{ id: 'conversion', label: tr('settings.conv.title'), icon: '\u21C4' },
 		{ id: 'plugins', label: tr('plugins.title'), icon: '\u2699' },
 		{ id: 'privacy', label: tr('settings.privacy'), icon: '\ud83d\udee1' },
 		{ id: 'license', label: tr('act.title'), icon: '\ud83d\udd11' },
@@ -540,6 +563,66 @@
 
 				<div class="setting-check">
 					<label><input type="checkbox" bind:checked={autoParse} /> {tr('settings.autoParse')}</label>
+				</div>
+
+				<div class="setting-check">
+					<label><input type="checkbox" bind:checked={listAutoOpen} /> {tr('settings.parser.listAutoOpen')}</label>
+				</div>
+
+			{:else if activeSection === 'conversion'}
+				<h3>{tr('settings.conv.heading')}</h3>
+				<p class="hint conv-intro">{tr('settings.conv.intro')}</p>
+
+				<div class="setting-row">
+					<label for="s-conv-bundle">{tr('settings.conv.bundleType')}</label>
+					<select id="s-conv-bundle" bind:value={conv.bundleType}>
+						<option value="message">{tr('settings.conv.bundleMessage')}</option>
+						<option value="collection">{tr('settings.conv.bundleCollection')}</option>
+						<option value="transaction">{tr('settings.conv.bundleTransaction')}</option>
+					</select>
+				</div>
+
+				<div class="setting-row">
+					<label for="s-conv-zone">{tr('settings.conv.timezone')}</label>
+					<select id="s-conv-zone" bind:value={convZoneMode}>
+						<option value="local">{zone.name ? tr('settings.conv.zoneLocalNamed', { name: zone.name, offset: zone.offset }) : tr('settings.conv.zoneLocal', { offset: zone.offset })}</option>
+						<option value="fixed">{tr('settings.conv.zoneFixed')}</option>
+					</select>
+					{#if convZoneMode === 'fixed'}
+						<input id="s-conv-offset" class="input-xs" bind:value={convOffset} placeholder="+01:00" aria-invalid={!convOffsetValid} aria-label={tr('settings.conv.zoneFixed')} />
+					{/if}
+				</div>
+				{#if convZoneMode === 'fixed' && !convOffsetValid}
+					<p class="conv-invalid" role="alert">{tr('settings.conv.offsetInvalid')}</p>
+				{/if}
+				<p class="hint">{tr('settings.conv.timezoneHint')}</p>
+
+				<div class="setting-row">
+					<label for="s-conv-dg1">{tr('settings.conv.dg1')}</label>
+					<select id="s-conv-dg1" bind:value={conv.dg1Context}>
+						<option value="patient">{tr('settings.conv.dg1Patient')}</option>
+						<option value="encounter">{tr('settings.conv.dg1Encounter')}</option>
+						<option value="episode_of_care">{tr('settings.conv.dg1Episode')}</option>
+					</select>
+				</div>
+
+				<div class="setting-check">
+					<label><input type="checkbox" bind:checked={conv.deterministicIds} /> {tr('settings.conv.deterministicIds')}</label>
+					<div class="hint">{tr('settings.conv.deterministicIdsHint')}</div>
+				</div>
+				<div class="setting-check">
+					<label><input type="checkbox" bind:checked={conv.provenance} /> {tr('settings.conv.provenance')}</label>
+				</div>
+				<div class="setting-check">
+					<label><input type="checkbox" bind:checked={conv.serviceRequest} /> {tr('settings.conv.serviceRequest')}</label>
+					<div class="hint">{tr('settings.conv.serviceRequestHint')}</div>
+				</div>
+				<div class="setting-check">
+					<label><input type="checkbox" bind:checked={conv.embedSource} disabled={!conv.provenance} /> {tr('settings.conv.embedSource')}</label>
+					{#if !conv.provenance}
+						<div class="hint">{tr('settings.conv.embedSourceNeedsProvenance')}</div>
+					{/if}
+					<div class="hint conv-phi">⚠ {tr('settings.conv.embedSourceHint')}</div>
 				</div>
 
 			{:else if activeSection === 'memory'}
@@ -788,6 +871,9 @@
 	.input-sm { width: 80px; }
 	.input-xs { width: 55px; }
 	.hint { font-size: 10px; color: var(--color-text-secondary); opacity: 0.7; }
+	.conv-intro { margin: -4px 0 12px; }
+	.conv-invalid { margin: -6px 0 8px; font-size: 11px; color: var(--color-error); }
+	.conv-phi { color: var(--color-warning); opacity: 1; }
 
 	.setting-check { margin-bottom: 8px; }
 	.setting-check label { font-size: 12px; color: var(--color-text-primary); display: flex; align-items: center; gap: 6px; cursor: pointer; }

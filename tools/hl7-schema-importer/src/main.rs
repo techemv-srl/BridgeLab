@@ -6,7 +6,7 @@
 //!
 //! Supported source formats:
 //!
-//! * **hl7-dictionary**: https://github.com/Ensighten/hl7-dictionary (MIT).
+//! * **hl7-dictionary**: https://github.com/fernandojsg/hl7-dictionary (MIT, by Fernando Serrano; the npm package `hl7-dictionary`).
 //!   Expected layout under `--source-dir`:
 //!
 //!         lib/

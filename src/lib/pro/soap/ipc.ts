@@ -6,7 +6,7 @@
 // gate it behind the Enterprise feature check server-side.
 
 import { invoke } from '@tauri-apps/api/core';
-import type { SendFailure } from '$lib/ipc/communication';
+import type { SendFailure } from '#lib/ipc/communication.ts';
 
 export interface WsSecurity {
 	username: string;
@@ -47,6 +47,14 @@ export interface SoapResult {
 	error: string | null;
 	/** Why no answer came, when the backend could tell. */
 	failure?: SendFailure | null;
+	/** The proxy the request went through; null when it went direct. */
+	proxy?: string | null;
+	/**
+	 * The custom envelope template starts with a document type declaration
+	 * (`<!DOCTYPE …>`): the envelope is sent as written, and the panel
+	 * warns. False when no envelope was built.
+	 */
+	template_doctype: boolean;
 }
 
 export async function soapSend(req: SoapRequest, profileName?: string): Promise<SoapResult> {

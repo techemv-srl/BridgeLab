@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { TreeNode } from '$lib/types/hl7';
-	import { t, subscribeLocale } from '$lib/i18n';
+	import type { TreeNode } from '#lib/types/hl7.ts';
+	import { t, subscribeLocale } from '#lib/i18n/index.ts';
 
 	let localeVersion = $state(0);
 	// Rows come and go as the tree scrolls: a subscription that outlived

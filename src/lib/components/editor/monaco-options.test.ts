@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { opensExternally, routeEditorLinks, toMonacoOptions } from './monaco-options';
+import { opensExternally, routeEditorLinks, toMonacoOptions, editorOptions, isLargeText, LARGE_TEXT_CHARS } from './monaco-options';
 
 describe('editor links', () => {
 	it('opens only web and e-mail links', () => {
@@ -46,5 +46,22 @@ describe('editor settings → Monaco options', () => {
 	it('leaves unset settings to the editor defaults', () => {
 		expect(toMonacoOptions({})).toEqual({});
 		expect(toMonacoOptions({ minimap: false, lineNumbers: false })).toEqual({ minimap: { enabled: false }, lineNumbers: 'off' });
+	});
+});
+
+describe('editorOptions: a large text', () => {
+	it('turns bracket matching off above the size, and back on for a small one', () => {
+		expect(isLargeText(LARGE_TEXT_CHARS)).toBe(false);
+		expect(isLargeText(LARGE_TEXT_CHARS + 1)).toBe(true);
+		expect(editorOptions({}, true).matchBrackets).toBe('never');
+		// Given either way, so a small text shown after a large one gets
+		// the default back.
+		expect(editorOptions({}, false).matchBrackets).toBe('always');
+	});
+
+	it('keeps the settings, and changes nothing else for a small text', () => {
+		const settings = { fontSize: 15, wordWrap: 'off' as const, minimap: false };
+		expect(editorOptions(settings, false)).toEqual({ matchBrackets: 'always', ...toMonacoOptions(settings) });
+		expect(editorOptions(settings, true)).toMatchObject({ fontSize: 15, wordWrap: 'off', minimap: { enabled: false } });
 	});
 });
